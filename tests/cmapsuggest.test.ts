@@ -25,3 +25,18 @@ test("CMAP: эгшиг зохицол болон үндсийн эгшгийн �
     hunspell.dispose();
   }
 });
+
+test("эгшгийг уртасгаж, гийгүүлэгчийн нөгөө талд шилжүүлж засна", async () => {
+  const hunspell = await createHunspellFromFiles(dict + ".aff", dict + ".dic");
+  await hunspell.loadFrequenciesFromFile(dict + ".freq");
+  try {
+    for (const [typo, word] of [
+      ["цүцэгнүүлэх", "цүүцгэнүүлэх"],
+      ["цүцэгнэх", "цүүцгэнэх"],
+      ["цүцэгнүүлж", "цүүцгэнүүлж"],
+    ] as const)
+      assert.equal(hunspell.getSpellingSuggestions(typo)[0], word, typo);
+  } finally {
+    hunspell.dispose();
+  }
+});
