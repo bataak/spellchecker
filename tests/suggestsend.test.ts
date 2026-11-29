@@ -6,7 +6,6 @@ import {
   MAX_WORDS,
   postSuggestion,
   sendBlock,
-  sendFailure,
   suggestPass,
 } from "../src/feedback/suggestsend.ts";
 
@@ -16,12 +15,6 @@ test("sendBlock илгээх боломжгүй шалтгааныг дараа�
   assert.match(sendBlock(1, false, "")!, /Сүлжээгүй/);
   assert.match(sendBlock(1, true, "")!, /Баталгаажуулалт/);
   assert.equal(sendBlock(MAX_WORDS, true, "t"), null);
-});
-
-test("sendFailure хариуны төлөвөөр мессеж сонгоно", () => {
-  assert.match(sendFailure(null), /Сүлжээний алдаа/);
-  assert.match(sendFailure(429), /Цагийн хязгаар/);
-  assert.match(sendFailure(500), /Илгээхэд алдаа/);
 });
 
 test("postSuggestion JSON илгээж төлөвийг буцаана, сүлжээний алдаанд null", async () => {

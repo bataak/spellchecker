@@ -100,7 +100,7 @@ test("suggestForm: хоосон бол илгээхгүй, үгтэй бол и�
       pass: "",
     },
   ]);
-  assert.equal(note.textContent, "Илгээгдлээ, баярлалаа!");
+  assert.equal(note.textContent, "Хүлээн авлаа, баярлалаа!");
   assert.deepEqual(chips(), []);
   assert.match(posted[0]!.device, /^[0-9a-f-]{36}$/);
   assert.deepEqual([...getSubmitted()], ["сайхан"]);
@@ -110,52 +110,33 @@ test("suggestForm: хоосон бол илгээхгүй, үгтэй бол и�
   assert.equal(overlay.hidden, true);
 });
 
-test("suggestForm: алдаатай байж магадгүй үгийг эхний удаад анхааруулж, дахин дарахад илгээнэ", async () => {
-  resetStorage();
-  posted.length = 0;
-  const overlay = await open();
-  const note = overlay.querySelector<HTMLElement>(".suggest-note")!;
-  overlay.querySelector<HTMLElement>(".suggest-clear-all")!.click();
-  const input = overlay.querySelector<HTMLInputElement>("#suggestWord")!;
-  input.value = "боловсролы";
-  const send = overlay.querySelector<HTMLButtonElement>(".suggest-send")!;
-  send.click();
-  await wait(10);
-  assert.equal(posted.length, 0);
-  assert.match(note.textContent!, /«боловсролы» → «боловсролын»/);
-  assert.equal(send.disabled, false);
-  send.click();
-  await wait(10);
-  assert.deepEqual(posted, [
-    {
-      words: ["боловсролы"],
-      insisted: ["боловсролы"],
-      note: "",
-      turnstileToken: "tok",
-      device: posted[0]!.device,
-      pass: "",
-    },
-  ]);
-  await wait(1500);
-});
-
-test("suggestForm: цонхыг хааж дахин нээхэд анхааруулга дахин гарч, шалгалтыг дахин тооцохгүй", async () => {
-  resetStorage();
-  posted.length = 0;
-  suggested.length = 0;
-  for (let round = 0; round < 2; round++) {
+test("suggestForm: шалгалтыг харуулахгүйгээр шууд хүлээн авч, алдаа 30%-иас их бол insisted-д оруулна", async () => {
+  const rounds: [string[], string[]][] = [
+    [["боловсролы", "сайхан", "шинэүг", "дараа"], []],
+    [["боловсролы", "сайхан", "шинэүг"], ["боловсролы"]],
+  ];
+  for (const [words, insisted] of rounds) {
+    resetStorage();
+    posted.length = 0;
     const overlay = await open();
+    const note = overlay.querySelector<HTMLElement>(".suggest-note")!;
     overlay.querySelector<HTMLElement>(".suggest-clear-all")!.click();
     const input = overlay.querySelector<HTMLInputElement>("#suggestWord")!;
-    input.value = "ажилтанаар";
+    input.value = words.join(", ");
     overlay.querySelector<HTMLElement>(".suggest-send")!.click();
     await wait(10);
-    assert.equal(posted.length, 0, String(round));
-    assert.match(
-      overlay.querySelector(".suggest-note")!.textContent!,
-      /«ажилтанаар» → «ажилтнаар»/,
-    );
-    document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
+    assert.equal(note.textContent, "Хүлээн авлаа, баярлалаа!");
+    assert.deepEqual(posted, [
+      {
+        words,
+        note: "",
+        turnstileToken: "tok",
+        device: posted[0]!.device,
+        pass: "",
+        insisted,
+      },
+    ]);
+    await wait(1500);
+    assert.equal(overlay.hidden, true);
   }
-  assert.deepEqual(suggested, ["ажилтанаар"]);
 });
