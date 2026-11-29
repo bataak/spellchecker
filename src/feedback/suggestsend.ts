@@ -3,7 +3,7 @@ import { KEYS, read, write } from "../core/store.ts";
 
 export const MAX_WORDS = 50;
 export const OFFLINE = "Сүлжээгүй байна — холбогдсоны дараа дахин оролдоно уу";
-export const SENT = "Илгээгдлээ, баярлалаа!";
+export const SENT = "Хүлээн авлаа, баярлалаа!";
 
 const ENDPOINT = "https://api.bichig.dev/suggest";
 const DEVICE_RE = /^[0-9a-f-]{36}$/;
@@ -69,12 +69,6 @@ export function sendBlock(
   if (!token)
     return "Баталгаажуулалт дуусаагүй — хэсэг хүлээгээд дахин дарна уу";
   return null;
-}
-
-export function sendFailure(status: number | null): string {
-  if (status === null) return "Сүлжээний алдаа — дахин оролдоно уу";
-  if (status === 429) return "Цагийн хязгаарт хүрлээ — дараа дахин оролдоно уу";
-  return "Илгээхэд алдаа гарлаа — дахин оролдоно уу";
 }
 
 export async function postSuggestion(

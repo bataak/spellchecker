@@ -6,8 +6,8 @@ import {
   postSuggestion,
   SENT,
   sendBlock,
-  sendFailure,
   suggestPass,
+  type SuggestPayload,
 } from "./suggestsend.ts";
 import type { Token } from "../spell/textcheck.ts";
 import { createTurnstileWidget, loadTurnstile } from "./turnstile.ts";
@@ -19,7 +19,7 @@ import {
 } from "./suggestmarkup.ts";
 import { attachHoldToCopy, attachIssuesPress } from "./suggestpress.ts";
 import { createWordList, type WordList } from "./suggestlist.ts";
-import { findTypos, typoNote, type Typo } from "./suggestwords.ts";
+import { findTypos, flaggedWords } from "./suggestwords.ts";
 
 export interface SuggestDeps {
   readonly getBadTokens: () => Token[];
@@ -223,11 +223,6 @@ function bindOpenLinks(open: () => Promise<void>): void {
   });
 }
 
-interface Preflight {
-  readonly blocked: string | null;
-  readonly insisted: string[];
-}
-
 const SUGGEST_WAIT_MS = 4000;
 
 function withTimeout(
@@ -241,32 +236,16 @@ function withTimeout(
     ]);
 }
 
-function createPreflight(
+async function deliver(
+  payload: Omit<SuggestPayload, "insisted">,
   suggest: SuggestDeps["suggest"],
-  checking: () => void,
-): (
-  words: readonly string[],
-  token: string,
-  session: number,
-) => Promise<Preflight> {
-  const bounded = withTimeout(suggest, SUGGEST_WAIT_MS);
-  let confirmed = "";
-  let cached: { key: string; typos: Typo[] } | null = null;
-  return async (words, token, session) => {
-    const blocked = sendBlock(words.length, navigator.onLine, token);
-    if (blocked) return { blocked, insisted: [] };
-    const key = words.join("\n");
-    if (cached?.key !== key) {
-      checking();
-      cached = { key, typos: await findTypos(words, bounded) };
-    }
-    const { typos } = cached;
-    const insisted = typos.map((typo) => typo.word);
-    const mark = session + "\n" + key;
-    if (!typos.length || confirmed === mark) return { blocked: null, insisted };
-    confirmed = mark;
-    return { blocked: typoNote(typos), insisted: [] };
-  };
+): Promise<void> {
+  const typos = await findTypos(payload.words, suggest);
+  const status = await postSuggestion({
+    ...payload,
+    insisted: flaggedWords(payload.words, typos),
+  });
+  if (status === 201) addSubmitted([...payload.words]);
 }
 
 export function initSuggest(deps: SuggestDeps): void {
@@ -276,7 +255,7 @@ export function initSuggest(deps: SuggestDeps): void {
   let busy = false;
   let showingSubmitted = false;
   let session = 0;
-  const preflight = createPreflight(deps.suggest, () => note("Шалгаж байна…"));
+  const bounded = withTimeout(deps.suggest, SUGGEST_WAIT_MS);
 
   function note(msg: string, kind?: string): void {
     form!.noteEl.textContent = msg;
@@ -340,37 +319,28 @@ export function initSuggest(deps: SuggestDeps): void {
     const { noteInput, sendBtn } = form!;
     const token = turnstile.token();
     const words = list!.words();
-    const { blocked, insisted } = await preflight(words, token, current);
-    if (current !== session) return;
-    busy = false;
+    const blocked = sendBlock(words.length, navigator.onLine, token);
     if (blocked) {
+      busy = false;
       note(blocked, "err");
       if (!words.length) form!.wordEl.focus();
       return;
     }
-    busy = true;
     sendBtn.disabled = true;
-    note("Илгээж байна…");
-    const status = await postSuggestion({
-      words: [...words],
-      insisted,
-      note: noteInput.value.trim(),
-      turnstileToken: token,
-      device: deviceId(),
-      pass: suggestPass(),
-    });
-    if (status === 201) {
-      addSubmitted([...words]);
-      note(SENT, "ok");
-      list!.set([]);
-      noteInput.value = "";
-      setTimeout(closeForm, 1400);
-      return;
-    }
-    note(sendFailure(status), "err");
-    turnstile.reset();
-    busy = false;
-    sendBtn.disabled = false;
+    void deliver(
+      {
+        words: [...words],
+        note: noteInput.value.trim(),
+        turnstileToken: token,
+        device: deviceId(),
+        pass: suggestPass(),
+      },
+      bounded,
+    );
+    note(SENT, "ok");
+    list!.set([]);
+    noteInput.value = "";
+    setTimeout(closeForm, 1400);
   }
 
   bindOpenLinks(openForm);

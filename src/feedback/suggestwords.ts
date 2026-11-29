@@ -99,7 +99,7 @@ export interface Typo {
   readonly fix: string;
 }
 
-const TYPO_LIST_MAX = 5;
+const TYPO_SHARE = 0.3;
 
 export function editDistance(a: string, b: string): number {
   const x = [...a];
@@ -153,14 +153,10 @@ export async function findTypos(
   });
 }
 
-export function typoNote(typos: readonly Typo[]): string {
-  const shown = typos
-    .slice(0, TYPO_LIST_MAX)
-    .map(({ word, fix }) => "«" + word + "» → «" + fix + "»");
-  if (typos.length > TYPO_LIST_MAX) shown.push("…");
-  return (
-    "Алдаатай бичсэн байж магадгүй: " +
-    shown.join(", ") +
-    ". Буруу үгийг × дарж хасна уу. Зөв гэдэгт итгэлтэй бол «Илгээх»-ийг дахин дарна уу."
-  );
+export function flaggedWords(
+  words: readonly string[],
+  typos: readonly Typo[],
+): string[] {
+  if (!words.length || typos.length / words.length <= TYPO_SHARE) return [];
+  return typos.map((typo) => typo.word);
 }

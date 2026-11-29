@@ -5,7 +5,7 @@ import {
   closeSuggestion,
   editDistance,
   findTypos,
-  typoNote,
+  flaggedWords,
   copyList,
   mergeWords,
   prefillWords,
@@ -99,7 +99,7 @@ test("closeSuggestion: богино үгэнд 1, урт үгэнд 2 хүртэ
   assert.equal(closeSuggestion("Улаанбаатар", ["улаанбаатар"]), null);
 });
 
-test("findTypos ба typoNote: ойр санал байгаа үгийг жагсааж, алдаатай саналыг алгасна", async () => {
+test("findTypos ба flaggedWords: ойр санал байгаа үгийг олж, 30%-иас их бол л буцаана", async () => {
   const typos = await findTypos(
     ["боловсролы", "шинэүг", "эвдэрсэн"],
     async (word) => {
@@ -108,13 +108,12 @@ test("findTypos ба typoNote: ойр санал байгаа үгийг жаг�
     },
   );
   assert.deepEqual(typos, [{ word: "боловсролы", fix: "боловсролын" }]);
-  assert.match(
-    typoNote(typos),
-    /^Алдаатай бичсэн байж магадгүй: «боловсролы» → «боловсролын»\./,
-  );
-  const many = Array.from({ length: 7 }, (_, i) => ({
-    word: "а" + i,
-    fix: "б" + i,
-  }));
-  assert.match(typoNote(many), /«а4» → «б4», …\./);
+  assert.deepEqual(flaggedWords(["боловсролы", "шинэүг", "эвдэрсэн"], typos), [
+    "боловсролы",
+  ]);
+  const ten = Array.from({ length: 10 }, (_, i) => "а" + i);
+  const three = ten.slice(0, 3).map((word) => ({ word, fix: word + "н" }));
+  assert.deepEqual(flaggedWords(ten, three), []);
+  assert.deepEqual(flaggedWords(ten.slice(0, 9), three), ["а0", "а1", "а2"]);
+  assert.deepEqual(flaggedWords([], []), []);
 });
