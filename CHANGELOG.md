@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.133.1](https://github.com/bataak/spellchecker/compare/v1.133.0...v1.133.1) (2026-11-29)
+
+
+### Bug Fixes
+
+* **spell:** rank -чээ forms higher by making ж↔ч a cheap consonant pair ([6d6e423](https://github.com/bataak/spellchecker/commit/6d6e423c1525c82019b395953f1404d55fab0830))
+
 ## [1.133.0](https://github.com/bataak/spellchecker/compare/v1.132.3...v1.133.0) (2026-11-27)
 
 
