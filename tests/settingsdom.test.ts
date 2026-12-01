@@ -4,8 +4,6 @@ import assert from "node:assert/strict";
 import { installDom } from "./helpers/dom.ts";
 
 const dom = installDom('<button id="settingsBtn"></button>');
-const win = dom.window as unknown as Record<string, unknown>;
-win.matchMedia = () => ({ matches: false });
 const proto = (dom.window as unknown as typeof globalThis).HTMLDialogElement
   .prototype;
 proto.show ??= function (this: HTMLDialogElement) {
@@ -15,29 +13,52 @@ proto.close ??= function (this: HTMLDialogElement) {
   this.open = false;
 };
 
-const { initSettings } = await import("../src/ui/settings.ts");
+const { initSettings, onOff } = await import("../src/ui/settings.ts");
 
 test.after(() => dom.close());
 
-test("settings: сонголтуудыг харуулж, өөрчлөлтийг дамжуулна", () => {
+function setup() {
   const calls: string[] = [];
   let left = false;
   let dark = false;
   let scale = 1;
-  initSettings({
+  let comments = true;
+  const hidden = new Set<string>(["print"]);
+  const settings = initSettings({
     button: document.querySelector<HTMLElement>("#settingsBtn"),
-    leftClick: () => left,
-    setLeftClick: (on) => {
-      left = on;
-    },
-    dark: () => dark,
-    toggleTheme: () => {
-      dark = !dark;
-    },
+    suggest: [
+      onOff(
+        "Зүүн товч",
+        () => left,
+        (on) => {
+          left = on;
+        },
+      ),
+    ],
+    look: [
+      onOff(
+        "Бараан",
+        () => dark,
+        (on) => {
+          dark = on;
+        },
+      ),
+    ],
     fontScale: () => scale,
     font: (step) => {
       scale += step === "inc" ? 0.1 : step === "dec" ? -0.1 : 1 - scale;
     },
+    write: [],
+    typing: [],
+    checks: [
+      onOff(
+        "Шүүмж",
+        () => comments,
+        (on) => {
+          comments = on;
+        },
+      ),
+    ],
     openDictMenu: () => calls.push("dict"),
     openDefDicts: () => calls.push("def"),
     openIgnored: () => calls.push("ignored"),
@@ -45,28 +66,67 @@ test("settings: сонголтуудыг харуулж, өөрчлөлтийг 
       calls.push(target ? "mirror" : "unmirror");
       target?.append(document.createElement("button"));
     },
+    tools: [
+      { key: "print", label: "Хэвлэх" },
+      { key: "save", label: "Хадгалах" },
+    ],
+    toolShown: (key) => !hidden.has(key),
+    showTool: (key, shown) => {
+      if (shown) hidden.delete(key);
+      else hidden.add(key);
+    },
   });
+  return {
+    settings,
+    calls,
+    hidden,
+    state: () => ({ left, dark, comments }),
+    setComments: (on: boolean) => {
+      comments = on;
+    },
+  };
+}
+
+test("settings: сонголтуудыг харуулж, өөрчлөлтийг дамжуулна", () => {
+  const { settings, calls, hidden, state, setComments } = setup();
   document.querySelector<HTMLElement>("#settingsBtn")!.click();
   const dialog = document.querySelector<HTMLDialogElement>("dialog.settings")!;
   assert.equal(dialog.open, true);
-  const radio = (label: string) =>
-    [...dialog.querySelectorAll<HTMLLabelElement>(".settings-option")]
+  assert.deepEqual(
+    [...dialog.querySelectorAll(".settings-heading")].map((h) => h.textContent),
+    ["Горилогч", "Харагдах байдал", "Шалгалт", "Толь", "Доод цэс"],
+  );
+  const radio = (group: string, label: string) =>
+    [
+      ...dialog.querySelectorAll<HTMLLabelElement>(
+        `[aria-label="${group}"] .settings-option`,
+      ),
+    ]
       .find((item) => item.textContent === label)!
       .querySelector("input")!;
-  assert.equal(radio("Баруун").checked, true);
-  radio("Зүүн").checked = true;
-  radio("Зүүн").dispatchEvent(new Event("change"));
-  assert.equal(left, true);
-  radio("Бараан").checked = true;
-  radio("Бараан").dispatchEvent(new Event("change"));
-  assert.equal(dark, true);
+  assert.equal(radio("Зүүн товч", "Идэвхгүй").checked, true);
+  radio("Зүүн товч", "Идэвхтэй").dispatchEvent(new Event("change"));
+  assert.equal(state().left, true);
+  radio("Бараан", "Идэвхтэй").dispatchEvent(new Event("change"));
+  assert.equal(state().dark, true);
+  radio("Шүүмж", "Идэвхгүй").dispatchEvent(new Event("change"));
+  assert.equal(state().comments, false);
+  setComments(true);
+  settings.sync();
+  assert.equal(radio("Шүүмж", "Идэвхтэй").checked, true);
   dialog.querySelector<HTMLElement>('[aria-label="Үсэг томруулах"]')!.click();
   assert.equal(dialog.querySelector(".settings-value")!.textContent, "110%");
+  const chip = (key: string) =>
+    dialog.querySelector<HTMLElement>(`.settings-chip[data-tool="${key}"]`)!;
+  assert.equal(chip("print").getAttribute("aria-pressed"), "false");
+  chip("print").click();
+  chip("save").click();
+  assert.deepEqual([...hidden], ["save"]);
+  assert.equal(dialog.querySelectorAll(".settings-measure button").length, 1);
   const open = (label: string) =>
     [...dialog.querySelectorAll<HTMLElement>(".settings-links .tbtn")]
       .find((btn) => btn.textContent === label)!
       .click();
-  assert.equal(dialog.querySelectorAll(".settings-measure button").length, 1);
   open("Ашиглах толь");
   assert.equal(dialog.open, true);
   open("Тайлбар толь");

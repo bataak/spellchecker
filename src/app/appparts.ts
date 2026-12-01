@@ -1,4 +1,5 @@
 import type { Late } from "../core/late.ts";
+import type { WriteMode } from "../ui/writemode.ts";
 import type { Emitter } from "../core/emitter.ts";
 import type { EditorPort } from "../core/ports.ts";
 import type { Layout } from "../ui/layout.ts";
@@ -81,6 +82,7 @@ export interface AppParts {
   readonly fixers: EditorWiring["fixers"];
   readonly draft: EditorWiring["draft"];
   readonly measureCtl: ReturnType<typeof initMeasureControl>;
+  readonly writeMode: WriteMode;
   readonly previewCtl: PreviewPane["preview"];
   readonly paneCtl: PreviewPane["pane"];
   readonly appUpdate: ReturnType<typeof initAppUpdate>;

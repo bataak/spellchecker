@@ -106,6 +106,7 @@ const PARTS = {
   fixers: true,
   draft: true,
   measureCtl: true,
+  writeMode: true,
   previewCtl: true,
   paneCtl: true,
   appUpdate: true,

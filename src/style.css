@@ -3203,36 +3203,63 @@ body:not(.preview-mode) .empty-state {
 .settings-measure {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 6px;
-  width: 100%;
+  gap: 4px 6px;
+  padding-left: 12px;
 }
-.settings-measure .measure-opt {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 100%;
-  min-height: 44px;
-  border-color: var(--line);
+.settings-measure .measure-opt,
+.settings-measure .measure-opt:hover,
+.settings-measure .measure-opt[data-default="true"],
+.settings-measure .measure-opt[aria-checked="true"] {
+  justify-self: start;
+  padding: 5px;
+  border: 0;
+  background: none;
+}
+.settings-measure .measure-opt:not(:disabled):hover {
+  background: color-mix(in srgb, var(--muted) 12%, transparent);
 }
 .settings-measure .measure-opt[aria-checked="true"] {
-  border-color: var(--accent);
-}
-.settings-measure .measure-opt:disabled {
-  border-color: transparent;
+  background: color-mix(in srgb, var(--accent) 16%, transparent);
 }
 .settings-measure .measure-thumb {
   max-width: 100%;
 }
 .settings-measure .measure-write {
-  margin-top: 4px;
-  border: 1px solid var(--line);
-}
-.settings-measure .measure-write[aria-checked="true"] {
-  border-color: var(--accent);
+  display: none;
 }
 .settings-measure[hidden],
 .settings-layout:has(.settings-measure[hidden]) {
   display: none;
+}
+.settings-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.settings-chip {
+  appearance: none;
+  padding: 4px 10px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--muted);
+  font-family: var(--sans);
+  font-size: 0.85rem;
+  text-decoration: line-through;
+  cursor: pointer;
+}
+.settings-chip[aria-pressed="true"] {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+  color: var(--ink);
+  text-decoration: none;
+}
+.settings-chip:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+.toolbar .tool-off {
+  display: none !important;
 }
 .settings-links {
   display: grid;

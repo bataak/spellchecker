@@ -1,12 +1,88 @@
+import { hiddenTools, onPrefsChange, prefOn, setPref } from "../core/prefs.ts";
+import type { PrefFlag } from "../core/prefs.ts";
 import { KEYS, read } from "../core/store.ts";
+import type { KeyboardLayout } from "../editor/kblayout.ts";
 import { chooseClickMode, leftClickOpens } from "../spellui/suggestclick.ts";
 import type { AppearanceButtons } from "../ui/appearance.ts";
-import { initSettings, type FontStep } from "../ui/settings.ts";
+import { isTouch } from "../ui/input.ts";
+import {
+  initSettings,
+  onOff,
+  type Choice,
+  type FontStep,
+} from "../ui/settings.ts";
+import type { WriteMode } from "../ui/writemode.ts";
+import { TOOLS, applyTools, showTool } from "./toolprefs.ts";
 
 export interface SettingsWiringDeps {
   readonly appearance: AppearanceButtons;
+  readonly writeMode: WriteMode;
+  readonly kbLayout: KeyboardLayout;
   readonly openDictMenu: () => void;
   readonly mirrorLayout: (target: HTMLElement | null) => void;
+  readonly toolsChanged: () => void;
+}
+
+const flag = (label: string, name: PrefFlag): Choice =>
+  onOff(
+    label,
+    () => prefOn(name),
+    (on) => setPref(name, on),
+  );
+
+function mouseChoices(kb: KeyboardLayout): {
+  suggest: Choice[];
+  typing: Choice[];
+} {
+  if (isTouch()) return { suggest: [], typing: [] };
+  const suggest: Choice = {
+    label: "Алдаатай үгийн горилогчийг нээх товч",
+    options: [
+      ["right", "Баруун"],
+      ["left", "Зүүн"],
+    ],
+    get: () => (leftClickOpens() ? "left" : "right"),
+    set: (value) => chooseClickMode(value === "left" ? "left" : "right"),
+  };
+  const layout: Choice = {
+    label: "Гарын байрлал",
+    options: [
+      ["system", "Систем"],
+      ["mn", "Монгол"],
+      ["en", "Англи"],
+    ],
+    get: () => kb.forced() ?? "system",
+    set: (value) => kb.force(value === "mn" || value === "en" ? value : null),
+  };
+  return {
+    suggest: [suggest],
+    typing: [layout, flag("Ctrl+\\ товчоор солих", "layoutKey")],
+  };
+}
+
+function lookChoices(
+  appearance: AppearanceButtons,
+  writeMode: WriteMode,
+): { look: Choice[]; write: Choice[] } {
+  const dark = (): boolean =>
+    document.documentElement.getAttribute("data-theme") === "dark";
+  const color: Choice = {
+    label: "Өнгө",
+    options: [
+      ["light", "Гэрэлтэй"],
+      ["dark", "Бараан"],
+    ],
+    get: () => (dark() ? "dark" : "light"),
+    set: (value) => {
+      if ((value === "dark") !== dark()) appearance.theme.click();
+    },
+  };
+  const write = onOff(
+    "Бичих горим",
+    () => writeMode.on(),
+    (on) => writeMode.set(on),
+  );
+  return { look: [color], write: [write] };
 }
 
 export function wireSettings(deps: SettingsWiringDeps): () => void {
@@ -16,16 +92,20 @@ export function wireSettings(deps: SettingsWiringDeps): () => void {
     inc: appearance.fontInc,
     reset: appearance.fontReset,
   };
-  return initSettings({
+  applyTools();
+  const settings = initSettings({
     button: document.querySelector<HTMLElement>("#settingsBtn"),
-    leftClick: leftClickOpens,
-    setLeftClick: (on) => chooseClickMode(on ? "left" : "right"),
-    dark: () => document.documentElement.getAttribute("data-theme") === "dark",
-    toggleTheme: () => appearance.theme.click(),
+    ...mouseChoices(deps.kbLayout),
+    ...lookChoices(appearance, deps.writeMode),
     fontScale: () => parseFloat(read(KEYS.fontScale) ?? "") || 1,
     font: (step) => fontButtons[step].click(),
+    checks: [
+      flag("Үсэг таних", "decode"),
+      flag("Цэвэрлэх", "clean"),
+      flag("Й, ё нийлүүлэх", "compose"),
+      flag("Үг сонгоход шүүмж харуулах", "comments"),
+    ],
     openDictMenu: deps.openDictMenu,
-    mirrorLayout: deps.mirrorLayout,
     openDefDicts: () =>
       document.querySelector("#defineBtn")?.dispatchEvent(
         new MouseEvent("click", {
@@ -36,5 +116,15 @@ export function wireSettings(deps: SettingsWiringDeps): () => void {
       ),
     openIgnored: () =>
       document.querySelector<HTMLElement>("a.ignorectl")?.click(),
+    mirrorLayout: deps.mirrorLayout,
+    tools: TOOLS,
+    toolShown: (key) => !hiddenTools().has(key),
+    showTool,
   });
+  deps.writeMode.onChange(settings.sync);
+  onPrefsChange(() => {
+    applyTools();
+    deps.toolsChanged();
+  });
+  return settings.open;
 }

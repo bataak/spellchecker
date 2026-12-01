@@ -25,6 +25,7 @@ type ShellReads =
   | "fileIO"
   | "fixers"
   | "isTexFile"
+  | "kbLayout"
   | "lastCaret"
   | "marks"
   | "mdBar"
@@ -38,7 +39,8 @@ type ShellReads =
   | "previewMode"
   | "projectLink"
   | "saveChain"
-  | "status";
+  | "status"
+  | "writeMode";
 type ShellGives = "exportCtl";
 
 export function composeShell(app: Scope<ShellReads, ShellGives>): void {
@@ -111,8 +113,11 @@ export function composeShell(app: Scope<ShellReads, ShellGives>): void {
   });
   wireSettings({
     appearance: app.controls.appearance,
+    writeMode: app.writeMode,
+    kbLayout: app.kbLayout,
     openDictMenu: () => app.dictionaries.openMenu(),
     mirrorLayout: (target) => app.measureCtl.mirror(target),
+    toolsChanged: () => app.measureCtl.refresh(),
   });
   keepLayoutOnReload();
 }

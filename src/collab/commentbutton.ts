@@ -1,4 +1,5 @@
 import { setHtml } from "../core/htmlutil.ts";
+import { prefOn } from "../core/prefs.ts";
 import { icon } from "../project/panelicons.ts";
 import type { CommentDraft } from "./comments.ts";
 import type { CursorView } from "./cursors.ts";
@@ -73,7 +74,7 @@ export function initCommentButton(deps: CommentButtonDeps): () => void {
   const update = (): void => {
     frame = 0;
     const target = deps.target();
-    if (held() || deps.picking()) return hide();
+    if (held() || deps.picking() || !prefOn("comments")) return hide();
     if (document.activeElement !== editor || !target) return hide();
     if (!selectionDraft(editor, target)) return hide();
     placeAt(editor.selectionStart, editor.selectionEnd);

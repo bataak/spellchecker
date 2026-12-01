@@ -15,6 +15,7 @@ import type { Token } from "../spell/textcheck.ts";
 import type { SuggestPopover } from "../spellui/suggestpopover.ts";
 import type { CheckLoop } from "./checkloop.ts";
 import { leftClickOpens, rightClickUsed } from "../spellui/suggestclick.ts";
+import { prefOn } from "../core/prefs.ts";
 
 const NAV_KEYS = new Set([
   "ArrowLeft",
@@ -41,10 +42,10 @@ export function bindComposition(
   announce: () => void,
 ): void {
   editor.addEventListener("paste", (event) => {
-    if (pasteComposed(editor, event)) announce();
+    if (prefOn("compose") && pasteComposed(editor, event)) announce();
   });
   editor.addEventListener("input", (event) => {
-    if (!(event instanceof InputEvent)) return;
+    if (!(event instanceof InputEvent) || !prefOn("compose")) return;
     if (composeDropped(editor, event) || composeTypedWord(editor, event))
       announce();
   });

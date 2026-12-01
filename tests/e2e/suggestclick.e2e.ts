@@ -131,3 +131,27 @@ test("тохиргооны цонх сэдэв, үсгийн хэмжээг со
   assert.equal(await page.locator("dialog.settings[open]").count(), 0);
   assert.deepEqual(errors(page), []);
 });
+
+test("тохиргоо доод цэсийн товч, Ctrl+\\, шалгалтыг унтрааж хадгална", async () => {
+  const page = await openPage(app, await app.context());
+  await page.locator("#settingsBtn").click();
+  await page.locator('.settings-chip[data-tool="print"]').click();
+  assert.equal(await page.locator("#printBtn").isVisible(), false);
+  const off = (group: string) =>
+    page
+      .locator(".settings-field", { hasText: group })
+      .locator(".settings-option", { hasText: "Идэвхгүй" })
+      .click();
+  await off("Ctrl+");
+  await off("Цэвэрлэх");
+  await page.keyboard.press("Escape");
+  await reload(page);
+  assert.equal(await page.locator("#printBtn").isVisible(), false);
+  await page.click("#editor");
+  await page.keyboard.press("Control+Backslash");
+  assert.equal(await page.locator(".layout-chip").isVisible(), false);
+  await typeAtEnd(page, "<b>тест</b>\n");
+  await page.waitForTimeout(800);
+  assert.equal(await page.locator("#cleanBtn").isVisible(), false);
+  assert.deepEqual(errors(page), []);
+});

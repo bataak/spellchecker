@@ -60,6 +60,7 @@ export const KEYS = {
   deviceId: shared("mn-spell:device-id"),
   suggestPass: shared("mn-spell:suggest-pass"),
   suggestClick: shared("mn-spell:suggest-click"),
+  prefs: shared("mn-spell:prefs"),
   texMeta: shared("tex-packages:meta"),
   texOffline: shared("tex-offline:"),
   texRecent: shared("tex-recent"),

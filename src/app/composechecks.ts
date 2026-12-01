@@ -98,6 +98,7 @@ type EditingGives =
   | "fixFlow"
   | "fixers"
   | "measureCtl"
+  | "writeMode"
   | "pop";
 
 export function composeEditing(app: Scope<EditingReads, EditingGives>): void {
@@ -174,7 +175,7 @@ export function composeEditing(app: Scope<EditingReads, EditingGives>): void {
     button: document.querySelector<HTMLElement>("#findBtn"),
     mac: detectPlatform().mac,
   });
-  app.provide({ measureCtl });
+  app.provide({ measureCtl, writeMode });
   defDock.sync(measureCtl.layout().panel);
   app.layoutChanged.on((l) => defDock.sync(l.panel));
 }
