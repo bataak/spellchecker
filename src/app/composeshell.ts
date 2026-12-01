@@ -28,6 +28,7 @@ type ShellReads =
   | "lastCaret"
   | "marks"
   | "mdBar"
+  | "measureCtl"
   | "nudgeHints"
   | "office"
   | "officeActive"
@@ -111,6 +112,7 @@ export function composeShell(app: Scope<ShellReads, ShellGives>): void {
   wireSettings({
     appearance: app.controls.appearance,
     openDictMenu: () => app.dictionaries.openMenu(),
+    mirrorLayout: (target) => app.measureCtl.mirror(target),
   });
   keepLayoutOnReload();
 }

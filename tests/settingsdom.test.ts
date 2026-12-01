@@ -8,7 +8,7 @@ const win = dom.window as unknown as Record<string, unknown>;
 win.matchMedia = () => ({ matches: false });
 const proto = (dom.window as unknown as typeof globalThis).HTMLDialogElement
   .prototype;
-proto.showModal ??= function (this: HTMLDialogElement) {
+proto.show ??= function (this: HTMLDialogElement) {
   this.open = true;
 };
 proto.close ??= function (this: HTMLDialogElement) {
@@ -41,6 +41,10 @@ test("settings: сонголтуудыг харуулж, өөрчлөлтийг 
     openDictMenu: () => calls.push("dict"),
     openDefDicts: () => calls.push("def"),
     openIgnored: () => calls.push("ignored"),
+    mirrorLayout: (target) => {
+      calls.push(target ? "mirror" : "unmirror");
+      target?.append(document.createElement("button"));
+    },
   });
   document.querySelector<HTMLElement>("#settingsBtn")!.click();
   const dialog = document.querySelector<HTMLDialogElement>("dialog.settings")!;
@@ -62,9 +66,14 @@ test("settings: сонголтуудыг харуулж, өөрчлөлтийг 
     [...dialog.querySelectorAll<HTMLElement>(".settings-links .tbtn")]
       .find((btn) => btn.textContent === label)!
       .click();
+  assert.equal(dialog.querySelectorAll(".settings-measure button").length, 1);
   open("Ашиглах толь");
-  assert.equal(dialog.open, false);
+  assert.equal(dialog.open, true);
   open("Тайлбар толь");
   open("Алгасах үгс");
-  assert.deepEqual(calls, ["dict", "def", "ignored"]);
+  dialog.dispatchEvent(
+    new KeyboardEvent("keydown", { key: "Escape", bubbles: true }),
+  );
+  assert.equal(dialog.open, false);
+  assert.deepEqual(calls.slice(0, 4), ["mirror", "dict", "def", "ignored"]);
 });

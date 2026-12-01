@@ -108,9 +108,26 @@ test("тохиргооны цонх сэдэв, үсгийн хэмжээг со
   assert.equal(await page.locator(".settings-value").textContent(), "110%");
   await page.locator(".settings-btn", { hasText: "Алгасах үгс" }).click();
   await page.locator(".ignore-overlay").waitFor({ state: "visible" });
+  assert.equal(await page.locator("dialog.settings[open]").count(), 1);
   await page.locator(".ignore-close").click();
-  await page.locator("#settingsBtn").click();
+  assert.equal(await page.locator("dialog.settings[open]").count(), 1);
   await page.locator(".settings-btn", { hasText: "Тайлбар толь" }).click();
   await page.locator(".dict-overlay").waitFor({ state: "visible" });
+  await page.keyboard.press("Escape");
+  assert.equal(await page.locator("dialog.settings[open]").count(), 1);
+  const options = page.locator(".settings-measure .measure-opt:enabled");
+  assert.ok((await options.count()) > 1);
+  const target = options.and(page.locator(':not([aria-checked="true"])'));
+  const layout = await target.first().getAttribute("data-layout");
+  await target.first().click();
+  assert.equal(
+    await page
+      .locator(`.settings-measure .measure-opt[data-layout="${layout}"]`)
+      .getAttribute("aria-checked"),
+    "true",
+  );
+  assert.equal(await page.locator("dialog.settings[open]").count(), 1);
+  await page.keyboard.press("Escape");
+  assert.equal(await page.locator("dialog.settings[open]").count(), 0);
   assert.deepEqual(errors(page), []);
 });

@@ -6,6 +6,7 @@ import { initSettings, type FontStep } from "../ui/settings.ts";
 export interface SettingsWiringDeps {
   readonly appearance: AppearanceButtons;
   readonly openDictMenu: () => void;
+  readonly mirrorLayout: (target: HTMLElement | null) => void;
 }
 
 export function wireSettings(deps: SettingsWiringDeps): () => void {
@@ -24,6 +25,7 @@ export function wireSettings(deps: SettingsWiringDeps): () => void {
     fontScale: () => parseFloat(read(KEYS.fontScale) ?? "") || 1,
     font: (step) => fontButtons[step].click(),
     openDictMenu: deps.openDictMenu,
+    mirrorLayout: deps.mirrorLayout,
     openDefDicts: () =>
       document.querySelector("#defineBtn")?.dispatchEvent(
         new MouseEvent("click", {
