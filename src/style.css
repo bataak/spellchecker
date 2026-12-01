@@ -2100,6 +2100,66 @@ a.tbtn {
   background: var(--paper);
   color: var(--ink);
 }
+.pop-ask {
+  margin-bottom: 4px;
+  padding: 4px 8px 10px;
+  border-bottom: 1px solid var(--line);
+  color: var(--muted);
+  font-family: var(--sans);
+  font-size: 0.88rem;
+}
+.pop-ask-text {
+  margin: 0 0 6px;
+}
+.pop-ask-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.pop-ask-btn {
+  appearance: none;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--sans);
+  font-size: 0.88rem;
+  padding: 5px 9px;
+  cursor: pointer;
+}
+.pop-ask-btn:hover {
+  border-color: var(--accent);
+}
+.pop-ask-btn:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+.pop-click {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 4px;
+  padding: 8px 9px 4px;
+  border-top: 1px solid var(--line);
+  color: var(--muted);
+  font-family: var(--sans);
+  font-size: 0.85rem;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.sg-ignore + .pop-click {
+  margin-top: 0;
+  padding-top: 4px;
+  border-top: 0;
+}
+.pop-click-box {
+  margin: 0;
+  accent-color: var(--accent);
+}
+.popover[data-view="def"] .pop-ask,
+.popover[data-view="def"] .pop-click {
+  display: none;
+}
 .popover .pop-fix-open {
   color: var(--muted);
   font-size: 0.9rem;

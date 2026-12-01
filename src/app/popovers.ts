@@ -116,6 +116,7 @@ export function createPopovers(deps: PopoversDeps): Popovers {
     apply: deps.apply,
     attachKeyboard: deps.attachKeyboard,
     errorAtCaret: deps.tokenAtCaret,
+    hint: (markup) => deps.hold(markup, 6000, false),
   });
 
   return { defDock, defTip, pop, errorPanel, suggestPopover };

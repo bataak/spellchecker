@@ -1,0 +1,85 @@
+import { after, before, test } from "node:test";
+import assert from "node:assert/strict";
+import type { Page } from "playwright";
+import {
+  errors,
+  openPage,
+  reload,
+  startApp,
+  typeAtEnd,
+  type App,
+} from "./harness.ts";
+
+let app: App;
+before(async () => {
+  app = await startApp();
+});
+after(async () => {
+  await app.close();
+});
+
+async function markCenter(page: Page): Promise<{ x: number; y: number }> {
+  const mark = page.locator("#backdrop mark[data-start]").first();
+  await mark.waitFor({ state: "attached", timeout: 30000 });
+  const box = (await mark.boundingBox())!;
+  return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+}
+
+const popoverShown = (page: Page): Promise<boolean> =>
+  page.locator("#popover").isVisible();
+
+test("шинэ хэрэглэгчид горилогч баруун товчоор нээгдэж, зүүн товч сануулга өгнө", async () => {
+  const page = await openPage(app, await app.context());
+  await typeAtEnd(page, "Монгол хэлний алдаатй үг.\n");
+  const point = await markCenter(page);
+  await page.mouse.click(point.x, point.y);
+  await page.waitForTimeout(300);
+  assert.equal(await popoverShown(page), false);
+  assert.match(
+    (await page.locator("#statusText").textContent()) ?? "",
+    /баруун товч/,
+  );
+  await page.mouse.click(point.x, point.y, { button: "right" });
+  await page.locator("#popover .sg").first().waitFor({ state: "visible" });
+  await page.locator(".pop-click-box").check();
+  await page.mouse.click(5, 5);
+  await page.mouse.click(point.x, point.y);
+  await page.locator("#popover .sg").first().waitFor({ state: "visible" });
+  assert.deepEqual(errors(page), []);
+});
+
+test("хуучин хэрэглэгчээс зүүн товчоор дарахад сонголт асууна", async () => {
+  const page = await openPage(app, await app.context());
+  await typeAtEnd(page, "Монгол хэлний алдаатй үг.\n");
+  await page.evaluate(() => localStorage.removeItem("mn-spell:suggest-click"));
+  await reload(page);
+  const point = await markCenter(page);
+  await page.mouse.click(point.x, point.y);
+  await page.locator(".pop-ask").waitFor({ state: "visible" });
+  assert.ok(await page.locator("#popover .sg").first().isVisible());
+  await page.locator('.pop-ask-btn[data-mode="left"]').click();
+  assert.equal(await page.locator(".pop-ask").count(), 0);
+  assert.equal(await page.locator(".pop-click-box").isChecked(), true);
+  assert.deepEqual(errors(page), []);
+});
+
+test("баруун товч заагчийн биш, хулганы доорх үгийн горилогчийг харуулна", async () => {
+  const page = await openPage(app, await app.context());
+  await typeAtEnd(page, "алдаатй үг, Монголл хэл.\n");
+  const second = page.locator('#backdrop mark[data-start="12"]');
+  await second.waitFor({ state: "attached", timeout: 30000 });
+  await page.evaluate(() => {
+    const area = document.querySelector<HTMLTextAreaElement>("#editor")!;
+    area.focus();
+    area.setSelectionRange(2, 2);
+  });
+  const box = (await second.boundingBox())!;
+  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2, {
+    button: "right",
+  });
+  await page
+    .locator("#popover .sg", { hasText: "Монгол" })
+    .first()
+    .waitFor({ state: "visible" });
+  assert.deepEqual(errors(page), []);
+});

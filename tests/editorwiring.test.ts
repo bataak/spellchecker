@@ -1,4 +1,4 @@
-import "./helpers/mock-storage.ts";
+import { rawSet, resetStorage } from "./helpers/mock-storage.ts";
 import test from "node:test";
 import assert from "node:assert/strict";
 
@@ -60,7 +60,11 @@ function wire(officeSync: boolean | null = null) {
       } as never,
       popovers: {
         pop: { hide: log("pop.hide") },
-        suggestPopover: { atCaret: log("atCaret"), showFor: log("showFor") },
+        suggestPopover: {
+          atCaret: log("atCaret"),
+          leftClick: log("leftClick"),
+          showFor: log("showFor"),
+        },
       } as never,
       lastCaret: { set: log("lastCaret"), get: () => null } as never,
       skipClean: () => false,
@@ -103,4 +107,30 @@ test("editorWiring: office файлд буулгах боломжгүй өөрч
   ok.editor.value = "хуучин";
   ok.wiring.editorText.set("шинэ", 0);
   assert.equal(ok.editor.value, "шинэ");
+});
+
+test("editorWiring: хулганы зүүн товч тохиргооноос хамаарч горилогч нээнэ", () => {
+  resetStorage();
+  const { editor, calls } = wire();
+  editor.dispatchEvent(new MouseEvent("click", { clientX: 5, clientY: 5 }));
+  assert.deepEqual(
+    calls.filter((c) => c === "atCaret" || c === "leftClick"),
+    ["leftClick"],
+  );
+  rawSet("mn-spell:suggest-click", '{"mode":"left","ask":0,"hint":0}');
+  editor.dispatchEvent(new MouseEvent("click", { clientX: 5, clientY: 5 }));
+  assert.ok(calls.includes("atCaret"));
+});
+
+test("editorWiring: хулганы баруун товч алдаатай үг биш газар хөтчийн цэсийг үлдээнэ", () => {
+  const { editor, calls } = wire();
+  const event = new MouseEvent("contextmenu", {
+    button: 2,
+    clientX: 5,
+    clientY: 5,
+    cancelable: true,
+  });
+  editor.dispatchEvent(event);
+  assert.equal(event.defaultPrevented, false);
+  assert.equal(calls.includes("showFor"), false);
 });

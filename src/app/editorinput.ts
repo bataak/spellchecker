@@ -14,6 +14,7 @@ import type { FixFlow } from "../spell/fixflow.ts";
 import type { Token } from "../spell/textcheck.ts";
 import type { SuggestPopover } from "../spellui/suggestpopover.ts";
 import type { CheckLoop } from "./checkloop.ts";
+import { leftClickOpens, rightClickUsed } from "../spellui/suggestclick.ts";
 
 const NAV_KEYS = new Set([
   "ArrowLeft",
@@ -25,6 +26,15 @@ const NAV_KEYS = new Set([
 ]);
 
 export type Caret = { start: number; end: number };
+
+function fromMouse(e: Event): e is MouseEvent {
+  if (typeof PointerEvent !== "undefined" && e instanceof PointerEvent)
+    return e.pointerType === "mouse";
+  return (
+    e instanceof MouseEvent &&
+    (e.button === 2 || e.clientX !== 0 || e.clientY !== 0)
+  );
+}
 
 export function bindComposition(
   editor: HTMLTextAreaElement,
@@ -128,7 +138,8 @@ export function bindEditorInput(deps: EditorInputDeps): void {
       deps.hidePopover();
       return;
     }
-    deps.suggest.atCaret();
+    if (fromMouse(e) && !leftClickOpens()) deps.suggest.leftClick();
+    else deps.suggest.atCaret();
   });
 
   editor.addEventListener("keyup", (e) => {
@@ -136,10 +147,13 @@ export function bindEditorInput(deps: EditorInputDeps): void {
   });
 
   editor.addEventListener("contextmenu", (e) => {
-    const caretToken = deps.tokenAtCaret();
-    if (caretToken) {
-      e.preventDefault();
-      void deps.suggest.showFor(caretToken);
-    }
+    const pointed = fromMouse(e);
+    const token = pointed
+      ? deps.markTap.tokenAt(e.clientX, e.clientY)
+      : deps.tokenAtCaret();
+    if (!token) return;
+    e.preventDefault();
+    if (pointed) rightClickUsed();
+    void deps.suggest.showFor(token);
   });
 }

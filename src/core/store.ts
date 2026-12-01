@@ -59,6 +59,7 @@ export const KEYS = {
   tipAction: shared("mn-spell:tip-action"),
   deviceId: shared("mn-spell:device-id"),
   suggestPass: shared("mn-spell:suggest-pass"),
+  suggestClick: shared("mn-spell:suggest-click"),
   texMeta: shared("tex-packages:meta"),
   texOffline: shared("tex-offline:"),
   texRecent: shared("tex-recent"),
@@ -104,6 +105,10 @@ function set(storage: Storage | null, name: string, value: string): boolean {
 
 function drop(storage: Storage | null, name: string): void {
   attempt(() => storage?.removeItem(name), undefined);
+}
+
+export function hasSharedData(): boolean {
+  return attempt(() => (local()?.length ?? 0) > 0, false);
 }
 
 export function read(key: StoreKey): string | null {

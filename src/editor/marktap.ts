@@ -10,6 +10,7 @@ export interface MarkTapDeps {
 
 export interface MarkTap {
   consumeClick(): boolean;
+  tokenAt(x: number, y: number): Token | null;
 }
 
 function markAtPoint(
@@ -57,6 +58,10 @@ export function initMarkTap(deps: MarkTapDeps): MarkTap {
       const suppressed = suppressClick;
       suppressClick = false;
       return suppressed;
+    },
+    tokenAt(x, y) {
+      const mark = markAtPoint(deps.backdrop, x, y);
+      return mark ? tokenForMark(mark) : null;
     },
   };
 }
