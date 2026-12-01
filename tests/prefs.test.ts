@@ -12,10 +12,11 @@ test("prefs: анхдагчаар бүгд идэвхтэй, сольж хадг
   prefs.setPref("comments", false);
   assert.equal(prefs.prefOn("comments"), false);
   assert.equal(prefs.prefOn("decode"), true);
+  assert.deepEqual([...prefs.hiddenTools()], ["font", "theme", "paste"]);
   prefs.setToolHidden("print", true);
-  prefs.setToolHidden("save", true);
+  prefs.setToolHidden("paste", false);
   prefs.setToolHidden("print", false);
-  assert.deepEqual([...prefs.hiddenTools()], ["save"]);
+  assert.deepEqual([...prefs.hiddenTools()], ["font", "theme"]);
   assert.equal(changes, 4);
   off();
 });

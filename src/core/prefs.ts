@@ -17,7 +17,7 @@ const DEFAULTS: Prefs = {
     comments: true,
     layoutKey: true,
   },
-  hidden: [],
+  hidden: ["font", "theme", "paste"],
 };
 
 const changed = createEmitter<void>();
@@ -32,7 +32,7 @@ function load(): Prefs {
     if (typeof raw?.flags?.[name] === "boolean") flags[name] = raw.flags[name];
   const hidden = Array.isArray(raw?.hidden)
     ? raw.hidden.filter((item): item is string => typeof item === "string")
-    : [];
+    : DEFAULTS.hidden;
   return { flags, hidden };
 }
 

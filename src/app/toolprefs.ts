@@ -6,13 +6,6 @@ interface Tool extends ToolItem {
 }
 
 export const TOOLS: readonly Tool[] = [
-  { key: "rules-book", label: "Толь", selector: '.toolbar a[href$="/book/"]' },
-  { key: "rules", label: "Дүрэм", selector: '.toolbar a[href$="/core/"]' },
-  {
-    key: "github",
-    label: "GitHub",
-    selector: '.toolbar a[href*="github.com/bataak/spellchecker"]',
-  },
   { key: "ignored", label: "Үг алгасах", selector: ".toolbar .ignorectl" },
   { key: "propose", label: "Үг мэдэгдэх", selector: ".toolbar .suggestctl" },
   {
@@ -23,15 +16,11 @@ export const TOOLS: readonly Tool[] = [
   { key: "theme", label: "Өнгө", selector: "#themeBtn" },
   { key: "find", label: "Хайх", selector: "#findBtn" },
   { key: "define", label: "Тайлбар", selector: "#defineBtn" },
-  { key: "help", label: "Тусламж", selector: "#helpBtn" },
-  { key: "report", label: "Алдаа мэдээлэх", selector: "#reportBtn" },
   { key: "clear", label: "Цэвэрлэх", selector: "#clearBtn" },
   { key: "paste", label: "Буулгах", selector: "#pasteBtn" },
   { key: "copy", label: "Хуулах", selector: "#copyBtn" },
   { key: "collab", label: "Хамтрах", selector: "#collabBtn" },
-  { key: "save", label: "Хадгалах", selector: "#saveBtn" },
   { key: "print", label: "Хэвлэх", selector: "#printBtn" },
-  { key: "open", label: "Файл нээх", selector: "#openBtn" },
 ];
 
 export function applyTools(): void {

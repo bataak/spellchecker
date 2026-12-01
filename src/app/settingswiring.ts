@@ -102,7 +102,7 @@ export function wireSettings(deps: SettingsWiringDeps): () => void {
     checks: [
       flag("Үсэг таних", "decode"),
       flag("Цэвэрлэх", "clean"),
-      flag("Й, ё нийлүүлэх", "compose"),
+      flag("й, ё нийлүүлэх", "compose"),
       flag("Үг сонгоход шүүмж харуулах", "comments"),
     ],
     openDictMenu: deps.openDictMenu,

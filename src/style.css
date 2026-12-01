@@ -3114,7 +3114,7 @@ body:not(.preview-mode) .empty-state {
   z-index: 55;
 }
 .settings-card {
-  max-width: 480px;
+  max-width: 560px;
   max-height: calc(100dvh - 32px);
   overflow-y: auto;
   overscroll-behavior: contain;
