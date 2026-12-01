@@ -65,6 +65,7 @@
           ? prefs.hidden
           : ["font", "paste"];
     document.documentElement.setAttribute("data-tools-off", off.join(" "));
+    document.documentElement.setAttribute("data-toolbar-mode", mode);
   } catch (e) {}
 })();
 

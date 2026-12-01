@@ -28,6 +28,7 @@ export interface SettingsDeps {
   readonly openIgnored: () => void;
   readonly mirrorLayout: (target: HTMLElement | null) => void;
   readonly toolMode: Choice;
+  readonly toolFit: Choice;
   readonly tools: readonly ToolItem[];
   readonly toolShown: (key: string) => boolean;
   readonly showTool: (key: string, shown: boolean) => void;
@@ -214,7 +215,10 @@ function sections(
     ["Гар", choices(deps.typing)],
     ["Шалгалт", choices(deps.checks)],
     ["Толь", [...choices(deps.dicts), dictLinks(deps)]],
-    ["Доод цэс", [choiceField(deps.toolMode), toolChips(deps)]],
+    [
+      "Доод цэс",
+      [choiceField(deps.toolMode), toolChips(deps), choiceField(deps.toolFit)],
+    ],
   ];
   return groups
     .map(([title, parts]) => fill(title, parts, syncs))

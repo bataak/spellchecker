@@ -2,7 +2,13 @@ import { createEmitter } from "./emitter.ts";
 import { KEYS, readJson, writeJson } from "./store.ts";
 
 export type PrefFlag =
-  "decode" | "clean" | "compose" | "comments" | "layoutKey";
+  | "decode"
+  | "clean"
+  | "compose"
+  | "comments"
+  | "layoutKey"
+  | "mongolian"
+  | "toolbarWide";
 
 export type ToolbarMode = "compact" | "full" | "custom";
 
@@ -22,6 +28,8 @@ const DEFAULTS: Prefs = {
     compose: true,
     comments: true,
     layoutKey: true,
+    mongolian: true,
+    toolbarWide: true,
   },
   toolbar: "compact",
   hidden: COMPACT_HIDDEN,

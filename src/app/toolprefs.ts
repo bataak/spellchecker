@@ -1,4 +1,4 @@
-import { hiddenTools, setToolHidden } from "../core/prefs.ts";
+import { hiddenTools, setToolHidden, toolbarMode } from "../core/prefs.ts";
 import type { ToolItem } from "../ui/settings.ts";
 
 export const TOOLS: readonly ToolItem[] = [
@@ -16,7 +16,9 @@ export const TOOLS: readonly ToolItem[] = [
 ];
 
 export function applyTools(): void {
-  document.documentElement.dataset.toolsOff = [...hiddenTools()].join(" ");
+  const root = document.documentElement;
+  root.dataset.toolsOff = [...hiddenTools()].join(" ");
+  root.dataset.toolbarMode = toolbarMode();
 }
 
 export function showTool(key: string, shown: boolean): void {

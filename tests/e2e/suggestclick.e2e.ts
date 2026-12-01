@@ -190,3 +190,70 @@ test("доод цэсийн нуусан товч ачааллын эхнээс 
   );
   await page.close();
 });
+
+test("монгол толийг унтраахад улаан зураас арилж, дэлгэрэнгүй цэст бүх товч гарна", async () => {
+  const page = await openPage(app, await app.context());
+  await page.setViewportSize({ width: 1600, height: 900 });
+  await typeAtEnd(page, "Монгол хэлний алдаатй үг.\n");
+  await page
+    .locator("#backdrop mark[data-start]")
+    .first()
+    .waitFor({ state: "attached", timeout: 30000 });
+  await page.locator("#settingsBtn").click();
+  const pick = (field: string, label: string) =>
+    page
+      .locator(".settings-field", { hasText: field })
+      .locator(".settings-option", { hasText: label })
+      .click();
+  await pick("Монгол толь", "Идэвхгүй");
+  await page
+    .locator("#backdrop mark[data-start]")
+    .first()
+    .waitFor({ state: "detached", timeout: 15000 });
+  await pick("Монгол толь", "Идэвхтэй");
+  await page
+    .locator("#backdrop mark[data-start]")
+    .first()
+    .waitFor({ state: "attached", timeout: 15000 });
+  await pick("Харуулах товчнууд", "Дэлгэрэнгүй");
+  assert.equal(await page.locator(".toolbar .ignorectl").isVisible(), true);
+  assert.equal(await page.locator("#printBtn").isVisible(), true);
+  assert.equal(await page.locator("#printBtn").isDisabled(), true);
+  await pick("Харуулах товчнууд", "Хураангуй");
+  assert.equal(await page.locator(".toolbar .ignorectl").isVisible(), false);
+  assert.equal(await page.locator("#printBtn").isVisible(), false);
+  assert.deepEqual(errors(page), []);
+});
+
+test("доод цэс багтахгүй үед дэлгэцийн өргөнөөр эсвэл гүйлгэдэг", async () => {
+  const page = await openPage(app, await app.context());
+  await page.setViewportSize({ width: 800, height: 900 });
+  await page.locator("#settingsBtn").click();
+  const pick = (label: string) =>
+    page
+      .locator(".settings-field", { hasText: "Багтахгүй үед" })
+      .locator(".settings-option", { hasText: label })
+      .click();
+  await page
+    .locator(".settings-field", { hasText: "Харуулах товчнууд" })
+    .locator(".settings-option", { hasText: "Дэлгэрэнгүй" })
+    .click();
+  const state = () =>
+    page.evaluate(() => {
+      const bar = document.querySelector<HTMLElement>(".toolbar")!;
+      const editor = document.querySelector<HTMLElement>(".editor-wrap")!;
+      return {
+        wide: document.documentElement.dataset.toolbar === "wide",
+        inside:
+          bar.getBoundingClientRect().width <=
+          editor.getBoundingClientRect().width + 1,
+        scrolls: bar.scrollWidth > bar.clientWidth,
+      };
+    });
+  await page.waitForTimeout(300);
+  assert.equal((await state()).wide, true);
+  await pick("Гүйлгэх");
+  await page.waitForTimeout(300);
+  assert.deepEqual(await state(), { wide: false, inside: true, scrolls: true });
+  assert.deepEqual(errors(page), []);
+});

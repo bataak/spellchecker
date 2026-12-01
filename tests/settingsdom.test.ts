@@ -84,6 +84,11 @@ function setup() {
         mode = value;
       },
     },
+    toolFit: onOff(
+      "Багтахгүй үед",
+      () => true,
+      () => {},
+    ),
     tools: [
       { key: "print", label: "Хэвлэх" },
       { key: "save", label: "Хадгалах" },

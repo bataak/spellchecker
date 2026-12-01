@@ -114,19 +114,29 @@ export function wireSettings(deps: SettingsWiringDeps): () => void {
       flag("й, ё нийлүүлэх", "compose"),
       flag("Үг сонгоход шүүмж харуулах", "comments"),
     ],
-    dicts: EN_IDS.map((id) =>
+    dicts: [
       onOff(
-        EN_LABEL[id] + " англи толь",
-        () => deps.english().has(id),
+        "Монгол толь",
+        () => prefOn("mongolian"),
         (on) => {
-          const next = new Set(deps.english());
-          if (on) next.add(id);
-          else next.delete(id);
-          saveEnabledEnglish(next);
-          deps.setEnglish(next);
+          setPref("mongolian", on);
+          deps.setEnglish(new Set(deps.english()));
         },
       ),
-    ),
+      ...EN_IDS.map((id) =>
+        onOff(
+          EN_LABEL[id] + " англи толь",
+          () => deps.english().has(id),
+          (on) => {
+            const next = new Set(deps.english());
+            if (on) next.add(id);
+            else next.delete(id);
+            saveEnabledEnglish(next);
+            deps.setEnglish(next);
+          },
+        ),
+      ),
+    ],
     openDefDicts: () =>
       document.querySelector("#defineBtn")?.dispatchEvent(
         new MouseEvent("click", {
@@ -150,6 +160,15 @@ export function wireSettings(deps: SettingsWiringDeps): () => void {
         setToolbarMode(
           value === "full" || value === "custom" ? value : "compact",
         ),
+    },
+    toolFit: {
+      label: "Багтахгүй үед",
+      options: [
+        ["wide", "Дэлгэцийн өргөнөөр"],
+        ["scroll", "Гүйлгэх"],
+      ],
+      get: () => (prefOn("toolbarWide") ? "wide" : "scroll"),
+      set: (value) => setPref("toolbarWide", value === "wide"),
     },
     tools: TOOLS,
     toolShown: (key) => !hiddenTools().has(key),
