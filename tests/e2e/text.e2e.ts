@@ -287,3 +287,21 @@ test("алдаатай үгийг нэг нэгээр устгахад улаа�
   await mark.first().waitFor({ state: "detached", timeout: 500 });
   assert.deepEqual(errors(page), []);
 });
+
+test("засвар хийснээс шууд дараа алдааны самбарын чип горилогчийг нээнэ", async () => {
+  const page = await openPage(app, await app.context());
+  await typeAtEnd(page, "Сайн\nалдаатй үг.\n");
+  await page.locator(".ew", { hasText: "алдаатй" }).waitFor({ timeout: 30000 });
+  await page.evaluate(() => {
+    const area = document.querySelector<HTMLTextAreaElement>("#editor")!;
+    area.focus();
+    area.setSelectionRange(4, 4);
+  });
+  await page.keyboard.type("х");
+  await page.locator(".ew", { hasText: "алдаатй" }).click();
+  await page
+    .locator(".sg:not(.sg-ignore, .sg-manual)")
+    .first()
+    .waitFor({ state: "visible", timeout: 1000 });
+  assert.deepEqual(errors(page), []);
+});

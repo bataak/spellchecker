@@ -1,7 +1,12 @@
 import type { Html } from "../core/htmlutil.ts";
 import type { Backdrop } from "../editor/backdrop.ts";
 import { copyText } from "../ui/clipboard.ts";
-import { escapeHtml, setHtml, trustedHtml } from "../core/htmlutil.ts";
+import {
+  escapeAttr,
+  escapeHtml,
+  setHtml,
+  trustedHtml,
+} from "../core/htmlutil.ts";
 import { nf, reveal } from "../ui/status.ts";
 import { buildErrorList, nextOccurrence } from "../spell/textcheck.ts";
 import type { Token } from "../spell/textcheck.ts";
@@ -42,8 +47,8 @@ function errorItemsHtml(items: readonly ErrorItem[]): Html {
             ? '<span class="ew-count">' + repeatCountLabel + "</span>"
             : "";
         return (
-          '<button class="ew" type="button" data-start="' +
-          item.start +
+          '<button class="ew" type="button" data-word="' +
+          escapeAttr(item.word) +
           '">' +
           escapeHtml(item.word) +
           badge +
@@ -180,8 +185,8 @@ export function initErrorPanel(deps: ErrorPanelDeps): ErrorPanel {
     };
 
     const pickError = (btn: Element): void => {
-      const start = Number(btn.getAttribute("data-start"));
-      const clickedToken = nextOccurrence(deps.badTokens(), start, {
+      const word = btn.getAttribute("data-word") ?? "";
+      const clickedToken = nextOccurrence(deps.badTokens(), word, {
         start: editor.selectionStart,
         end: editor.selectionEnd,
       });

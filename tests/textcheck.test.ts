@@ -125,10 +125,10 @@ test("ижил алдаатай үгийн чип давталтуудаар э�
     { word: "mmsm", start: 18, end: 22 },
   ];
   const pick = (start: number, end: number) =>
-    nextOccurrence(tokens, 0, { start, end })?.start;
+    nextOccurrence(tokens, "MMSM", { start, end })?.start;
   assert.equal(pick(30, 30), 0);
   assert.equal(pick(0, 4), 13);
   assert.equal(pick(13, 17), 18);
   assert.equal(pick(18, 22), 0);
-  assert.equal(nextOccurrence(tokens, 99, { start: 0, end: 0 }), undefined);
+  assert.equal(nextOccurrence(tokens, "өөр", { start: 0, end: 0 }), undefined);
 });

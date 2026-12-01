@@ -120,7 +120,7 @@ test("errorPanel: гар утсан дээр жагсаалт зурахгүй",
 test("errorPanel: товч дарахад тухайн үгийг сонгож popover нээнэ", () => {
   const { control, calls } = panel([at("морь", 0), at("морь", 10)]);
   control.render();
-  document.querySelector<HTMLElement>('.ew[data-start="0"]')!.click();
+  document.querySelector<HTMLElement>('.ew[data-word="морь"]')!.click();
   const area = editor();
   assert.equal(area.selectionStart, 0);
   assert.equal(area.selectionEnd, 4);

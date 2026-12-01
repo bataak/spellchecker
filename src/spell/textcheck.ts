@@ -176,13 +176,13 @@ export function startsLowerAfterDash(word: string): boolean {
 
 export function nextOccurrence<T extends Pick<Token, "word" | "start" | "end">>(
   tokens: readonly T[],
-  start: number,
+  word: string,
   selection: { start: number; end: number },
 ): T | undefined {
-  const first = tokens.find((token) => token.start === start);
-  if (!first) return undefined;
-  const key = first.word.toLowerCase();
+  const key = word.toLowerCase();
   const same = tokens.filter((token) => token.word.toLowerCase() === key);
+  const first = same[0];
+  if (!first) return undefined;
   const at = same.findIndex(
     (token) => token.start === selection.start && token.end === selection.end,
   );
