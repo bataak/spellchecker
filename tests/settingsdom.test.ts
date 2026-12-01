@@ -115,7 +115,9 @@ function setup() {
 
 test("settings: сонголтуудыг харуулж, өөрчлөлтийг дамжуулна", () => {
   const { settings, calls, hidden, state, setComments, setMode } = setup();
-  document.querySelector<HTMLElement>("#settingsBtn")!.click();
+  document.dispatchEvent(
+    new KeyboardEvent("keydown", { code: "Comma", ctrlKey: true }),
+  );
   const dialog = document.querySelector<HTMLDialogElement>("dialog.settings")!;
   assert.equal(dialog.open, true);
   assert.deepEqual(

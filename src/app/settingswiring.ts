@@ -134,8 +134,13 @@ const CHECKS: readonly Choice[] = [
 export function wireSettings(deps: SettingsWiringDeps): () => void {
   const { appearance } = deps;
   applyTools();
+  const button = document.querySelector<HTMLElement>("#settingsBtn");
+  if (button) {
+    const mac = /mac|iphone|ipad/i.test(navigator.platform);
+    button.title = `Тохиргоо (${mac ? "⌘," : "Ctrl+,"})`;
+  }
   const settings = initSettings({
-    button: document.querySelector<HTMLElement>("#settingsBtn"),
+    button,
     ...mouseChoices(deps.kbLayout),
     ...lookChoices(appearance, deps.writeMode),
     fontScale: appearance.fontScale,

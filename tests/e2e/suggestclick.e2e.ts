@@ -291,3 +291,15 @@ test("тохиргоо focus-ыг дотроо барьж, толь цонх м�
   );
   assert.deepEqual(errors(page), []);
 });
+
+test("Ctrl+, тохиргоог нээнэ", async () => {
+  const page = await openPage(app, await app.context());
+  await page.click("#editor");
+  await page.keyboard.press("Control+Comma");
+  await page.locator("dialog.settings[open]").waitFor({ state: "visible" });
+  assert.match(
+    (await page.locator("#settingsBtn").getAttribute("title")) ?? "",
+    /Ctrl\+,|⌘,/,
+  );
+  assert.deepEqual(errors(page), []);
+});

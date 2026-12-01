@@ -271,6 +271,15 @@ function build(deps: SettingsDeps): Parts {
   return { dialog, measure, sync: () => syncs.forEach((sync) => sync()) };
 }
 
+export function isSettingsKey(event: KeyboardEvent): boolean {
+  return (
+    (event.ctrlKey || event.metaKey) &&
+    !event.altKey &&
+    !event.shiftKey &&
+    event.code === "Comma"
+  );
+}
+
 export interface Settings {
   readonly open: () => void;
   readonly sync: () => void;
@@ -287,5 +296,10 @@ export function initSettings(deps: SettingsDeps): Settings {
     focusFirst(parts.dialog);
   };
   deps.button?.addEventListener("click", open);
+  document.addEventListener("keydown", (event) => {
+    if (!isSettingsKey(event)) return;
+    event.preventDefault();
+    open();
+  });
   return { open, sync: () => parts?.sync() };
 }

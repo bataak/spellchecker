@@ -87,6 +87,7 @@ export const KEYMAP: readonly ShortcutGroup[] = [
       { keys: [["Mod", "-"]], action: "Үсэг жижгэрүүлэх" },
       { keys: [["Mod", "0"]], action: "Үсгийн анхны хэмжээг сэргээх" },
       { keys: [["Mod", "Shift", "D"]], action: "Гэрэлтэй / бараан горим" },
+      { keys: [["Mod", ","]], action: "Тохиргоо нээх" },
       {
         keys: [["Mod", "Shift", "F"]],
         action: "Бичих горим: бичвэр (LaTeX-д PDF-тэй) үлдээх",
