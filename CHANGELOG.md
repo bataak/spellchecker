@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.134.1](https://github.com/bataak/spellchecker/compare/v1.134.0...v1.134.1) (2026-12-01)
+
+
+### Bug Fixes
+
+* **settings:** widen the settings dialog's side padding, center the display mode icon grid with each icon left-aligned and default the toolbar overflow to scrolling ([3800623](https://github.com/bataak/spellchecker/commit/3800623d3c01d7367ae70136ee1adec4a8c02096))
+
 ## [1.134.0](https://github.com/bataak/spellchecker/compare/v1.133.1...v1.134.0) (2026-12-01)
 
 
