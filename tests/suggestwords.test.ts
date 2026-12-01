@@ -90,7 +90,9 @@ test("editDistance: оруулах, хасах, солих, байр солих"
   assert.equal(editDistance("", "ам"), 2);
 });
 
-test("closeSuggestion: 5+ үсэгтэй үгэнд зөвхөн 1 үсгийн зөрүүг тооцож, нэрийг алгасна", () => {
+test("closeSuggestion: 5+ үсэгтэй, эхний үсэг адил, 1 үсгийн зөрүүтэйг тооцож, нэрийг алгасна", () => {
+  assert.equal(closeSuggestion("ааргаашдаа", ["маргаашдаа"]), null);
+  assert.equal(closeSuggestion("түвшинчилж", ["төвшинчилж"]), "төвшинчилж");
   assert.equal(closeSuggestion("ДАРГААС", ["даргаар"]), "даргаар");
   assert.equal(closeSuggestion("боловсролы", ["боловсролын"]), "боловсролын");
   assert.equal(closeSuggestion("гэрт", ["гэр"]), null);

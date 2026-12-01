@@ -138,7 +138,8 @@ export function closeSuggestion(
   if ([...key].length < TYPO_MIN_LENGTH) return null;
   for (const suggestion of suggestions) {
     if (/\s/.test(suggestion) || isName(suggestion)) continue;
-    if (editDistance(key, suggestion.toLowerCase()) === 1) return suggestion;
+    const fix = suggestion.toLowerCase();
+    if (fix[0] === key[0] && editDistance(key, fix) === 1) return suggestion;
   }
   return null;
 }
