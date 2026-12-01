@@ -90,11 +90,15 @@ test("editDistance: оруулах, хасах, солих, байр солих"
   assert.equal(editDistance("", "ам"), 2);
 });
 
-test("closeSuggestion: богино үгэнд 1, урт үгэнд 2 хүртэлх зөрүүг тооцно", () => {
-  assert.equal(closeSuggestion("ДАРГИЙН", ["даргын"]), "даргын");
-  assert.equal(closeSuggestion("гэрт", ["гэр", "гэрээ"]), "гэр");
-  assert.equal(closeSuggestion("сү", ["сүү", "суу"]), "сүү");
-  assert.equal(closeSuggestion("гэрт", ["гэрээс"]), null);
+test("closeSuggestion: 5+ үсэгтэй үгэнд зөвхөн 1 үсгийн зөрүүг тооцож, нэрийг алгасна", () => {
+  assert.equal(closeSuggestion("ДАРГААС", ["даргаар"]), "даргаар");
+  assert.equal(closeSuggestion("боловсролы", ["боловсролын"]), "боловсролын");
+  assert.equal(closeSuggestion("гэрт", ["гэр"]), null);
+  assert.equal(closeSuggestion("алломорф", ["холоморф"]), null);
+  assert.equal(closeSuggestion("сервис", ["сервер"]), null);
+  assert.equal(closeSuggestion("синтактик", ["синтаксис"]), null);
+  assert.equal(closeSuggestion("Клингон", ["Клинтон"]), null);
+  assert.equal(closeSuggestion("стейкк", ["Стейк", "стейк"]), "стейк");
   assert.equal(closeSuggestion("тэндэг", ["тэн дэг"]), null);
   assert.equal(closeSuggestion("Улаанбаатар", ["улаанбаатар"]), null);
 });

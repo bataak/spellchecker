@@ -100,6 +100,7 @@ export interface Typo {
 }
 
 const TYPO_SHARE = 0.3;
+const TYPO_MIN_LENGTH = 5;
 
 export function editDistance(a: string, b: string): number {
   const x = [...a];
@@ -124,16 +125,20 @@ export function editDistance(a: string, b: string): number {
   return rows[x.length]![y.length]!;
 }
 
+function isName(word: string): boolean {
+  return word !== word.toLowerCase() && word !== word.toUpperCase();
+}
+
 export function closeSuggestion(
   word: string,
   suggestions: readonly string[],
 ): string | null {
+  if (isName(word)) return null;
   const key = word.toLowerCase();
-  const limit = [...key].length >= 6 ? 2 : 1;
+  if ([...key].length < TYPO_MIN_LENGTH) return null;
   for (const suggestion of suggestions) {
-    if (/\s/.test(suggestion)) continue;
-    const distance = editDistance(key, suggestion.toLowerCase());
-    if (distance > 0 && distance <= limit) return suggestion;
+    if (/\s/.test(suggestion) || isName(suggestion)) continue;
+    if (editDistance(key, suggestion.toLowerCase()) === 1) return suggestion;
   }
   return null;
 }
