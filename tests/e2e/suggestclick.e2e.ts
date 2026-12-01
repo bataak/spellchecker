@@ -41,8 +41,11 @@ test("шинэ хэрэглэгчид горилогч баруун товчоо
   );
   await page.mouse.click(point.x, point.y, { button: "right" });
   await page.locator("#popover .sg").first().waitFor({ state: "visible" });
-  await page.locator(".pop-click-box").check();
-  await page.mouse.click(5, 5);
+  assert.equal(await page.locator(".pop-click-box").count(), 0);
+  await page.keyboard.press("Escape");
+  await page.locator("#settingsBtn").click();
+  await page.locator(".settings-option", { hasText: "Зүүн товчоор" }).click();
+  await page.locator(".settings .tbtn", { hasText: "Хаах" }).click();
   await page.mouse.click(point.x, point.y);
   await page.locator("#popover .sg").first().waitFor({ state: "visible" });
   assert.deepEqual(errors(page), []);
@@ -59,7 +62,15 @@ test("хуучин хэрэглэгчээс зүүн товчоор дараха
   assert.ok(await page.locator("#popover .sg").first().isVisible());
   await page.locator('.pop-ask-btn[data-mode="left"]').click();
   assert.equal(await page.locator(".pop-ask").count(), 0);
-  assert.equal(await page.locator(".pop-click-box").isChecked(), true);
+  await page.mouse.click(5, 5);
+  await page.locator("#settingsBtn").click();
+  assert.equal(
+    await page
+      .locator(".settings-option", { hasText: "Зүүн товчоор" })
+      .locator("input")
+      .isChecked(),
+    true,
+  );
   assert.deepEqual(errors(page), []);
 });
 
@@ -81,5 +92,25 @@ test("баруун товч заагчийн биш, хулганы доорх �
     .locator("#popover .sg", { hasText: "Монгол" })
     .first()
     .waitFor({ state: "visible" });
+  assert.deepEqual(errors(page), []);
+});
+
+test("тохиргооны цонх сэдэв, үсгийн хэмжээг сольж, толийн цонхнуудыг нээнэ", async () => {
+  const page = await openPage(app, await app.context());
+  const theme = () =>
+    page.evaluate(() => document.documentElement.getAttribute("data-theme"));
+  const before = await theme();
+  await page.locator("#settingsBtn").click();
+  const other = before === "dark" ? "Гэрэлтэй" : "Бараан";
+  await page.locator(".settings-option", { hasText: other }).click();
+  assert.notEqual(await theme(), before);
+  await page.locator('.settings-btn[aria-label="Үсэг томруулах"]').click();
+  assert.equal(await page.locator(".settings-value").textContent(), "110%");
+  await page.locator(".settings-btn", { hasText: "Алгасах үгс" }).click();
+  await page.locator(".ignore-overlay").waitFor({ state: "visible" });
+  await page.locator(".ignore-close").click();
+  await page.locator("#settingsBtn").click();
+  await page.locator(".settings-btn", { hasText: "Тайлбар толь" }).click();
+  await page.locator(".dict-overlay").waitFor({ state: "visible" });
   assert.deepEqual(errors(page), []);
 });

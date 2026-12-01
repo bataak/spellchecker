@@ -2134,30 +2134,7 @@ a.tbtn {
   outline: 2px solid var(--accent);
   outline-offset: 1px;
 }
-.pop-click {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  margin-top: 4px;
-  padding: 8px 9px 4px;
-  border-top: 1px solid var(--line);
-  color: var(--muted);
-  font-family: var(--sans);
-  font-size: 0.85rem;
-  white-space: nowrap;
-  cursor: pointer;
-}
-.sg-ignore + .pop-click {
-  margin-top: 0;
-  padding-top: 4px;
-  border-top: 0;
-}
-.pop-click-box {
-  margin: 0;
-  accent-color: var(--accent);
-}
-.popover[data-view="def"] .pop-ask,
-.popover[data-view="def"] .pop-click {
+.popover[data-view="def"] .pop-ask {
   display: none;
 }
 .popover .pop-fix-open {
@@ -3132,6 +3109,83 @@ body:not(.preview-mode) .empty-state {
 }
 .suggest-note[data-kind="err"] {
   color: var(--proof);
+}
+.settings-card {
+  max-width: 440px;
+}
+.settings-section {
+  padding: 10px 0;
+  border-top: 1px solid var(--line);
+}
+.settings-section:first-of-type {
+  border-top: 0;
+}
+.settings-heading {
+  margin: 0 0 8px;
+  color: var(--muted);
+  font-family: var(--sans);
+  font-size: 0.8rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.settings-field {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 12px;
+  padding: 4px 0;
+}
+.settings-label {
+  font-size: 0.95rem;
+}
+.settings-choice {
+  display: inline-flex;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  overflow: hidden;
+}
+.settings-option {
+  position: relative;
+  cursor: pointer;
+}
+.settings-option input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+.settings-option span {
+  display: block;
+  padding: 5px 11px;
+  font-size: 0.9rem;
+  color: var(--muted);
+}
+.settings-option + .settings-option span {
+  border-left: 1px solid var(--line);
+}
+.settings-option input:checked + span {
+  background: var(--accent);
+  color: var(--panel);
+}
+.settings-option input:focus-visible + span {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+.settings-size {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.settings-value {
+  min-width: 3.2em;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.settings-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
 }
 .suggest-actions {
   display: flex;

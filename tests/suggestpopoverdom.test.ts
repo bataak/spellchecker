@@ -125,25 +125,11 @@ test("suggestPopover: зөвхөн уншихад санал алга бол г�
   assert.deepEqual(applied, ["алдаатай"]);
 });
 
-test("suggestPopover: зүүн товчны сонголт тохиргоог сольж хадгална", async () => {
-  const { ui, popover, token } = setup(["алдаатай"]);
-  await ui.showFor(token);
-  assert.equal(popover.querySelector(".pop-ask"), null);
-  const box = popover.querySelector<HTMLInputElement>(".pop-click-box")!;
-  assert.equal(box.checked, false);
-  box.checked = true;
-  box.dispatchEvent(new Event("change"));
-  assert.match(localStorage.getItem("mn-spell:suggest-click") ?? "", /left/);
-});
-
 test("suggestPopover: асуултаас сонговол асуулт алга болж тохиргоо хадгалагдана", async () => {
   const { ui, popover, token } = setup(["алдаатай"]);
   await ui.showFor(token, true);
   popover.querySelector<HTMLElement>('.pop-ask-btn[data-mode="left"]')!.click();
   assert.equal(popover.querySelector(".pop-ask"), null);
-  assert.equal(
-    popover.querySelector<HTMLInputElement>(".pop-click-box")!.checked,
-    true,
-  );
+  assert.equal(popover.querySelector(".pop-click-box"), null);
   assert.match(localStorage.getItem("mn-spell:suggest-click") ?? "", /left/);
 });

@@ -14,10 +14,8 @@ import type { Popover } from "../define/popover.ts";
 import { openManualFix } from "./suggestfix.ts";
 import { addIgnored, canIgnore } from "../spell/ignore.ts";
 import type { WordChecker } from "../spell/spellchecker.ts";
-import { isTouch } from "../ui/input.ts";
 import {
   chooseClickMode,
-  leftClickOpens,
   takeClickAsk,
   takeClickHint,
 } from "./suggestclick.ts";
@@ -51,19 +49,16 @@ export interface SuggestPopover {
 }
 
 const RIGHT_CLICK_HINT = html`Горилогч харахын тулд баруун товч дарна уу. Зүүн
-товчоор нээхийг горилогч цэснээс сонгож болно.`;
+товчоор нээхийг Тохиргооноос сонгож болно.`;
 
 const CLICK_ASK =
   '<div class="pop-ask">' +
-  '<p class="pop-ask-text">Горилогч одоо баруун товчоор нээгдэнэ</p>' +
+  '<p class="pop-ask-text">Горилогч одоо баруун товчоор нээгдэнэ. ' +
+  "Дараа нь Тохиргооноос сольж болно.</p>" +
   '<div class="pop-ask-actions">' +
   '<button class="pop-ask-btn" type="button" data-mode="right">Баруун товч</button>' +
   '<button class="pop-ask-btn" type="button" data-mode="left">Зүүн товч хэвээр</button>' +
   "</div></div>";
-
-const CLICK_TOGGLE =
-  '<label class="pop-click">' +
-  '<input class="pop-click-box" type="checkbox">Зүүн товчоор нээх</label>';
 
 async function collectSuggestions(
   token: Token,
@@ -133,25 +128,15 @@ function popoverHtml(
       "</div>" +
       (ignorable
         ? '<button class="sg sg-ignore" type="button">Энэ үгийг алгасах</button>'
-        : "") +
-      (isTouch() ? "" : CLICK_TOGGLE),
+        : ""),
   );
 }
 
 function bindClickMode(popover: HTMLElement, pop: Popover): void {
-  const box = popover.querySelector<HTMLInputElement>(".pop-click-box");
-  if (box) {
-    box.checked = leftClickOpens();
-    box.addEventListener("change", () => {
-      chooseClickMode(box.checked ? "left" : "right");
-      popover.querySelector(".pop-ask")?.remove();
-    });
-  }
   popover.querySelectorAll<HTMLElement>(".pop-ask-btn").forEach((btn) => {
     btn.addEventListener("click", () => {
       const left = btn.dataset.mode === "left";
       chooseClickMode(left ? "left" : "right");
-      if (box) box.checked = left;
       popover.querySelector(".pop-ask")?.remove();
       pop.measure();
       pop.place();

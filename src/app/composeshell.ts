@@ -10,9 +10,11 @@ import { fileSlot, slotKey } from "../collab/roomslot.ts";
 import { PROJECT_SLOT } from "../core/fileslots.ts";
 import { clearedComments } from "../collab/commentbus.ts";
 import { keepLayoutOnReload } from "../ui/layoutsnapshot.ts";
+import { wireSettings } from "./settingswiring.ts";
 
 type ShellReads =
   | "collab"
+  | "controls"
   | "dictionaries"
   | "doc"
   | "editor"
@@ -104,6 +106,10 @@ export function composeShell(app: Scope<ShellReads, ShellGives>): void {
       mdBar.reset(cleared);
       app.emptyTips.rotate();
     },
+    openDictMenu: () => app.dictionaries.openMenu(),
+  });
+  wireSettings({
+    appearance: app.controls.appearance,
     openDictMenu: () => app.dictionaries.openMenu(),
   });
   keepLayoutOnReload();
