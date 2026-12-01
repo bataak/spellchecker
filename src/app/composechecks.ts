@@ -90,6 +90,7 @@ type EditingReads =
   | "syncEmptyState"
   | "view";
 type EditingGives =
+  | "appearance"
   | "defDock"
   | "defTip"
   | "draft"
@@ -97,6 +98,7 @@ type EditingGives =
   | "errorPanel"
   | "fixFlow"
   | "fixers"
+  | "manageDicts"
   | "measureCtl"
   | "writeMode"
   | "pop";
@@ -125,7 +127,13 @@ export function composeEditing(app: Scope<EditingReads, EditingGives>): void {
     attachKeyboard: (input) => app.kbLayout.attach(input),
   });
   const { defDock, defTip, pop, errorPanel } = popovers;
-  app.provide({ defDock, defTip, pop, errorPanel });
+  app.provide({
+    defDock,
+    defTip,
+    pop,
+    errorPanel,
+    manageDicts: popovers.manageDicts,
+  });
 
   const { editorText, fixFlow, fixers, draft } = createEditorWiring({
     view: {
@@ -151,7 +159,7 @@ export function composeEditing(app: Scope<EditingReads, EditingGives>): void {
   });
   app.provide({ editorText, fixFlow, fixers, draft });
 
-  initAppearance(app.controls.appearance);
+  const appearance = initAppearance(app.controls.appearance);
   const writeMode = createWriteMode();
   const writeKey = detectPlatform().mac ? "⌘⇧F" : "Ctrl+Shift+F";
   const measureCtl = initMeasureControl(
@@ -175,7 +183,7 @@ export function composeEditing(app: Scope<EditingReads, EditingGives>): void {
     button: document.querySelector<HTMLElement>("#findBtn"),
     mac: detectPlatform().mac,
   });
-  app.provide({ measureCtl, writeMode });
+  app.provide({ measureCtl, writeMode, appearance });
   defDock.sync(measureCtl.layout().panel);
   app.layoutChanged.on((l) => defDock.sync(l.panel));
 }

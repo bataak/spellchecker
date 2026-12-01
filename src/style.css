@@ -3550,11 +3550,6 @@ body:not(.preview-mode) .empty-state {
   background: var(--focus);
 }
 
-.dict-row.is-locked,
-.dict-row.is-locked input {
-  cursor: default;
-}
-
 .decode-btn,
 .tidy-btn,
 .measure-btn {

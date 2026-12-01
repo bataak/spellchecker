@@ -37,4 +37,4 @@ export function editKind(event: Event): EditKind {
 }
 
 export const isTouch = (): boolean =>
-  window.matchMedia("(pointer: coarse)").matches;
+  window.matchMedia?.("(pointer: coarse)").matches ?? false;

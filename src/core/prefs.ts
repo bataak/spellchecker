@@ -1,5 +1,5 @@
 import { createEmitter } from "./emitter.ts";
-import { KEYS, readJson, writeJson } from "./store.ts";
+import { KEYS, read, writeJson } from "./store.ts";
 
 export type PrefFlag =
   | "decode"
@@ -18,7 +18,7 @@ interface Prefs {
   readonly hidden: readonly string[];
 }
 
-const COMPACT_HIDDEN: readonly string[] = ["font", "paste"];
+export const COMPACT_HIDDEN: readonly string[] = ["font", "paste"];
 const MODES: readonly ToolbarMode[] = ["compact", "full", "custom"];
 
 const DEFAULTS: Prefs = {
@@ -37,23 +37,42 @@ const DEFAULTS: Prefs = {
 
 const changed = createEmitter<void>();
 
-function load(): Prefs {
-  const raw = readJson(KEYS.prefs) as {
-    flags?: Record<string, unknown>;
-    toolbar?: unknown;
-    hidden?: unknown;
-  } | null;
+interface RawPrefs {
+  readonly flags?: Record<string, unknown>;
+  readonly toolbar?: unknown;
+  readonly hidden?: unknown;
+}
+
+function parseRaw(text: string | null): RawPrefs | null {
+  if (text === null) return null;
+  try {
+    const value: unknown = JSON.parse(text);
+    return typeof value === "object" ? (value as RawPrefs | null) : null;
+  } catch {
+    return null;
+  }
+}
+
+function parse(raw: RawPrefs | null): Prefs {
   const flags = { ...DEFAULTS.flags };
   for (const name of Object.keys(flags) as PrefFlag[])
     if (typeof raw?.flags?.[name] === "boolean") flags[name] = raw.flags[name];
-  const listed = Array.isArray(raw?.hidden);
-  const hidden = listed
-    ? (raw!.hidden as unknown[]).filter(
-        (item): item is string => typeof item === "string",
-      )
+  const list: unknown = raw?.hidden;
+  const hidden = Array.isArray(list)
+    ? list.filter((item): item is string => typeof item === "string")
     : DEFAULTS.hidden;
-  const toolbar = MODES.find((mode) => mode === raw?.toolbar);
-  return { flags, toolbar: toolbar ?? (listed ? "custom" : "compact"), hidden };
+  const fallback = Array.isArray(list) ? "custom" : "compact";
+  const toolbar = MODES.find((mode) => mode === raw?.toolbar) ?? fallback;
+  return { flags, toolbar, hidden };
+}
+
+let cached: { readonly text: string | null; readonly prefs: Prefs } | null =
+  null;
+
+function load(): Prefs {
+  const text = read(KEYS.prefs);
+  if (cached?.text !== text) cached = { text, prefs: parse(parseRaw(text)) };
+  return cached.prefs;
 }
 
 function save(next: Prefs): void {
@@ -96,6 +115,17 @@ export function setToolHidden(key: string, hidden: boolean): void {
   save({ ...prefs, toolbar: "custom", hidden: hidden ? [...rest, key] : rest });
 }
 
+let watching = false;
+
+function watchOtherTabs(): void {
+  if (watching || typeof window === "undefined") return;
+  watching = true;
+  window.addEventListener("storage", (event) => {
+    if (event.key === KEYS.prefs.name) changed.emit();
+  });
+}
+
 export function onPrefsChange(listener: () => void): () => void {
+  watchOtherTabs();
   return changed.on(listener);
 }

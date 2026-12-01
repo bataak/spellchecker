@@ -49,12 +49,14 @@ export interface DictMenuOptions {
   statusEl: HTMLElement;
   getEnabled: () => Set<string>;
   onApply: (enabled: Set<string>) => void;
+  mongolian: () => boolean;
+  setMongolian: (on: boolean) => void;
   onClose?: () => void;
 }
 
-function dictRow(text: string, locked: boolean): HTMLLabelElement {
+function dictRow(text: string): HTMLLabelElement {
   const row = document.createElement("label");
-  row.className = locked ? "dict-row is-locked" : "dict-row";
+  row.className = "dict-row";
   const box = document.createElement("input");
   box.type = "checkbox";
   const span = document.createElement("span");
@@ -73,10 +75,8 @@ function dictDialog(): HTMLElement {
   const title = document.createElement("p");
   title.className = "dict-menu-title";
   title.textContent = "Ашиглаж буй толь";
-  const mnRow = dictRow("Монгол", true);
-  const mnBox = requireEl<HTMLInputElement>("input", mnRow);
-  mnBox.checked = true;
-  mnBox.disabled = true;
+  const mnRow = dictRow("Монгол");
+  requireEl<HTMLInputElement>("input", mnRow).className = "dict-mn-box";
   dialog.append(title, mnRow);
   return dialog;
 }
@@ -108,8 +108,13 @@ export function initDictMenu(opts: DictMenuOptions): () => void {
     backdrop.addEventListener("click", close);
 
     dialog = dictDialog();
+    requireEl<HTMLInputElement>("input.dict-mn-box", dialog).addEventListener(
+      "change",
+      (event) =>
+        opts.setMongolian((event.currentTarget as HTMLInputElement).checked),
+    );
     for (const id of EN_IDS) {
-      const row = dictRow(EN_LABEL[id]!, false);
+      const row = dictRow(EN_LABEL[id]!);
       const box = requireEl<HTMLInputElement>("input", row);
       box.className = "dict-en-box";
       box.dataset.id = id;
@@ -129,6 +134,8 @@ export function initDictMenu(opts: DictMenuOptions): () => void {
   }
 
   function syncBoxes(): void {
+    const mn = dialog?.querySelector<HTMLInputElement>("input.dict-mn-box");
+    if (mn) mn.checked = opts.mongolian();
     const enabled = getEnabled();
     for (const box of boxes()) {
       box.checked = !!box.dataset.id && enabled.has(box.dataset.id);

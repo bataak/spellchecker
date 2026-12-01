@@ -87,7 +87,7 @@ function importWords(text: string): number {
   return added;
 }
 
-export function initIgnoreList(onChange: () => void): void {
+export function initIgnoreList(onChange: () => void): () => void {
   let overlay: HTMLDivElement | null = null;
 
   function renderList(): void {
@@ -183,4 +183,5 @@ export function initIgnoreList(onChange: () => void): void {
       });
     });
   syncIgnoreVisibility();
+  return openForm;
 }
