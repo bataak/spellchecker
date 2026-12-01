@@ -31,8 +31,11 @@ export type Caret = { start: number; end: number };
 function fromMouse(e: Event): e is MouseEvent {
   if (typeof PointerEvent !== "undefined" && e instanceof PointerEvent)
     return e.pointerType === "mouse";
+  const coarse =
+    typeof matchMedia === "function" && matchMedia("(pointer: coarse)").matches;
   return (
     e instanceof MouseEvent &&
+    !coarse &&
     (e.button === 2 || e.clientX !== 0 || e.clientY !== 0)
   );
 }
