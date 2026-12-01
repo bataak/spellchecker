@@ -2357,8 +2357,12 @@ a.tbtn {
     flex-wrap: nowrap;
     overflow-x: auto;
   }
-  .toolbar #fontDecBtn {
-    margin-left: auto;
+  .toolbar .tver,
+  .toolbar .treload {
+    margin-inline-end: auto;
+  }
+  .toolbar .tver:has(+ .treload:not([hidden])) {
+    margin-inline-end: 0;
   }
 
   :root[data-toolbar="wide"] .toolbar {
@@ -2368,8 +2372,9 @@ a.tbtn {
     margin-inline: calc(50% - 50vw);
     justify-content: safe center;
   }
-  :root[data-toolbar="wide"] .toolbar #fontDecBtn {
-    margin-left: 0;
+  :root[data-toolbar="wide"] .toolbar .tver,
+  :root[data-toolbar="wide"] .toolbar .treload {
+    margin-inline-end: 0;
   }
 
   :root[data-topbar="wide"] main:has(.editor-wrap) > .topbar {
