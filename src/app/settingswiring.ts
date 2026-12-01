@@ -7,31 +7,26 @@ import {
   toolbarMode,
 } from "../core/prefs.ts";
 import type { PrefFlag } from "../core/prefs.ts";
-import { KEYS, read } from "../core/store.ts";
-import { EN_IDS, EN_LABEL, saveEnabledEnglish } from "../dict/dictmenu.ts";
+import { EN_IDS, EN_LABEL } from "../dict/dictmenu.ts";
 import type { KeyboardLayout } from "../editor/kblayout.ts";
 import { chooseClickMode, leftClickOpens } from "../spellui/suggestclick.ts";
-import type { AppearanceButtons } from "../ui/appearance.ts";
+import type { Appearance } from "../ui/appearance.ts";
 import { isTouch } from "../ui/input.ts";
-import {
-  initSettings,
-  onOff,
-  type Choice,
-  type FontStep,
-} from "../ui/settings.ts";
+import { initSettings, onOff, type Choice } from "../ui/settings.ts";
 import type { WriteMode } from "../ui/writemode.ts";
+import type { Dictionaries } from "./dictionaries.ts";
 import { TOOLS, applyTools, showTool } from "./toolprefs.ts";
 
 export interface SettingsWiringDeps {
-  readonly appearance: AppearanceButtons;
+  readonly appearance: Appearance;
   readonly writeMode: WriteMode;
   readonly kbLayout: KeyboardLayout;
+  readonly dictionaries: () => Dictionaries;
   readonly english: () => ReadonlySet<string>;
-  readonly setEnglish: (next: Set<string>) => void;
+  readonly manageDicts: () => void;
   readonly mirrorLayout: (target: HTMLElement | null) => void;
   readonly toolsChanged: () => void;
 }
-
 const flag = (label: string, name: PrefFlag): Choice =>
   onOff(
     label,
@@ -70,21 +65,17 @@ function mouseChoices(kb: KeyboardLayout): {
 }
 
 function lookChoices(
-  appearance: AppearanceButtons,
+  appearance: Appearance,
   writeMode: WriteMode,
 ): { look: Choice[]; write: Choice[] } {
-  const dark = (): boolean =>
-    document.documentElement.getAttribute("data-theme") === "dark";
   const color: Choice = {
     label: "Өнгө",
     options: [
       ["light", "Гэрэлтэй"],
       ["dark", "Бараан"],
     ],
-    get: () => (dark() ? "dark" : "light"),
-    set: (value) => {
-      if ((value === "dark") !== dark()) appearance.theme.click();
-    },
+    get: () => (appearance.dark() ? "dark" : "light"),
+    set: (value) => appearance.setDark(value === "dark"),
   };
   const write = onOff(
     "Бичих горим",
@@ -94,82 +85,73 @@ function lookChoices(
   return { look: [color], write: [write] };
 }
 
+function dictChoices(deps: SettingsWiringDeps): Choice[] {
+  return [
+    onOff(
+      "Монгол толь",
+      () => prefOn("mongolian"),
+      (on) => deps.dictionaries().setMongolian(on),
+    ),
+    ...EN_IDS.map((id) =>
+      onOff(
+        EN_LABEL[id] + " англи толь",
+        () => deps.english().has(id),
+        (on) => deps.dictionaries().setEnglishVariant(id, on),
+      ),
+    ),
+  ];
+}
+
+const TOOL_MODE: Choice = {
+  label: "Харуулах товчнууд",
+  options: [
+    ["compact", "Хураангуй"],
+    ["full", "Дэлгэрэнгүй"],
+    ["custom", "Бусад"],
+  ],
+  get: toolbarMode,
+  set: (value) =>
+    setToolbarMode(value === "full" || value === "custom" ? value : "compact"),
+};
+
+const TOOL_FIT: Choice = {
+  label: "Багтахгүй үед",
+  options: [
+    ["wide", "Дэлгэцийн өргөнөөр"],
+    ["scroll", "Гүйлгэх"],
+  ],
+  get: () => (prefOn("toolbarWide") ? "wide" : "scroll"),
+  set: (value) => setPref("toolbarWide", value === "wide"),
+};
+
+const CHECKS: readonly Choice[] = [
+  flag("Үсэг таних", "decode"),
+  flag("Цэвэрлэх", "clean"),
+  flag("й, ё нийлүүлэх", "compose"),
+  flag("Үг сонгоход шүүмж харуулах", "comments"),
+];
+
 export function wireSettings(deps: SettingsWiringDeps): () => void {
   const { appearance } = deps;
-  const fontButtons: Record<FontStep, HTMLElement> = {
-    dec: appearance.fontDec,
-    inc: appearance.fontInc,
-    reset: appearance.fontReset,
-  };
   applyTools();
+  const button = document.querySelector<HTMLElement>("#settingsBtn");
+  if (button) {
+    const mac = /mac|iphone|ipad/i.test(navigator.platform);
+    button.title = `Тохиргоо (${mac ? "⌘," : "Ctrl+,"})`;
+  }
   const settings = initSettings({
-    button: document.querySelector<HTMLElement>("#settingsBtn"),
+    button,
     ...mouseChoices(deps.kbLayout),
     ...lookChoices(appearance, deps.writeMode),
-    fontScale: () => parseFloat(read(KEYS.fontScale) ?? "") || 1,
-    font: (step) => fontButtons[step].click(),
-    checks: [
-      flag("Үсэг таних", "decode"),
-      flag("Цэвэрлэх", "clean"),
-      flag("й, ё нийлүүлэх", "compose"),
-      flag("Үг сонгоход шүүмж харуулах", "comments"),
-    ],
-    dicts: [
-      onOff(
-        "Монгол толь",
-        () => prefOn("mongolian"),
-        (on) => {
-          setPref("mongolian", on);
-          deps.setEnglish(new Set(deps.english()));
-        },
-      ),
-      ...EN_IDS.map((id) =>
-        onOff(
-          EN_LABEL[id] + " англи толь",
-          () => deps.english().has(id),
-          (on) => {
-            const next = new Set(deps.english());
-            if (on) next.add(id);
-            else next.delete(id);
-            saveEnabledEnglish(next);
-            deps.setEnglish(next);
-          },
-        ),
-      ),
-    ],
-    openDefDicts: () =>
-      document.querySelector("#defineBtn")?.dispatchEvent(
-        new MouseEvent("click", {
-          bubbles: true,
-          cancelable: true,
-          shiftKey: true,
-        }),
-      ),
-    openIgnored: () =>
-      document.querySelector<HTMLElement>("a.ignorectl")?.click(),
+    fontScale: appearance.fontScale,
+    font: appearance.stepFont,
+    checks: CHECKS,
+    dicts: dictChoices(deps),
+    openDefDicts: deps.manageDicts,
+    openIgnored: () => deps.dictionaries().openIgnored(),
     mirrorLayout: deps.mirrorLayout,
-    toolMode: {
-      label: "Харуулах товчнууд",
-      options: [
-        ["compact", "Хураангуй"],
-        ["full", "Дэлгэрэнгүй"],
-        ["custom", "Бусад"],
-      ],
-      get: toolbarMode,
-      set: (value) =>
-        setToolbarMode(
-          value === "full" || value === "custom" ? value : "compact",
-        ),
-    },
-    toolFit: {
-      label: "Багтахгүй үед",
-      options: [
-        ["wide", "Дэлгэцийн өргөнөөр"],
-        ["scroll", "Гүйлгэх"],
-      ],
-      get: () => (prefOn("toolbarWide") ? "wide" : "scroll"),
-      set: (value) => setPref("toolbarWide", value === "wide"),
-    },
+    toolMode: TOOL_MODE,
+    toolFit: TOOL_FIT,
     tools: TOOLS,
     toolShown: (key) => !hiddenTools().has(key),
     showTool,

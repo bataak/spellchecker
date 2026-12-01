@@ -7,7 +7,7 @@ import {
   swapOrigin,
   type EditorText,
 } from "../editor/editortext.ts";
-import { isBulkDelete, isSeparatorInput } from "../ui/input.ts";
+import { isBulkDelete, isSeparatorInput, isTouch } from "../ui/input.ts";
 import type { MarkLayer } from "../editor/marklayer.ts";
 import type { MarkTap } from "../editor/marktap.ts";
 import type { FixFlow } from "../spell/fixflow.ts";
@@ -31,11 +31,9 @@ export type Caret = { start: number; end: number };
 function fromMouse(e: Event): e is MouseEvent {
   if (typeof PointerEvent !== "undefined" && e instanceof PointerEvent)
     return e.pointerType === "mouse";
-  const coarse =
-    typeof matchMedia === "function" && matchMedia("(pointer: coarse)").matches;
   return (
     e instanceof MouseEvent &&
-    !coarse &&
+    !isTouch() &&
     (e.button === 2 || e.clientX !== 0 || e.clientY !== 0)
   );
 }

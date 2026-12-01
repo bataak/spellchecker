@@ -45,7 +45,18 @@ test("marklayer: засварын дараа алдааны байрлалыг �
   layer.show("аа бб вв", [tok("аа", 0), tok("бб", 3), tok("вв", 6)]);
   layer.shift("аа ббX вв", { start: 5, oldEnd: 5, newEnd: 6 });
   assert.deepEqual(renders.at(-1)!.starts, [0, 7]);
+  editor.value = "аа ббX вв";
   layer.follow();
+  editor.value = "аа ббX в";
+  layer.follow();
+  assert.deepEqual(renders.at(-1)!.starts, [0]);
+  layer.shift("аа ббX в", { start: 8, oldEnd: 9, newEnd: 8 });
+  assert.deepEqual(
+    layer.tokens().map((token) => token.start),
+    [0],
+  );
+  editor.value = "аа ббX вв";
+  layer.show(editor.value, [tok("аа", 0), tok("вв", 7)]);
   assert.equal(layer.setTex(false), false);
   editor.value = "аа ббX вв";
   assert.equal(layer.setTex(true), true);
@@ -61,7 +72,7 @@ test("marklayer: засварын дараа алдааны байрлалыг �
   editor.value = "өөр";
   layer.setTex(false);
   assert.deepEqual(layer.tokens(), []);
-  assert.equal(scrolls, 3);
+  assert.equal(scrolls, 4);
 });
 
 test("lastcaret: сүүлийн курсорыг хадгална", () => {

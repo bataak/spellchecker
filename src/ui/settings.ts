@@ -1,6 +1,5 @@
+import type { FontStep } from "./appearance.ts";
 import { element } from "./dom.ts";
-
-export type FontStep = "dec" | "inc" | "reset";
 
 export interface Choice {
   readonly label: string;
@@ -36,9 +35,15 @@ export interface SettingsDeps {
 
 type Synced = readonly [HTMLElement, () => void];
 
-const OTHER_OPEN =
-  ".suggest-overlay:not(dialog, .settings, [hidden]), " +
-  ".dict-menu:not([hidden]), dialog[open]:not(.settings)";
+function otherModalOpen(self: HTMLElement): boolean {
+  for (const el of document.querySelectorAll<HTMLElement>(
+    'dialog[open], [aria-modal="true"]',
+  )) {
+    if (el === self || self.contains(el)) continue;
+    if (el.getClientRects().length > 0) return true;
+  }
+  return false;
+}
 
 let radios = 0;
 
@@ -233,13 +238,23 @@ function bindClose(dialog: HTMLDialogElement, deps: SettingsDeps): void {
     "keydown",
     (event) => {
       if (event.key !== "Escape" || !dialog.open) return;
-      if (document.querySelector(OTHER_OPEN)) return;
+      if (otherModalOpen(dialog)) return;
       event.preventDefault();
       dialog.close();
     },
     true,
   );
   dialog.addEventListener("close", () => deps.mirrorLayout(null));
+  document.addEventListener("focusin", (event) => {
+    if (!dialog.open || otherModalOpen(dialog)) return;
+    const target = event.target;
+    if (target instanceof Node && dialog.contains(target)) return;
+    focusFirst(dialog);
+  });
+}
+
+function focusFirst(dialog: HTMLDialogElement): void {
+  dialog.querySelector<HTMLElement>("input:checked, button")?.focus();
 }
 
 function build(deps: SettingsDeps): Parts {
@@ -262,6 +277,15 @@ function build(deps: SettingsDeps): Parts {
   return { dialog, measure, sync: () => syncs.forEach((sync) => sync()) };
 }
 
+export function isSettingsKey(event: KeyboardEvent): boolean {
+  return (
+    (event.ctrlKey || event.metaKey) &&
+    !event.altKey &&
+    !event.shiftKey &&
+    event.code === "Comma"
+  );
+}
+
 export interface Settings {
   readonly open: () => void;
   readonly sync: () => void;
@@ -275,8 +299,13 @@ export function initSettings(deps: SettingsDeps): Settings {
     deps.mirrorLayout(parts.measure);
     if (parts.dialog.open) return;
     parts.dialog.show();
-    parts.dialog.querySelector<HTMLElement>("input:checked, button")?.focus();
+    focusFirst(parts.dialog);
   };
   deps.button?.addEventListener("click", open);
+  document.addEventListener("keydown", (event) => {
+    if (!isSettingsKey(event)) return;
+    event.preventDefault();
+    open();
+  });
   return { open, sync: () => parts?.sync() };
 }

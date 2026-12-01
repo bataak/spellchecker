@@ -42,6 +42,7 @@ export interface Popovers {
   readonly pop: Popover;
   readonly errorPanel: ErrorPanel;
   readonly suggestPopover: SuggestPopover;
+  readonly manageDicts: () => Promise<void>;
 }
 
 export function createPopovers(deps: PopoversDeps): Popovers {
@@ -90,7 +91,7 @@ export function createPopovers(deps: PopoversDeps): Popovers {
     showPopoverFor: showFor,
   });
 
-  initDefineControls({
+  const { manageDicts } = initDefineControls({
     editor,
     button: document.querySelector<HTMLButtonElement>("#defineBtn"),
     backdrop,
@@ -119,5 +120,5 @@ export function createPopovers(deps: PopoversDeps): Popovers {
     hint: (markup) => deps.hold(markup, 6000, false),
   });
 
-  return { defDock, defTip, pop, errorPanel, suggestPopover };
+  return { defDock, defTip, pop, errorPanel, suggestPopover, manageDicts };
 }

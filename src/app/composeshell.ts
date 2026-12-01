@@ -13,6 +13,7 @@ import { keepLayoutOnReload } from "../ui/layoutsnapshot.ts";
 import { wireSettings } from "./settingswiring.ts";
 
 type ShellReads =
+  | "appearance"
   | "collab"
   | "controls"
   | "dicts"
@@ -28,6 +29,7 @@ type ShellReads =
   | "isTexFile"
   | "kbLayout"
   | "lastCaret"
+  | "manageDicts"
   | "marks"
   | "mdBar"
   | "measureCtl"
@@ -113,11 +115,12 @@ export function composeShell(app: Scope<ShellReads, ShellGives>): void {
     openDictMenu: () => app.dictionaries.openMenu(),
   });
   wireSettings({
-    appearance: app.controls.appearance,
+    appearance: app.appearance,
     writeMode: app.writeMode,
     kbLayout: app.kbLayout,
+    dictionaries: () => app.dictionaries,
     english: () => app.dicts.english(),
-    setEnglish: (next) => app.dictionaries.life.setEnglish(next),
+    manageDicts: () => void app.manageDicts(),
     mirrorLayout: (target) => app.measureCtl.mirror(target),
     toolsChanged: () => app.measureCtl.refresh(),
   });

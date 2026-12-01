@@ -45,7 +45,7 @@ test("suggestClick: баруун товч ашигласны дараа сану
   click.settleSuggestClick();
   click.rightClickUsed();
   assert.equal(click.takeClickHint(), false);
-  assert.match(rawGet(KEY) ?? "", /"mode":"right"/);
+  assert.equal(rawGet(KEY), '{"ask":0,"hint":0}');
 });
 
 test("suggestClick: эвдэрсэн утгыг дахин тооцно", () => {
@@ -54,4 +54,13 @@ test("suggestClick: эвдэрсэн утгыг дахин тооцно", () => 
   click.settleSuggestClick();
   assert.equal(click.leftClickOpens(), false);
   assert.equal(click.takeClickAsk(), true);
+});
+
+test("suggestClick: хуучин хадгалсан горимыг тохиргоо уруу шилжүүлнэ", () => {
+  resetStorage();
+  rawSet(KEY, '{"mode":"left","ask":2,"hint":0}');
+  click.settleSuggestClick();
+  assert.equal(click.leftClickOpens(), true);
+  assert.equal(rawGet(KEY), '{"ask":2,"hint":0}');
+  assert.match(rawGet("mn-spell:prefs") ?? "", /"leftClick":true/);
 });

@@ -97,6 +97,16 @@ function englishReminder(
   };
 }
 
+function defineTitle(mac: boolean): string {
+  const mod = mac ? "⌘" : "Ctrl";
+  return [
+    "Үгийн тайлбар харах",
+    `${mod}+Shift+Space эсвэл F2: заагч байгаа үгийн тайлбар`,
+    `${mod}+Shift: дарсан чигтээ үгэн дээр аваачихад тайлбар`,
+    `Shift+дарах эсвэл ${mod}+Shift+Alt+Space: тайлбар толь нэмэх`,
+  ].join("\n");
+}
+
 function trackLongPress(button: HTMLElement): () => boolean {
   let pressTimer: ReturnType<typeof setTimeout> | undefined;
   let pressArmed = false;
@@ -191,7 +201,9 @@ function initHoverDefine(
   });
 }
 
-export function initDefineControls(deps: DefineControlsDeps): void {
+export function initDefineControls(deps: DefineControlsDeps): {
+  manageDicts: () => Promise<void>;
+} {
   const { editor, checker, defTip, pop, holdStatus } = deps;
 
   let latinDicts: boolean | null = null;
@@ -232,7 +244,7 @@ export function initDefineControls(deps: DefineControlsDeps): void {
   const defineBtn = deps.button;
   const longPressed = defineBtn ? trackLongPress(defineBtn) : () => false;
   if (defineBtn && !isTouch())
-    defineBtn.title = "Үгийн тайлбар харах · Shift+дарж тайлбар толь нэмэх";
+    defineBtn.title = defineTitle(/mac|iphone|ipad/i.test(navigator.platform));
 
   defineBtn?.addEventListener("click", async (event) => {
     if (longPressed() || event.shiftKey || event.ctrlKey || event.metaKey) {
@@ -288,4 +300,5 @@ export function initDefineControls(deps: DefineControlsDeps): void {
   });
 
   initHoverDefine(deps, latinLookup, showDefinition);
+  return { manageDicts };
 }

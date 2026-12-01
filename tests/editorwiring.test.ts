@@ -117,7 +117,7 @@ test("editorWiring: хулганы зүүн товч тохиргооноос х
     calls.filter((c) => c === "atCaret" || c === "leftClick"),
     ["leftClick"],
   );
-  rawSet("mn-spell:suggest-click", '{"mode":"left","ask":0,"hint":0}');
+  rawSet("mn-spell:prefs", '{"flags":{"leftClick":true}}');
   editor.dispatchEvent(new MouseEvent("click", { clientX: 5, clientY: 5 }));
   assert.ok(calls.includes("atCaret"));
 });

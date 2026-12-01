@@ -107,6 +107,8 @@ const PARTS = {
   draft: true,
   measureCtl: true,
   writeMode: true,
+  appearance: true,
+  manageDicts: true,
   previewCtl: true,
   paneCtl: true,
   appUpdate: true,

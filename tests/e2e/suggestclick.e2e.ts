@@ -257,3 +257,49 @@ test("доод цэс багтахгүй үед дэлгэцийн өргөнө�
   assert.deepEqual(await state(), { wide: false, inside: true, scrolls: true });
   assert.deepEqual(errors(page), []);
 });
+
+test("тохиргоо focus-ыг дотроо барьж, толь цонх монгол толины төлөвийг харуулна", async () => {
+  const page = await openPage(app, await app.context());
+  await page.locator("#settingsBtn").click();
+  for (let i = 0; i < 60; i += 1) await page.keyboard.press("Tab");
+  assert.equal(
+    await page.evaluate(() =>
+      document
+        .querySelector("dialog.settings")!
+        .contains(document.activeElement),
+    ),
+    true,
+  );
+  await page
+    .locator(".settings-field", { hasText: "Монгол толь" })
+    .locator(".settings-option", { hasText: "Идэвхгүй" })
+    .click();
+  await page.keyboard.press("Escape");
+  await page.click("#editor");
+  await page.keyboard.press("Control+Shift+KeyL");
+  const mn = page.locator(".dict-menu input.dict-mn-box");
+  await mn.waitFor({ state: "visible" });
+  assert.equal(await mn.isChecked(), false);
+  await mn.check();
+  assert.equal(
+    await page.evaluate(
+      () =>
+        JSON.parse(localStorage.getItem("mn-spell:prefs") ?? "{}").flags
+          .mongolian,
+    ),
+    true,
+  );
+  assert.deepEqual(errors(page), []);
+});
+
+test("Ctrl+, тохиргоог нээнэ", async () => {
+  const page = await openPage(app, await app.context());
+  await page.click("#editor");
+  await page.keyboard.press("Control+Comma");
+  await page.locator("dialog.settings[open]").waitFor({ state: "visible" });
+  assert.match(
+    (await page.locator("#settingsBtn").getAttribute("title")) ?? "",
+    /Ctrl\+,|⌘,/,
+  );
+  assert.deepEqual(errors(page), []);
+});

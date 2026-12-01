@@ -48,7 +48,6 @@ export function createMarkLayer(deps: MarkLayerDeps): MarkLayer {
       paint(text);
     },
     follow() {
-      if (!tex) return;
       const text = editor.value;
       const patch = minimalDiff(backdrop.text(), text);
       if (!patch) return;
@@ -61,7 +60,7 @@ export function createMarkLayer(deps: MarkLayerDeps): MarkLayer {
       deps.syncScroll();
     },
     shift(text, edit) {
-      if (tex) return;
+      if (tex || backdrop.text() === text) return;
       tokens = shiftTokens(tokens, edit);
       paint(text);
     },

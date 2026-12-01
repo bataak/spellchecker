@@ -276,3 +276,14 @@ test("«Файл нээх» товч цэсээ нээж хаана, Escape фо
   );
   await context.close();
 });
+
+test("алдаатай үгийг нэг нэгээр устгахад улаан зураас шууд арилна", async () => {
+  const page = await openPage(app, await app.context());
+  await typeAtEnd(page, "Сайн алдаатй");
+  const mark = page.locator("#backdrop mark[data-start]");
+  await mark.first().waitFor({ state: "attached", timeout: 30000 });
+  for (let i = 0; i < "алдаатй".length; i += 1)
+    await page.keyboard.press("Backspace");
+  await mark.first().waitFor({ state: "detached", timeout: 500 });
+  assert.deepEqual(errors(page), []);
+});
