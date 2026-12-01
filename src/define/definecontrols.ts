@@ -231,6 +231,8 @@ export function initDefineControls(deps: DefineControlsDeps): void {
 
   const defineBtn = deps.button;
   const longPressed = defineBtn ? trackLongPress(defineBtn) : () => false;
+  if (defineBtn && !isTouch())
+    defineBtn.title = "Үгийн тайлбар харах · Shift+дарж тайлбар толь нэмэх";
 
   defineBtn?.addEventListener("click", async (event) => {
     if (longPressed() || event.shiftKey || event.ctrlKey || event.metaKey) {
