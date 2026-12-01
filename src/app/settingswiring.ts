@@ -1,4 +1,11 @@
-import { hiddenTools, onPrefsChange, prefOn, setPref } from "../core/prefs.ts";
+import {
+  hiddenTools,
+  onPrefsChange,
+  prefOn,
+  setPref,
+  setToolbarMode,
+  toolbarMode,
+} from "../core/prefs.ts";
 import type { PrefFlag } from "../core/prefs.ts";
 import { KEYS, read } from "../core/store.ts";
 import type { KeyboardLayout } from "../editor/kblayout.ts";
@@ -117,6 +124,19 @@ export function wireSettings(deps: SettingsWiringDeps): () => void {
     openIgnored: () =>
       document.querySelector<HTMLElement>("a.ignorectl")?.click(),
     mirrorLayout: deps.mirrorLayout,
+    toolMode: {
+      label: "Харуулах товчнууд",
+      options: [
+        ["compact", "Хураангуй"],
+        ["full", "Дэлгэрэнгүй"],
+        ["custom", "Бусад"],
+      ],
+      get: toolbarMode,
+      set: (value) =>
+        setToolbarMode(
+          value === "full" || value === "custom" ? value : "compact",
+        ),
+    },
     tools: TOOLS,
     toolShown: (key) => !hiddenTools().has(key),
     showTool,
@@ -124,6 +144,7 @@ export function wireSettings(deps: SettingsWiringDeps): () => void {
   deps.writeMode.onChange(settings.sync);
   onPrefsChange(() => {
     applyTools();
+    settings.sync();
     deps.toolsChanged();
   });
   return settings.open;

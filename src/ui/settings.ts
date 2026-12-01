@@ -27,6 +27,7 @@ export interface SettingsDeps {
   readonly openDefDicts: () => void;
   readonly openIgnored: () => void;
   readonly mirrorLayout: (target: HTMLElement | null) => void;
+  readonly toolMode: Choice;
   readonly tools: readonly ToolItem[];
   readonly toolShown: (key: string) => boolean;
   readonly showTool: (key: string, shown: boolean) => void;
@@ -146,6 +147,7 @@ function dictLinks(deps: SettingsDeps): HTMLElement {
 
 function toolChips(deps: SettingsDeps): Synced {
   const row = element("div", "settings-chips");
+  row.hidden = true;
   const chips = deps.tools.map((tool) => {
     const chip = element("button", "settings-chip", tool.label);
     chip.type = "button";
@@ -159,6 +161,7 @@ function toolChips(deps: SettingsDeps): Synced {
     return chip;
   });
   const sync = (): void => {
+    row.hidden = deps.toolMode.get() !== "custom";
     chips.forEach((chip, i) =>
       chip.setAttribute(
         "aria-pressed",
@@ -212,7 +215,7 @@ function sections(
     ["Гар", choices(deps.typing)],
     ["Шалгалт", choices(deps.checks)],
     ["Толь", [dictLinks(deps)]],
-    ["Доод цэс", [toolChips(deps)]],
+    ["Доод цэс", [choiceField(deps.toolMode), toolChips(deps)]],
   ];
   return groups
     .map(([title, parts]) => fill(title, parts, syncs))

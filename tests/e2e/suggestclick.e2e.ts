@@ -135,6 +135,15 @@ test("тохиргооны цонх сэдэв, үсгийн хэмжээг со
 test("тохиргоо доод цэсийн товч, Ctrl+\\, шалгалтыг унтрааж хадгална", async () => {
   const page = await openPage(app, await app.context());
   await page.locator("#settingsBtn").click();
+  const toolbar = (label: string) =>
+    page
+      .locator(".settings-field", { hasText: "Харуулах товчнууд" })
+      .locator(".settings-option", { hasText: label })
+      .click();
+  assert.equal(await page.locator(".settings-chips").isVisible(), false);
+  await toolbar("Дэлгэрэнгүй");
+  assert.equal(await page.locator("#pasteBtn").isVisible(), true);
+  await toolbar("Бусад");
   await page.locator('.settings-chip[data-tool="print"]').click();
   assert.equal(await page.locator("#printBtn").isVisible(), false);
   const off = (group: string) =>

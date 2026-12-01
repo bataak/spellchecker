@@ -24,6 +24,7 @@ function setup() {
   let scale = 1;
   let comments = true;
   const hidden = new Set<string>(["print"]);
+  let mode = "compact";
   const settings = initSettings({
     button: document.querySelector<HTMLElement>("#settingsBtn"),
     suggest: [
@@ -66,6 +67,17 @@ function setup() {
       calls.push(target ? "mirror" : "unmirror");
       target?.append(document.createElement("button"));
     },
+    toolMode: {
+      label: "Доод цэс",
+      options: [
+        ["compact", "Хураангуй"],
+        ["custom", "Бусад"],
+      ],
+      get: () => mode,
+      set: (value: string) => {
+        mode = value;
+      },
+    },
     tools: [
       { key: "print", label: "Хэвлэх" },
       { key: "save", label: "Хадгалах" },
@@ -81,6 +93,9 @@ function setup() {
     calls,
     hidden,
     state: () => ({ left, dark, comments }),
+    setMode: (value: string) => {
+      mode = value;
+    },
     setComments: (on: boolean) => {
       comments = on;
     },
@@ -88,7 +103,7 @@ function setup() {
 }
 
 test("settings: сонголтуудыг харуулж, өөрчлөлтийг дамжуулна", () => {
-  const { settings, calls, hidden, state, setComments } = setup();
+  const { settings, calls, hidden, state, setComments, setMode } = setup();
   document.querySelector<HTMLElement>("#settingsBtn")!.click();
   const dialog = document.querySelector<HTMLDialogElement>("dialog.settings")!;
   assert.equal(dialog.open, true);
@@ -116,6 +131,16 @@ test("settings: сонголтуудыг харуулж, өөрчлөлтийг 
   assert.equal(radio("Шүүмж", "Идэвхтэй").checked, true);
   dialog.querySelector<HTMLElement>('[aria-label="Үсэг томруулах"]')!.click();
   assert.equal(dialog.querySelector(".settings-value")!.textContent, "110%");
+  assert.equal(
+    dialog.querySelector<HTMLElement>(".settings-chips")!.hidden,
+    true,
+  );
+  setMode("custom");
+  settings.sync();
+  assert.equal(
+    dialog.querySelector<HTMLElement>(".settings-chips")!.hidden,
+    false,
+  );
   const chip = (key: string) =>
     dialog.querySelector<HTMLElement>(`.settings-chip[data-tool="${key}"]`)!;
   assert.equal(chip("print").getAttribute("aria-pressed"), "false");

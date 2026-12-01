@@ -17,6 +17,7 @@ test("prefs: анхдагчаар бүгд идэвхтэй, сольж хадг
   prefs.setToolHidden("paste", false);
   prefs.setToolHidden("print", false);
   assert.deepEqual([...prefs.hiddenTools()], ["font", "theme"]);
+  assert.equal(prefs.toolbarMode(), "custom");
   assert.equal(changes, 4);
   off();
 });
@@ -26,4 +27,20 @@ test("prefs: эвдэрсэн утгыг анхдагчаар орлуулна",
   rawSet("mn-spell:prefs", '{"flags":{"clean":"no"},"hidden":[1,"copy"]}');
   assert.equal(prefs.prefOn("clean"), true);
   assert.deepEqual([...prefs.hiddenTools()], ["copy"]);
+});
+
+test("prefs: доод цэсийн горим хураангуй, дэлгэрэнгүй, бусад", () => {
+  resetStorage();
+  assert.equal(prefs.toolbarMode(), "compact");
+  prefs.setToolbarMode("full");
+  assert.deepEqual([...prefs.hiddenTools()], []);
+  prefs.setToolbarMode("custom");
+  assert.deepEqual([...prefs.hiddenTools()], []);
+  prefs.setToolHidden("print", true);
+  prefs.setToolbarMode("compact");
+  assert.deepEqual([...prefs.hiddenTools()], ["font", "theme", "paste"]);
+  prefs.setToolbarMode("custom");
+  assert.deepEqual([...prefs.hiddenTools()], ["font", "theme", "paste"]);
+  prefs.setPref("clean", false);
+  assert.equal(prefs.toolbarMode(), "custom");
 });

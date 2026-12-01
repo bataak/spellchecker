@@ -3231,6 +3231,9 @@ body:not(.preview-mode) .empty-state {
 .settings-layout:has(.settings-measure[hidden]) {
   display: none;
 }
+.settings-chips[hidden] {
+  display: none;
+}
 .settings-chips {
   display: flex;
   flex-wrap: wrap;
