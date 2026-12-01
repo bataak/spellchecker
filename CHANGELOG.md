@@ -1,5 +1,33 @@
 # Changelog
 
+## [1.134.0](https://github.com/bataak/spellchecker/compare/v1.133.1...v1.134.0) (2026-12-01)
+
+
+### Features
+
+* **define:** list each define shortcut on its own tooltip line ([8a93bee](https://github.com/bataak/spellchecker/commit/8a93beed95d953dfb2692e59ee06edbc652bf82d))
+* **define:** mention Shift+click for adding dictionaries in the define button tooltip ([2173b25](https://github.com/bataak/spellchecker/commit/2173b250ac544bc170faceaa446d0d0f5a5f9a8b))
+* **settings:** add a settings dialog with suggestion click mode, theme, font size and dictionary shortcuts; drop the left-click toggle from the suggestion menu ([baecb5b](https://github.com/bataak/spellchecker/commit/baecb5be2b1a6fd17b0a3762125c1ae2757f62ed))
+* **settings:** add write mode, keyboard layout and Ctrl+\ toggle, check switches, comment button switch and toolbar button chips ([6f82b56](https://github.com/bataak/spellchecker/commit/6f82b565039bd25637fc42afafcadc79ac7ee21a))
+* **settings:** choose compact, full or custom toolbar, custom opens the button chips ([604fbf8](https://github.com/bataak/spellchecker/commit/604fbf8ea86e30de4b0ffd5289a5b03bdb8316b4))
+* **settings:** hide font, color and paste buttons by default, keep essential toolbar buttons out of the chip list and widen the dialog ([14abf0d](https://github.com/bataak/spellchecker/commit/14abf0d641dbe21f5be08ff5c06db490809951fa))
+* **settings:** open settings with Ctrl+, ([25879db](https://github.com/bataak/spellchecker/commit/25879db1d6627a34dc91e42292bfc31ea8efca16))
+* **settings:** show the color button by default, embed English dictionaries and hide toolbar buttons before first paint ([87ccd73](https://github.com/bataak/spellchecker/commit/87ccd7385075b724fa1802cd6d23bd7c5fc90666))
+* **settings:** toggle the Mongolian dictionary, show context buttons in full and custom toolbars, choose toolbar overflow ([9992476](https://github.com/bataak/spellchecker/commit/9992476d0c6b39dc39a3136da20736b6892aa1c9))
+* **spell:** suggest words with a vowel both lengthened and moved, e.g. цүцэгнүүлэх → цүүцгэнүүлэх ([d43eea3](https://github.com/bataak/spellchecker/commit/d43eea3fc291a3e9a3c3feb00b37d3df35fa53a1))
+* **suggest:** accept submissions at once and check typos silently, flag only when over 30% ([5402a97](https://github.com/bataak/spellchecker/commit/5402a97cb40500755d0baf174200de5b81da2b96))
+* **suggest:** open suggestions with right click by default, ask existing users once and offer a left-click option in the menu ([2acbd83](https://github.com/bataak/spellchecker/commit/2acbd83ed9231904418c0d30acbd47a8778149f5))
+
+
+### Bug Fixes
+
+* **errors:** find the clicked error chip by word so a moved mark still opens its suggestions ([a5787a8](https://github.com/bataak/spellchecker/commit/a5787a84166a734bebbd861d46a2d47f98ca4e72))
+* **marks:** drop the error mark of an edited word at once in plain text, not after the delayed recheck ([39e3a45](https://github.com/bataak/spellchecker/commit/39e3a45407b1a74c5139d6037c7e080288f45bec))
+* **settings:** keep the settings dialog open under dictionary dialogs and show the layout options in it ([2d59472](https://github.com/bataak/spellchecker/commit/2d594723f6de8c1ffd0ea3d0e7884bb87baaf664))
+* **suggest:** count a word as a typo only at one edit from a lowercase suggestion, skip names and words under five letters ([9c53e37](https://github.com/bataak/spellchecker/commit/9c53e37371b1da61c1bf568312a740f240e072a9))
+* **suggest:** never treat touch taps as mouse clicks for the click mode ([fb7dc9f](https://github.com/bataak/spellchecker/commit/fb7dc9fd8b92c8ef1cbcf6a9b8fdd8121fc37beb))
+* **suggest:** require the typo fix to share the first letter ([8a713f2](https://github.com/bataak/spellchecker/commit/8a713f230c2f9e44d4be6bb37bab402141a568f0))
+
 ## [1.133.1](https://github.com/bataak/spellchecker/compare/v1.133.0...v1.133.1) (2026-11-29)
 
 
