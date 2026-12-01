@@ -3124,6 +3124,7 @@ body:not(.preview-mode) .empty-state {
 }
 .settings-card {
   max-width: 560px;
+  padding-inline: 28px;
   max-height: calc(100dvh - 32px);
   overflow-y: auto;
   overscroll-behavior: contain;
@@ -3211,9 +3212,9 @@ body:not(.preview-mode) .empty-state {
 }
 .settings-measure {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, max-content));
+  justify-content: space-evenly;
   gap: 4px 6px;
-  padding-left: 12px;
 }
 .settings-measure .measure-opt,
 .settings-measure .measure-opt:hover,
@@ -3289,6 +3290,9 @@ body:not(.preview-mode) .empty-state {
   gap: 8px;
 }
 @media (max-width: 460px) {
+  .settings-card {
+    padding-inline: 18px;
+  }
   .settings-field:not(.settings-layout) {
     flex-wrap: wrap;
   }
