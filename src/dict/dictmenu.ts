@@ -4,7 +4,7 @@ export const EN_IDS = ["en_GB", "en_US"] as const;
 
 const EN_SET = new Set<string>(EN_IDS);
 
-const EN_LABEL: Record<string, string> = {
+export const EN_LABEL: Record<string, string> = {
   en_GB: "Британи",
   en_US: "Америк",
 };

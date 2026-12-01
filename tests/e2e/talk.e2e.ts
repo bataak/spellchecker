@@ -479,6 +479,9 @@ test("«Буулгах» товчоор урилгын холбоосыг буу
   const link = await invite(owner);
   const guest = await openPage(app, await app.context({ clipboard: true }));
   await guest.evaluate((text) => navigator.clipboard.writeText(text), link);
+  await guest.evaluate(() =>
+    document.documentElement.removeAttribute("data-tools-off"),
+  );
   await guest.click("#pasteBtn");
   await guest.getByRole("button", { name: "Тэгье", exact: true }).click();
   await joinedText(guest, "Товчоор нэгдэх бичвэр.");

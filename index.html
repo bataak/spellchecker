@@ -257,11 +257,11 @@
             <path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"></path>
           </svg>
         </button>
-        <a class="tbtn tlink ignorectl" href="#" title="Алгасах үгийн жагсаалт"
+        <a class="tbtn tlink ignorectl" data-tool="ignored" href="#" title="Алгасах үгийн жагсаалт"
           >Үг алгасах</a
         >
         <a
-          class="tbtn tlink suggestctl"
+          class="tbtn tlink suggestctl" data-tool="propose"
           href="https://github.com/bataak/dict-mn"
           target="_blank"
           rel="noopener noreferrer"
@@ -269,7 +269,7 @@
           >Үг мэдэгдэх</a
         >
         <button
-          id="fontDecBtn"
+          id="fontDecBtn" data-tool="font"
           class="tbtn tbtn-icon fontctl"
           type="button"
           title="Үсэг жижгэрүүлэх"
@@ -278,7 +278,7 @@
           A−
         </button>
         <button
-          id="fontResetBtn"
+          id="fontResetBtn" data-tool="font"
           class="tbtn tbtn-icon fontctl"
           type="button"
           title="Үсгийн анхны хэмжээг сэргээх"
@@ -287,7 +287,7 @@
           A
         </button>
         <button
-          id="fontIncBtn"
+          id="fontIncBtn" data-tool="font"
           class="tbtn tbtn-icon fontctl"
           type="button"
           title="Үсэг томруулах"
@@ -296,7 +296,7 @@
           A+
         </button>
         <button
-          id="themeBtn"
+          id="themeBtn" data-tool="theme"
           class="tbtn tbtn-icon"
           type="button"
           title="Гэрэлтэй / бараан"
@@ -342,7 +342,7 @@
           </svg>
         </button>
         <button
-          id="findBtn"
+          id="findBtn" data-tool="find"
           class="tbtn tbtn-icon"
           type="button"
           title="Хайх, солих"
@@ -364,7 +364,7 @@
           </svg>
         </button>
         <button
-          id="defineBtn"
+          id="defineBtn" data-tool="define"
           class="tbtn tbtn-icon defctl"
           type="button"
           title="Үгийн тайлбар харах"
@@ -383,6 +383,30 @@
           >
             <path
               d="M12 6.5C9.6 4.6 6 4.1 2.5 4.6v14c3.5-.5 7.1 0 9.5 1.9 2.4-1.9 6-2.4 9.5-1.9v-14c-3.5-.5-7.1 0-9.5 1.9zM12 6.5v14"
+            ></path>
+          </svg>
+        </button>
+        <button
+          id="settingsBtn"
+          class="tbtn tbtn-icon"
+          type="button"
+          title="Тохиргоо"
+          aria-label="Тохиргоо"
+        >
+          <svg
+            viewbox="0 0 24 24"
+            width="16"
+            height="16"
+            fill="none"
+            stroke="currentcolor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
+          >
+            <circle cx="12" cy="12" r="3"></circle>
+            <path
+              d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"
             ></path>
           </svg>
         </button>
@@ -449,7 +473,7 @@
           >Интернетэд холбогдсон үед дахин оролдоно уу</span
         >
         <button
-          id="clearBtn"
+          id="clearBtn" data-tool="clear"
           class="tbtn"
           type="button"
           title="Талбарыг цэвэрлэх"
@@ -457,18 +481,18 @@
           Цэвэрлэх
         </button>
         <button
-          id="pasteBtn"
+          id="pasteBtn" data-tool="paste"
           class="tbtn"
           type="button"
           title="Хуулсан бичвэрийг гаргах"
         >
           Буулгах
         </button>
-        <button id="copyBtn" class="tbtn" type="button" title="Бичвэр хуулах">
+        <button id="copyBtn" data-tool="copy" class="tbtn" type="button" title="Бичвэр хуулах">
           Хуулах
         </button>
         <button
-          id="collabBtn"
+          id="collabBtn" data-tool="collab"
           class="tbtn"
           type="button"
           title="Энэ талбарын бичвэрийг бусадтай хамтран засах"
@@ -486,7 +510,7 @@
           Хадгалах
         </button>
         <button
-          id="printBtn"
+          id="printBtn" data-tool="print"
           class="tbtn"
           type="button"
           title="Хэвлэх"

@@ -1,0 +1,57 @@
+import { rawGet, rawSet, resetStorage } from "./helpers/mock-storage.ts";
+import test from "node:test";
+import assert from "node:assert/strict";
+
+const click = await import("../src/spellui/suggestclick.ts");
+
+const KEY = "mn-spell:suggest-click";
+
+test("suggestClick: шинэ хэрэглэгчид баруун товч, гурван удаа сануулна", () => {
+  resetStorage();
+  click.settleSuggestClick();
+  assert.equal(click.leftClickOpens(), false);
+  assert.equal(click.takeClickAsk(), false);
+  assert.deepEqual(
+    [1, 2, 3, 4].map(() => click.takeClickHint()),
+    [true, true, true, false],
+  );
+});
+
+test("suggestClick: хуучин хэрэглэгчээс гурван удаа асууна", () => {
+  resetStorage();
+  rawSet("theme", "dark");
+  click.settleSuggestClick();
+  assert.equal(click.leftClickOpens(), false);
+  assert.equal(click.takeClickHint(), false);
+  assert.deepEqual(
+    [1, 2, 3, 4].map(() => click.takeClickAsk()),
+    [true, true, true, false],
+  );
+});
+
+test("suggestClick: сонголт хийвэл асуулт, сануулга зогсоно", () => {
+  resetStorage();
+  rawSet("theme", "dark");
+  click.settleSuggestClick();
+  click.chooseClickMode("left");
+  assert.equal(click.leftClickOpens(), true);
+  assert.equal(click.takeClickAsk(), false);
+  click.settleSuggestClick();
+  assert.equal(click.leftClickOpens(), true);
+});
+
+test("suggestClick: баруун товч ашигласны дараа сануулахгүй", () => {
+  resetStorage();
+  click.settleSuggestClick();
+  click.rightClickUsed();
+  assert.equal(click.takeClickHint(), false);
+  assert.match(rawGet(KEY) ?? "", /"mode":"right"/);
+});
+
+test("suggestClick: эвдэрсэн утгыг дахин тооцно", () => {
+  resetStorage();
+  rawSet(KEY, "{bad");
+  click.settleSuggestClick();
+  assert.equal(click.leftClickOpens(), false);
+  assert.equal(click.takeClickAsk(), true);
+});

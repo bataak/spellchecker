@@ -1,4 +1,5 @@
 import type { Html } from "../core/htmlutil.ts";
+import { html } from "../core/htmlutil.ts";
 import type { Backdrop } from "../editor/backdrop.ts";
 import { pickDefinitionMarks } from "../define/defmarks.ts";
 import type { DefTip } from "../define/deftip.ts";
@@ -13,6 +14,11 @@ import type { Popover } from "../define/popover.ts";
 import { openManualFix } from "./suggestfix.ts";
 import { addIgnored, canIgnore } from "../spell/ignore.ts";
 import type { WordChecker } from "../spell/spellchecker.ts";
+import {
+  chooseClickMode,
+  takeClickAsk,
+  takeClickHint,
+} from "./suggestclick.ts";
 import type { Token } from "../spell/textcheck.ts";
 import {
   dashFixes,
@@ -33,12 +39,26 @@ export interface SuggestPopoverDeps {
   readonly apply: (token: Token, replacement: string) => Promise<void>;
   readonly attachKeyboard: (input: HTMLInputElement) => void;
   readonly errorAtCaret: () => Token | null;
+  readonly hint: (markup: Html) => void;
 }
 
 export interface SuggestPopover {
-  showFor(token: Token): Promise<void>;
+  showFor(token: Token, ask?: boolean): Promise<void>;
   atCaret(): void;
+  leftClick(): void;
 }
+
+const RIGHT_CLICK_HINT = html`Горилогч харахын тулд баруун товч дарна уу. Зүүн
+товчоор нээхийг Тохиргооноос сонгож болно.`;
+
+const CLICK_ASK =
+  '<div class="pop-ask">' +
+  '<p class="pop-ask-text">Горилогч одоо баруун товчоор нээгдэнэ. ' +
+  "Дараа нь Тохиргооноос сольж болно.</p>" +
+  '<div class="pop-ask-actions">' +
+  '<button class="pop-ask-btn" type="button" data-mode="right">Баруун товч</button>' +
+  '<button class="pop-ask-btn" type="button" data-mode="left">Зүүн товч хэвээр</button>' +
+  "</div></div>";
 
 async function collectSuggestions(
   token: Token,
@@ -85,6 +105,7 @@ function popoverHtml(
   marks: ReadonlySet<string>,
   readOnly: boolean,
   ignorable: boolean,
+  ask: boolean,
 ): Html {
   const sgHtml = suggestions.length
     ? suggestions.map((s) => suggestionButton(s, marks.has(s))).join("")
@@ -93,7 +114,8 @@ function popoverHtml(
         'санал алга — <span class="pop-fix-cue">засах</span></button>'
       : '<div class="muted pop-empty">санал алга</div>';
   return trustedHtml(
-    '<div class="pop-scroll">' +
+    (ask ? CLICK_ASK : "") +
+      '<div class="pop-scroll">' +
       '<div class="pop-list">' +
       sgHtml +
       "</div>" +
@@ -110,12 +132,51 @@ function popoverHtml(
   );
 }
 
+function bindClickMode(popover: HTMLElement, pop: Popover): void {
+  popover.querySelectorAll<HTMLElement>(".pop-ask-btn").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const left = btn.dataset.mode === "left";
+      chooseClickMode(left ? "left" : "right");
+      popover.querySelector(".pop-ask")?.remove();
+      pop.measure();
+      pop.place();
+    });
+  });
+}
+
+function caretClicks(
+  deps: SuggestPopoverDeps,
+  show: (token: Token, ask?: boolean) => Promise<void>,
+): Pick<SuggestPopover, "atCaret" | "leftClick"> {
+  const { pop } = deps;
+  return {
+    atCaret() {
+      const caretToken = deps.errorAtCaret();
+      if (!caretToken) {
+        pop.hide();
+        return;
+      }
+      if (pop.isOpenAt(caretToken.start)) return;
+      void show(caretToken);
+    },
+    leftClick() {
+      const caretToken = deps.errorAtCaret();
+      if (caretToken && takeClickAsk()) {
+        void show(caretToken, true);
+        return;
+      }
+      pop.hide();
+      if (caretToken && takeClickHint()) deps.hint(RIGHT_CLICK_HINT);
+    },
+  };
+}
+
 export function initSuggestPopover(deps: SuggestPopoverDeps): SuggestPopover {
   const { editor, backdrop, popover, pop, defTip } = deps;
 
   const reducedMotionMQ = window.matchMedia("(prefers-reduced-motion: reduce)");
 
-  async function showPopoverFor(token: Token): Promise<void> {
+  async function showPopoverFor(token: Token, ask = false): Promise<void> {
     let mark = backdrop.markAt(token.start);
     if (!mark) {
       await deps.render();
@@ -140,7 +201,13 @@ export function initSuggestPopover(deps: SuggestPopoverDeps): SuggestPopover {
     const marks = pickDefinitionMarks(suggestions, found);
     setHtml(
       popover,
-      popoverHtml(suggestions, marks, editor.readOnly, canIgnore(token.word)),
+      popoverHtml(
+        suggestions,
+        marks,
+        editor.readOnly,
+        canIgnore(token.word),
+        ask,
+      ),
     );
     const list = pop.list();
     if (list) {
@@ -150,6 +217,7 @@ export function initSuggestPopover(deps: SuggestPopoverDeps): SuggestPopover {
     }
     pop.measure();
     pop.place();
+    bindClickMode(popover, pop);
 
     popover
       .querySelector<HTMLElement>(".pop-fix-open")
@@ -197,15 +265,8 @@ export function initSuggestPopover(deps: SuggestPopoverDeps): SuggestPopover {
     }
   }
 
-  function suggestAtCaret() {
-    const caretToken = deps.errorAtCaret();
-    if (!caretToken) {
-      pop.hide();
-      return;
-    }
-    if (pop.isOpenAt(caretToken.start)) return;
-    void showPopoverFor(caretToken);
-  }
-
-  return { showFor: showPopoverFor, atCaret: suggestAtCaret };
+  return {
+    showFor: showPopoverFor,
+    ...caretClicks(deps, showPopoverFor),
+  };
 }

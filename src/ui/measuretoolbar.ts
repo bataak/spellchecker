@@ -1,4 +1,5 @@
 import { initScrollHint } from "./scrollhint.ts";
+import { prefOn } from "../core/prefs.ts";
 
 function toolbarNeed(bar: HTMLElement): number {
   const cs = getComputedStyle(bar);
@@ -20,7 +21,7 @@ function syncToolbar(bar: HTMLElement | null): void {
   const host = bar?.parentElement;
   if (!bar || !host) return;
   const room = host.getBoundingClientRect().width;
-  const wide = toolbarNeed(bar) > room + 0.5;
+  const wide = prefOn("toolbarWide") && toolbarNeed(bar) > room + 0.5;
   if (wide) document.documentElement.dataset.toolbar = "wide";
   else delete document.documentElement.dataset.toolbar;
 }

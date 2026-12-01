@@ -2,6 +2,7 @@ import type { Html } from "../core/htmlutil.ts";
 import { escapeHtml, trustedHtml, html } from "../core/htmlutil.ts";
 import { DICTIONARIES } from "../spell/spellchecker.ts";
 import { activeIds, loadEnabledEnglish, visibleIds } from "../dict/dictmenu.ts";
+import { prefOn } from "../core/prefs.ts";
 
 type Failed = { id: string; error: string }[] | null;
 
@@ -24,7 +25,11 @@ export function createDictStatus(): DictStatus {
   let fallback: string | null = null;
 
   const compose = (ids: string[], reason: string | null): void => {
-    base = dictStatusMessage(visibleIds(ids, english), failed, reason);
+    const mongolian = prefOn("mongolian");
+    const shown = visibleIds(ids, english).filter(
+      (id) => mongolian || !id.startsWith("mn"),
+    );
+    base = dictStatusMessage(shown, failed, reason);
   };
 
   return {
@@ -90,7 +95,7 @@ export function dictStatusMessage(
     dictShortcut +
     '">' +
     "Ашиглаж буй толь: <b>" +
-    simple.join(", ") +
+    (simple.join(", ") || "байхгүй") +
     "</b></span>";
   if (failed && failed.length) {
     msg +=

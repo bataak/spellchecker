@@ -14,6 +14,8 @@ import type { FixFlow } from "../spell/fixflow.ts";
 import type { Token } from "../spell/textcheck.ts";
 import type { SuggestPopover } from "../spellui/suggestpopover.ts";
 import type { CheckLoop } from "./checkloop.ts";
+import { leftClickOpens, rightClickUsed } from "../spellui/suggestclick.ts";
+import { prefOn } from "../core/prefs.ts";
 
 const NAV_KEYS = new Set([
   "ArrowLeft",
@@ -26,15 +28,27 @@ const NAV_KEYS = new Set([
 
 export type Caret = { start: number; end: number };
 
+function fromMouse(e: Event): e is MouseEvent {
+  if (typeof PointerEvent !== "undefined" && e instanceof PointerEvent)
+    return e.pointerType === "mouse";
+  const coarse =
+    typeof matchMedia === "function" && matchMedia("(pointer: coarse)").matches;
+  return (
+    e instanceof MouseEvent &&
+    !coarse &&
+    (e.button === 2 || e.clientX !== 0 || e.clientY !== 0)
+  );
+}
+
 export function bindComposition(
   editor: HTMLTextAreaElement,
   announce: () => void,
 ): void {
   editor.addEventListener("paste", (event) => {
-    if (pasteComposed(editor, event)) announce();
+    if (prefOn("compose") && pasteComposed(editor, event)) announce();
   });
   editor.addEventListener("input", (event) => {
-    if (!(event instanceof InputEvent)) return;
+    if (!(event instanceof InputEvent) || !prefOn("compose")) return;
     if (composeDropped(editor, event) || composeTypedWord(editor, event))
       announce();
   });
@@ -128,7 +142,8 @@ export function bindEditorInput(deps: EditorInputDeps): void {
       deps.hidePopover();
       return;
     }
-    deps.suggest.atCaret();
+    if (fromMouse(e) && !leftClickOpens()) deps.suggest.leftClick();
+    else deps.suggest.atCaret();
   });
 
   editor.addEventListener("keyup", (e) => {
@@ -136,10 +151,13 @@ export function bindEditorInput(deps: EditorInputDeps): void {
   });
 
   editor.addEventListener("contextmenu", (e) => {
-    const caretToken = deps.tokenAtCaret();
-    if (caretToken) {
-      e.preventDefault();
-      void deps.suggest.showFor(caretToken);
-    }
+    const pointed = fromMouse(e);
+    const token = pointed
+      ? deps.markTap.tokenAt(e.clientX, e.clientY)
+      : deps.tokenAtCaret();
+    if (!token) return;
+    e.preventDefault();
+    if (pointed) rightClickUsed();
+    void deps.suggest.showFor(token);
   });
 }

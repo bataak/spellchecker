@@ -67,6 +67,7 @@ function setup(
     },
     attachKeyboard: () => {},
     errorAtCaret: () => null,
+    hint: () => {},
   });
   const token = { word: "алдатай", start: 4, end: 11 };
   return { ui, popover, applied, events, token };
@@ -122,4 +123,13 @@ test("suggestPopover: зөвхөн уншихад санал алга бол г�
     .dispatchEvent(new Event("submit", { cancelable: true }));
   await Promise.resolve();
   assert.deepEqual(applied, ["алдаатай"]);
+});
+
+test("suggestPopover: асуултаас сонговол асуулт алга болж тохиргоо хадгалагдана", async () => {
+  const { ui, popover, token } = setup(["алдаатай"]);
+  await ui.showFor(token, true);
+  popover.querySelector<HTMLElement>('.pop-ask-btn[data-mode="left"]')!.click();
+  assert.equal(popover.querySelector(".pop-ask"), null);
+  assert.equal(popover.querySelector(".pop-click-box"), null);
+  assert.match(localStorage.getItem("mn-spell:suggest-click") ?? "", /left/);
 });

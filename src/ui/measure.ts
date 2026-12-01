@@ -19,7 +19,12 @@ import {
 } from "./layout.ts";
 import { KEYS, read, remove, write, writeJson } from "../core/store.ts";
 import { onSlotChange, placeTalkSlot, talkFloats } from "./talkslot.ts";
-import { bindMenu, buildControl, paintMenu } from "./measuremenu.ts";
+import {
+  bindMenu,
+  buildControl,
+  paintMenu,
+  type Control,
+} from "./measuremenu.ts";
 import { createToolbarFit } from "./measuretoolbar.ts";
 import type { WriteMode } from "./writemode.ts";
 import {
@@ -235,6 +240,7 @@ export interface MeasureControl {
   setPreviewMode(on: boolean, tex?: boolean): void;
   setPreviewBlocked(on: boolean): void;
   layout(): Layout;
+  mirror(target: HTMLElement | null): void;
   destroy(): void;
 }
 
@@ -294,6 +300,54 @@ function returnDecodeButtons(wrap: HTMLElement, tools: HTMLElement): void {
   tools.remove();
 }
 
+type MenuArgs = readonly [
+  layouts: readonly Layout[],
+  avail: readonly Layout[],
+  active: Layout,
+  metrics: Metrics,
+  writing: Parameters<typeof paintMenu>[6],
+];
+
+function createMirror(
+  control: Control,
+  pick: (l: Layout) => void,
+): {
+  set: (target: HTMLElement | null) => void;
+  update: (args: MenuArgs | null) => void;
+} {
+  let target: HTMLElement | null = null;
+  let last: MenuArgs | null = null;
+  const paint = (): void => {
+    if (!target) return;
+    target.hidden = !last;
+    if (!last) return target.replaceChildren();
+    const focused = target.contains(document.activeElement);
+    const [layouts, avail, active, metrics, writing] = last;
+    const into = { ...control, btn: document.createElement("button") };
+    paintMenu(
+      { ...into, menu: target },
+      layouts,
+      avail,
+      active,
+      metrics,
+      pick,
+      writing,
+    );
+    if (focused)
+      target.querySelector<HTMLElement>('[aria-checked="true"]')?.focus();
+  };
+  return {
+    set(next) {
+      target = next;
+      paint();
+    },
+    update(next) {
+      last = next;
+      paint();
+    },
+  };
+}
+
 export function initMeasureControl(
   wrap: HTMLElement,
   area: HTMLElement,
@@ -316,17 +370,12 @@ export function initMeasureControl(
   let shown: Layout = { ...DEFAULT_LAYOUT };
   let viewportW = 0;
 
-  const apply = (l: Layout): void => {
-    afterBoot("layout", () => applyLayout(l));
-    onChange?.(l);
-  };
-
   const close = (): void => {
     menu.hidden = true;
     btn.setAttribute("aria-expanded", "false");
   };
 
-  const pick = (l: Layout): void => {
+  const pick = (l: Layout, focus = true): void => {
     if (l.panel || (l.preview && !keepsPdf(texMode, writing?.mode)))
       writing?.mode.set(false);
     desired = l;
@@ -338,8 +387,9 @@ export function initMeasureControl(
     save(l, texMode);
     close();
     refresh();
-    btn.focus();
+    if (focus) btn.focus();
   };
+  const mirror = createMirror(control, (l) => pick(l, false));
 
   function refresh(): void {
     metrics = readMetrics(area, wrap, persistMetrics);
@@ -356,7 +406,8 @@ export function initMeasureControl(
     shown = active;
     viewportW = plan.viewport;
     publishPreviewMeasure(active, metrics, plan.viewport);
-    apply(active);
+    afterBoot("layout", () => applyLayout(active));
+    onChange?.(active);
 
     toolbar.sync();
 
@@ -364,6 +415,9 @@ export function initMeasureControl(
     ctl.hidden = !showsControl(menuAvail);
     if (ctl.hidden) close();
     else paintMenu(control, pool, menuAvail, active, metrics, pick, write);
+    mirror.update(
+      ctl.hidden ? null : [pool, menuAvail, active, metrics, write],
+    );
   }
 
   const unbindMenu = bindMenu(control, close);
@@ -398,6 +452,7 @@ export function initMeasureControl(
     layout() {
       return { ...shown };
     },
+    mirror: mirror.set,
     destroy() {
       unwatch();
       toolbar.destroy();

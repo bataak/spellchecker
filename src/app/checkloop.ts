@@ -4,6 +4,9 @@ import type { Token } from "../spell/textcheck.ts";
 import type { TextEdit } from "../editor/tokenshift.ts";
 import type { DocStatus } from "./docstatus.ts";
 import { charCount } from "../core/text.ts";
+import { prefOn } from "../core/prefs.ts";
+
+const CYRILLIC = /[\u0400-\u04FF]/u;
 
 const DEFERRED_CHECK_MS = 1500;
 const LARGE_TEXT = 50_000;
@@ -69,7 +72,11 @@ export function createCheckLoop(deps: CheckLoopDeps): CheckLoop {
     const tokens = tokenizeAll(text);
     await spell.ensureChecked(text, tokens);
     if (seq !== renderSeq) return;
-    const { bad, total } = spell.computeBad(text, tokens);
+    const checked = spell.computeBad(text, tokens);
+    const total = checked.total;
+    const bad = prefOn("mongolian")
+      ? checked.bad
+      : checked.bad.filter((token) => !CYRILLIC.test(token.word));
     marks.show(text, bad);
     marks.follow();
     deps.painted(text, bad);

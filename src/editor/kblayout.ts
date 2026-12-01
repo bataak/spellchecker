@@ -1,5 +1,6 @@
 import { replaceRange } from "./editortext.ts";
 import { KEYS, read, remove, write } from "../core/store.ts";
+import { prefOn } from "../core/prefs.ts";
 
 export type Layout = "mn" | "en";
 
@@ -200,6 +201,8 @@ export interface KeyboardLayoutDeps {
 
 export interface KeyboardLayout {
   attach: (field: HTMLInputElement) => void;
+  forced: () => Layout | null;
+  force: (layout: Layout | null) => void;
 }
 
 type Field = HTMLTextAreaElement | HTMLInputElement;
@@ -291,16 +294,7 @@ function createBadge() {
   };
 }
 
-export function initKeyboardLayout(deps: KeyboardLayoutDeps): KeyboardLayout {
-  const { editor } = deps;
-  if (!window.matchMedia("(pointer: fine)").matches)
-    return { attach: () => {} };
-  const fields = new Set<Field>([editor]);
-
-  let forced = loadForced();
-  let system: Layout | null = null;
-  let streak = 0;
-
+function detectSystem(found: (layout: Layout) => void): void {
   const navKeyboard = (
     navigator as {
       keyboard?: { getLayoutMap?: () => Promise<Map<string, string>> };
@@ -310,9 +304,24 @@ export function initKeyboardLayout(deps: KeyboardLayoutDeps): KeyboardLayout {
     ?.getLayoutMap?.()
     .then((map) => {
       const q = map.get("KeyQ");
-      if (q) system = systemLayout(q);
+      if (q) found(systemLayout(q));
     })
     .catch(() => undefined);
+}
+
+export function initKeyboardLayout(deps: KeyboardLayoutDeps): KeyboardLayout {
+  const { editor } = deps;
+  if (!window.matchMedia("(pointer: fine)").matches)
+    return { attach: () => {}, forced: () => null, force: () => {} };
+  const fields = new Set<Field>([editor]);
+
+  let forced = loadForced();
+  let system: Layout | null = null;
+  let streak = 0;
+
+  detectSystem((layout) => {
+    system = layout;
+  });
 
   const chip = document.createElement("button");
   chip.type = "button";
@@ -375,7 +384,7 @@ export function initKeyboardLayout(deps: KeyboardLayoutDeps): KeyboardLayout {
       "keydown",
       (event) => {
         if (event.isComposing) return;
-        if (isToggle(event)) {
+        if (isToggle(event) && prefOn("layoutKey")) {
           toggle(event, field);
           return;
         }
@@ -395,6 +404,13 @@ export function initKeyboardLayout(deps: KeyboardLayoutDeps): KeyboardLayout {
     attach: (field) => {
       fields.add(field);
       listen(field);
+      sync();
+    },
+    forced: () => forced,
+    force: (layout) => {
+      streak = 0;
+      forced = layout;
+      saveForced(forced);
       sync();
     },
   };

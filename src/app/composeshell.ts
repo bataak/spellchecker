@@ -10,9 +10,12 @@ import { fileSlot, slotKey } from "../collab/roomslot.ts";
 import { PROJECT_SLOT } from "../core/fileslots.ts";
 import { clearedComments } from "../collab/commentbus.ts";
 import { keepLayoutOnReload } from "../ui/layoutsnapshot.ts";
+import { wireSettings } from "./settingswiring.ts";
 
 type ShellReads =
   | "collab"
+  | "controls"
+  | "dicts"
   | "dictionaries"
   | "doc"
   | "editor"
@@ -23,9 +26,11 @@ type ShellReads =
   | "fileIO"
   | "fixers"
   | "isTexFile"
+  | "kbLayout"
   | "lastCaret"
   | "marks"
   | "mdBar"
+  | "measureCtl"
   | "nudgeHints"
   | "office"
   | "officeActive"
@@ -35,7 +40,8 @@ type ShellReads =
   | "previewMode"
   | "projectLink"
   | "saveChain"
-  | "status";
+  | "status"
+  | "writeMode";
 type ShellGives = "exportCtl";
 
 export function composeShell(app: Scope<ShellReads, ShellGives>): void {
@@ -105,6 +111,15 @@ export function composeShell(app: Scope<ShellReads, ShellGives>): void {
       app.emptyTips.rotate();
     },
     openDictMenu: () => app.dictionaries.openMenu(),
+  });
+  wireSettings({
+    appearance: app.controls.appearance,
+    writeMode: app.writeMode,
+    kbLayout: app.kbLayout,
+    english: () => app.dicts.english(),
+    setEnglish: (next) => app.dictionaries.life.setEnglish(next),
+    mirrorLayout: (target) => app.measureCtl.mirror(target),
+    toolsChanged: () => app.measureCtl.refresh(),
   });
   keepLayoutOnReload();
 }

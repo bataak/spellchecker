@@ -1,0 +1,282 @@
+import { element } from "./dom.ts";
+
+export type FontStep = "dec" | "inc" | "reset";
+
+export interface Choice {
+  readonly label: string;
+  readonly options: readonly (readonly [string, string])[];
+  readonly get: () => string;
+  readonly set: (value: string) => void;
+}
+
+export interface ToolItem {
+  readonly key: string;
+  readonly label: string;
+}
+
+export interface SettingsDeps {
+  readonly button: HTMLElement | null;
+  readonly suggest: readonly Choice[];
+  readonly look: readonly Choice[];
+  readonly fontScale: () => number;
+  readonly font: (step: FontStep) => void;
+  readonly write: readonly Choice[];
+  readonly typing: readonly Choice[];
+  readonly checks: readonly Choice[];
+  readonly dicts: readonly Choice[];
+  readonly openDefDicts: () => void;
+  readonly openIgnored: () => void;
+  readonly mirrorLayout: (target: HTMLElement | null) => void;
+  readonly toolMode: Choice;
+  readonly toolFit: Choice;
+  readonly tools: readonly ToolItem[];
+  readonly toolShown: (key: string) => boolean;
+  readonly showTool: (key: string, shown: boolean) => void;
+}
+
+type Synced = readonly [HTMLElement, () => void];
+
+const OTHER_OPEN =
+  ".suggest-overlay:not(dialog, .settings, [hidden]), " +
+  ".dict-menu:not([hidden]), dialog[open]:not(.settings)";
+
+let radios = 0;
+
+export function onOff(
+  label: string,
+  get: () => boolean,
+  set: (on: boolean) => void,
+): Choice {
+  return {
+    label,
+    options: [
+      ["on", "Идэвхтэй"],
+      ["off", "Идэвхгүй"],
+    ],
+    get: () => (get() ? "on" : "off"),
+    set: (value) => set(value === "on"),
+  };
+}
+
+function section(title: string): HTMLElement {
+  const box = element("section", "settings-section");
+  box.append(element("h3", "settings-heading", title));
+  return box;
+}
+
+function field(label: string, control: HTMLElement): HTMLElement {
+  const row = element("div", "settings-field");
+  row.append(element("span", "settings-label", label), control);
+  return row;
+}
+
+function smallButton(label: string, aria = label): HTMLButtonElement {
+  const btn = element("button", "tbtn settings-btn", label);
+  btn.type = "button";
+  btn.setAttribute("aria-label", aria);
+  return btn;
+}
+
+function choiceField(choice: Choice): Synced {
+  const row = element("div", "settings-choice");
+  row.setAttribute("role", "radiogroup");
+  row.setAttribute("aria-label", choice.label);
+  const name = "settingsChoice" + ++radios;
+  const inputs = choice.options.map(([value, label]) => {
+    const item = element("label", "settings-option");
+    const input = element("input");
+    input.type = "radio";
+    input.name = name;
+    input.value = value;
+    input.addEventListener("change", () => choice.set(value));
+    item.append(input, element("span", "", label));
+    row.append(item);
+    return input;
+  });
+  const sync = (): void => {
+    const current = choice.get();
+    for (const input of inputs) input.checked = input.value === current;
+  };
+  return [field(choice.label, row), sync];
+}
+
+function fontField(deps: SettingsDeps): Synced {
+  const size = element("div", "settings-size");
+  const value = element("span", "settings-value");
+  const show = (): void => {
+    value.textContent = Math.round(deps.fontScale() * 100) + "%";
+  };
+  const steps: [FontStep, string, string][] = [
+    ["dec", "−", "Үсэг жижгэрүүлэх"],
+    ["inc", "+", "Үсэг томруулах"],
+    ["reset", "Анхны", "Үсгийн хэмжээг анхны болгох"],
+  ];
+  const buttons = steps.map(([step, label, aria]) => {
+    const btn = smallButton(label, aria);
+    btn.addEventListener("click", () => {
+      deps.font(step);
+      show();
+    });
+    return btn;
+  });
+  size.append(buttons[0]!, value, buttons[1]!, buttons[2]!);
+  return [field("Үсгийн хэмжээ", size), show];
+}
+
+function layoutField(measure: HTMLElement): HTMLElement {
+  measure.setAttribute("role", "group");
+  measure.setAttribute("aria-label", "Дэлгэцийн горим");
+  const row = field("Дэлгэцийн горим", measure);
+  row.classList.add("settings-layout");
+  return row;
+}
+
+function dictLinks(deps: SettingsDeps): HTMLElement {
+  const row = element("div", "settings-links");
+  const links: [string, () => void][] = [
+    ["Тайлбар толь", deps.openDefDicts],
+    ["Алгасах үгс", deps.openIgnored],
+  ];
+  for (const [label, open] of links) {
+    const btn = smallButton(label);
+    btn.addEventListener("click", open);
+    row.append(btn);
+  }
+  return row;
+}
+
+function toolChips(deps: SettingsDeps): Synced {
+  const row = element("div", "settings-chips");
+  row.hidden = true;
+  const chips = deps.tools.map((tool) => {
+    const chip = element("button", "settings-chip", tool.label);
+    chip.type = "button";
+    chip.dataset.tool = tool.key;
+    chip.addEventListener("click", () => {
+      const shown = chip.getAttribute("aria-pressed") !== "true";
+      deps.showTool(tool.key, shown);
+      chip.setAttribute("aria-pressed", String(shown));
+    });
+    row.append(chip);
+    return chip;
+  });
+  const sync = (): void => {
+    row.hidden = deps.toolMode.get() !== "custom";
+    chips.forEach((chip, i) =>
+      chip.setAttribute(
+        "aria-pressed",
+        String(deps.toolShown(deps.tools[i]!.key)),
+      ),
+    );
+  };
+  return [row, sync];
+}
+
+function fill(
+  title: string,
+  parts: readonly (HTMLElement | Synced)[],
+  syncs: (() => void)[],
+): HTMLElement | null {
+  if (!parts.length) return null;
+  const box = section(title);
+  for (const part of parts) {
+    if (part instanceof HTMLElement) box.append(part);
+    else {
+      box.append(part[0]);
+      syncs.push(part[1]);
+    }
+  }
+  return box;
+}
+
+interface Parts {
+  readonly dialog: HTMLDialogElement;
+  readonly measure: HTMLElement;
+  readonly sync: () => void;
+}
+
+function sections(
+  deps: SettingsDeps,
+  measure: HTMLElement,
+  syncs: (() => void)[],
+): HTMLElement[] {
+  const choices = (list: readonly Choice[]) => list.map(choiceField);
+  const groups: [string, (HTMLElement | Synced)[]][] = [
+    ["Горилогч", choices(deps.suggest)],
+    [
+      "Харагдах байдал",
+      [
+        ...choices(deps.look),
+        fontField(deps),
+        layoutField(measure),
+        ...choices(deps.write),
+      ],
+    ],
+    ["Гар", choices(deps.typing)],
+    ["Шалгалт", choices(deps.checks)],
+    ["Толь", [...choices(deps.dicts), dictLinks(deps)]],
+    [
+      "Доод цэс",
+      [choiceField(deps.toolMode), toolChips(deps), choiceField(deps.toolFit)],
+    ],
+  ];
+  return groups
+    .map(([title, parts]) => fill(title, parts, syncs))
+    .filter((box): box is HTMLElement => box !== null);
+}
+
+function bindClose(dialog: HTMLDialogElement, deps: SettingsDeps): void {
+  dialog.addEventListener("click", (event) => {
+    if (event.target === dialog) dialog.close();
+  });
+  document.addEventListener(
+    "keydown",
+    (event) => {
+      if (event.key !== "Escape" || !dialog.open) return;
+      if (document.querySelector(OTHER_OPEN)) return;
+      event.preventDefault();
+      dialog.close();
+    },
+    true,
+  );
+  dialog.addEventListener("close", () => deps.mirrorLayout(null));
+}
+
+function build(deps: SettingsDeps): Parts {
+  const dialog = element("dialog", "suggest-overlay dialog-overlay settings");
+  dialog.setAttribute("aria-labelledby", "settingsTitle");
+  const card = element("div", "suggest-card settings-card");
+  const title = element("h2", "suggest-title", "Тохиргоо");
+  title.id = "settingsTitle";
+  const measure = element("div", "settings-measure");
+  const syncs: (() => void)[] = [];
+  card.append(title, ...sections(deps, measure, syncs));
+  const actions = element("div", "suggest-actions");
+  const close = smallButton("Хаах");
+  close.addEventListener("click", () => dialog.close());
+  actions.append(close);
+  card.append(actions);
+  dialog.append(card);
+  bindClose(dialog, deps);
+  document.body.append(dialog);
+  return { dialog, measure, sync: () => syncs.forEach((sync) => sync()) };
+}
+
+export interface Settings {
+  readonly open: () => void;
+  readonly sync: () => void;
+}
+
+export function initSettings(deps: SettingsDeps): Settings {
+  let parts: Parts | null = null;
+  const open = (): void => {
+    parts ??= build(deps);
+    parts.sync();
+    deps.mirrorLayout(parts.measure);
+    if (parts.dialog.open) return;
+    parts.dialog.show();
+    parts.dialog.querySelector<HTMLElement>("input:checked, button")?.focus();
+  };
+  deps.button?.addEventListener("click", open);
+  return { open, sync: () => parts?.sync() };
+}

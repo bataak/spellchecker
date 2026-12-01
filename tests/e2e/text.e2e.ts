@@ -60,6 +60,9 @@ test("задарсан й, ё-г шивэх, буулгах, чирэх бүх �
     (text) => navigator.clipboard.writeText(text),
     "Ёслол ".normalize("NFD"),
   );
+  await page.evaluate(() =>
+    document.documentElement.removeAttribute("data-tools-off"),
+  );
   await page.click("#pasteBtn");
   await until(
     () => editor(page),

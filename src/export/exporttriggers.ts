@@ -82,7 +82,10 @@ function bindLongPress(
 export function bindExportTriggers(d: TriggerDeps): Triggers {
   const { printer, printButton } = d;
   const syncPrint = (): void => {
-    if (printButton) printButton.hidden = !printer.printable();
+    if (!printButton) return;
+    const printable = printer.printable();
+    printButton.hidden = !printable;
+    printButton.toggleAttribute("disabled", !printable);
   };
   const onPrintClick = (): void => {
     if (printer.printable()) printer.start();

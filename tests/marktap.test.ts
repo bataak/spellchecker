@@ -50,3 +50,8 @@ test("markTap: хулгана болон тэмдгээс гадуурх дар�
   assert.deepEqual(shown, []);
   assert.equal(tap.consumeClick(), false);
 });
+
+test("markTap: цэгт байгаа алдаатай үгийг олно", () => {
+  assert.equal(tap.tokenAt(20, 10)?.word, "үгг");
+  assert.equal(tap.tokenAt(80, 10), null);
+});
