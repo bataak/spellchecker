@@ -8,7 +8,8 @@ export type PrefFlag =
   | "comments"
   | "layoutKey"
   | "mongolian"
-  | "toolbarWide";
+  | "toolbarWide"
+  | "leftClick";
 
 export type ToolbarMode = "compact" | "full" | "custom";
 
@@ -30,6 +31,7 @@ const DEFAULTS: Prefs = {
     layoutKey: true,
     mongolian: true,
     toolbarWide: true,
+    leftClick: false,
   },
   toolbar: "compact",
   hidden: COMPACT_HIDDEN,

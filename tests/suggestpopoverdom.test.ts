@@ -131,5 +131,8 @@ test("suggestPopover: асуултаас сонговол асуулт алга 
   popover.querySelector<HTMLElement>('.pop-ask-btn[data-mode="left"]')!.click();
   assert.equal(popover.querySelector(".pop-ask"), null);
   assert.equal(popover.querySelector(".pop-click-box"), null);
-  assert.match(localStorage.getItem("mn-spell:suggest-click") ?? "", /left/);
+  assert.match(
+    localStorage.getItem("mn-spell:prefs") ?? "",
+    /"leftClick":true/,
+  );
 });
