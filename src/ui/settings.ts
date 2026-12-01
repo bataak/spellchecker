@@ -70,14 +70,14 @@ interface Parts {
 function suggestSection(deps: SettingsDeps): [HTMLElement, () => void] {
   const box = section("Горилогч");
   const { row, inputs } = choice("settingsClick" + ++radios, [
-    ["right", "Баруун товчоор"],
-    ["left", "Зүүн товчоор"],
+    ["right", "Баруун"],
+    ["left", "Зүүн"],
   ]);
   for (const input of inputs)
     input.addEventListener("change", () =>
       deps.setLeftClick(input.value === "left"),
     );
-  box.append(field("Алдаатай үгийн горилогчийг нээх", row));
+  box.append(field("Алдаатай үгийн горилогчийг нээх товч", row));
   const sync = (): void => {
     const left = deps.leftClick();
     inputs[0]!.checked = !left;
@@ -117,7 +117,7 @@ function lookSection(
   size.append(buttons[0]!, value, buttons[1]!, buttons[2]!);
   const layout = field("Дэлгэцийн горим", measure);
   layout.classList.add("settings-layout");
-  box.append(field("Сэдэв", theme.row), field("Үсгийн хэмжээ", size), layout);
+  box.append(field("Өнгө", theme.row), field("Үсгийн хэмжээ", size), layout);
   const sync = (): void => {
     const dark = deps.dark();
     theme.inputs[0]!.checked = !dark;

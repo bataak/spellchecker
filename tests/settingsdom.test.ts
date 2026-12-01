@@ -53,9 +53,9 @@ test("settings: сонголтуудыг харуулж, өөрчлөлтийг 
     [...dialog.querySelectorAll<HTMLLabelElement>(".settings-option")]
       .find((item) => item.textContent === label)!
       .querySelector("input")!;
-  assert.equal(radio("Баруун товчоор").checked, true);
-  radio("Зүүн товчоор").checked = true;
-  radio("Зүүн товчоор").dispatchEvent(new Event("change"));
+  assert.equal(radio("Баруун").checked, true);
+  radio("Зүүн").checked = true;
+  radio("Зүүн").dispatchEvent(new Event("change"));
   assert.equal(left, true);
   radio("Бараан").checked = true;
   radio("Бараан").dispatchEvent(new Event("change"));

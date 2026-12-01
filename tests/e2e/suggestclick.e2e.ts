@@ -44,7 +44,7 @@ test("шинэ хэрэглэгчид горилогч баруун товчоо
   assert.equal(await page.locator(".pop-click-box").count(), 0);
   await page.keyboard.press("Escape");
   await page.locator("#settingsBtn").click();
-  await page.locator(".settings-option", { hasText: "Зүүн товчоор" }).click();
+  await page.locator(".settings-option", { hasText: "Зүүн" }).click();
   await page.locator(".settings .tbtn", { hasText: "Хаах" }).click();
   await page.mouse.click(point.x, point.y);
   await page.locator("#popover .sg").first().waitFor({ state: "visible" });
@@ -66,7 +66,7 @@ test("хуучин хэрэглэгчээс зүүн товчоор дараха
   await page.locator("#settingsBtn").click();
   assert.equal(
     await page
-      .locator(".settings-option", { hasText: "Зүүн товчоор" })
+      .locator(".settings-option", { hasText: "Зүүн" })
       .locator("input")
       .isChecked(),
     true,
