@@ -30,7 +30,7 @@ const DEFAULTS: Prefs = {
     comments: true,
     layoutKey: true,
     mongolian: true,
-    toolbarWide: true,
+    toolbarWide: false,
     leftClick: false,
   },
   toolbar: "compact",
