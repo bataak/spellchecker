@@ -12,11 +12,11 @@ test("prefs: анхдагчаар бүгд идэвхтэй, сольж хадг
   prefs.setPref("comments", false);
   assert.equal(prefs.prefOn("comments"), false);
   assert.equal(prefs.prefOn("decode"), true);
-  assert.deepEqual([...prefs.hiddenTools()], ["font", "theme", "paste"]);
+  assert.deepEqual([...prefs.hiddenTools()], ["font", "paste"]);
   prefs.setToolHidden("print", true);
   prefs.setToolHidden("paste", false);
   prefs.setToolHidden("print", false);
-  assert.deepEqual([...prefs.hiddenTools()], ["font", "theme"]);
+  assert.deepEqual([...prefs.hiddenTools()], ["font"]);
   assert.equal(prefs.toolbarMode(), "custom");
   assert.equal(changes, 4);
   off();
@@ -38,9 +38,9 @@ test("prefs: доод цэсийн горим хураангуй, дэлгэрэ
   assert.deepEqual([...prefs.hiddenTools()], []);
   prefs.setToolHidden("print", true);
   prefs.setToolbarMode("compact");
-  assert.deepEqual([...prefs.hiddenTools()], ["font", "theme", "paste"]);
+  assert.deepEqual([...prefs.hiddenTools()], ["font", "paste"]);
   prefs.setToolbarMode("custom");
-  assert.deepEqual([...prefs.hiddenTools()], ["font", "theme", "paste"]);
+  assert.deepEqual([...prefs.hiddenTools()], ["font", "paste"]);
   prefs.setPref("clean", false);
   assert.equal(prefs.toolbarMode(), "custom");
 });

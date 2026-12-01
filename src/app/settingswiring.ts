@@ -8,6 +8,7 @@ import {
 } from "../core/prefs.ts";
 import type { PrefFlag } from "../core/prefs.ts";
 import { KEYS, read } from "../core/store.ts";
+import { EN_IDS, EN_LABEL, saveEnabledEnglish } from "../dict/dictmenu.ts";
 import type { KeyboardLayout } from "../editor/kblayout.ts";
 import { chooseClickMode, leftClickOpens } from "../spellui/suggestclick.ts";
 import type { AppearanceButtons } from "../ui/appearance.ts";
@@ -25,7 +26,8 @@ export interface SettingsWiringDeps {
   readonly appearance: AppearanceButtons;
   readonly writeMode: WriteMode;
   readonly kbLayout: KeyboardLayout;
-  readonly openDictMenu: () => void;
+  readonly english: () => ReadonlySet<string>;
+  readonly setEnglish: (next: Set<string>) => void;
   readonly mirrorLayout: (target: HTMLElement | null) => void;
   readonly toolsChanged: () => void;
 }
@@ -112,7 +114,19 @@ export function wireSettings(deps: SettingsWiringDeps): () => void {
       flag("й, ё нийлүүлэх", "compose"),
       flag("Үг сонгоход шүүмж харуулах", "comments"),
     ],
-    openDictMenu: deps.openDictMenu,
+    dicts: EN_IDS.map((id) =>
+      onOff(
+        EN_LABEL[id] + " англи толь",
+        () => deps.english().has(id),
+        (on) => {
+          const next = new Set(deps.english());
+          if (on) next.add(id);
+          else next.delete(id);
+          saveEnabledEnglish(next);
+          deps.setEnglish(next);
+        },
+      ),
+    ),
     openDefDicts: () =>
       document.querySelector("#defineBtn")?.dispatchEvent(
         new MouseEvent("click", {

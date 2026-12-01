@@ -153,6 +153,13 @@ test("тохиргоо доод цэсийн товч, Ctrl+\\, шалгалты
       .click();
   await off("Ctrl+");
   await off("Цэвэрлэх");
+  await off("Америк англи толь");
+  assert.equal(
+    await page.evaluate(() =>
+      (localStorage.getItem("mn-spell:en-variants") ?? "").includes("en_US"),
+    ),
+    false,
+  );
   await page.keyboard.press("Escape");
   await reload(page);
   assert.equal(await page.locator("#printBtn").isVisible(), false);
@@ -163,4 +170,23 @@ test("тохиргоо доод цэсийн товч, Ctrl+\\, шалгалты
   await page.waitForTimeout(800);
   assert.equal(await page.locator("#cleanBtn").isVisible(), false);
   assert.deepEqual(errors(page), []);
+});
+
+test("доод цэсийн нуусан товч ачааллын эхнээс харагдахгүй", async () => {
+  const context = await app.context();
+  const page = await context.newPage();
+  await page.goto(app.url, { waitUntil: "domcontentloaded" });
+  assert.equal(
+    await page.evaluate(() =>
+      document.documentElement.getAttribute("data-tools-off"),
+    ),
+    "font paste",
+  );
+  assert.equal(
+    await page.evaluate(
+      () => getComputedStyle(document.querySelector("#pasteBtn")!).display,
+    ),
+    "none",
+  );
+  await page.close();
 });

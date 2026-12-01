@@ -12,7 +12,7 @@ interface Prefs {
   readonly hidden: readonly string[];
 }
 
-const COMPACT_HIDDEN: readonly string[] = ["font", "theme", "paste"];
+const COMPACT_HIDDEN: readonly string[] = ["font", "paste"];
 const MODES: readonly ToolbarMode[] = ["compact", "full", "custom"];
 
 const DEFAULTS: Prefs = {

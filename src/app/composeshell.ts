@@ -15,6 +15,7 @@ import { wireSettings } from "./settingswiring.ts";
 type ShellReads =
   | "collab"
   | "controls"
+  | "dicts"
   | "dictionaries"
   | "doc"
   | "editor"
@@ -115,7 +116,8 @@ export function composeShell(app: Scope<ShellReads, ShellGives>): void {
     appearance: app.controls.appearance,
     writeMode: app.writeMode,
     kbLayout: app.kbLayout,
-    openDictMenu: () => app.dictionaries.openMenu(),
+    english: () => app.dicts.english(),
+    setEnglish: (next) => app.dictionaries.life.setEnglish(next),
     mirrorLayout: (target) => app.measureCtl.mirror(target),
     toolsChanged: () => app.measureCtl.refresh(),
   });

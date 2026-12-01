@@ -60,7 +60,13 @@ function setup() {
         },
       ),
     ],
-    openDictMenu: () => calls.push("dict"),
+    dicts: [
+      onOff(
+        "Америк англи толь",
+        () => calls.includes("en"),
+        () => calls.push("en"),
+      ),
+    ],
     openDefDicts: () => calls.push("def"),
     openIgnored: () => calls.push("ignored"),
     mirrorLayout: (target) => {
@@ -152,13 +158,13 @@ test("settings: сонголтуудыг харуулж, өөрчлөлтийг 
     [...dialog.querySelectorAll<HTMLElement>(".settings-links .tbtn")]
       .find((btn) => btn.textContent === label)!
       .click();
-  open("Ашиглах толь");
-  assert.equal(dialog.open, true);
+  radio("Америк англи толь", "Идэвхтэй").dispatchEvent(new Event("change"));
   open("Тайлбар толь");
   open("Алгасах үгс");
+  assert.equal(dialog.open, true);
   dialog.dispatchEvent(
     new KeyboardEvent("keydown", { key: "Escape", bubbles: true }),
   );
   assert.equal(dialog.open, false);
-  assert.deepEqual(calls.slice(0, 4), ["mirror", "dict", "def", "ignored"]);
+  assert.deepEqual(calls.slice(0, 4), ["mirror", "en", "def", "ignored"]);
 });

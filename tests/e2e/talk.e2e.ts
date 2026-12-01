@@ -480,7 +480,7 @@ test("«Буулгах» товчоор урилгын холбоосыг буу
   const guest = await openPage(app, await app.context({ clipboard: true }));
   await guest.evaluate((text) => navigator.clipboard.writeText(text), link);
   await guest.evaluate(() =>
-    document.querySelector("#pasteBtn")!.classList.remove("tool-off"),
+    document.documentElement.removeAttribute("data-tools-off"),
   );
   await guest.click("#pasteBtn");
   await guest.getByRole("button", { name: "Тэгье", exact: true }).click();

@@ -3266,12 +3266,22 @@ body:not(.preview-mode) .empty-state {
   outline: 2px solid var(--accent);
   outline-offset: 1px;
 }
-.toolbar .tool-off {
+:root[data-tools-off~="ignored"] .toolbar [data-tool="ignored"],
+:root[data-tools-off~="propose"] .toolbar [data-tool="propose"],
+:root[data-tools-off~="font"] .toolbar [data-tool="font"],
+:root[data-tools-off~="theme"] .toolbar [data-tool="theme"],
+:root[data-tools-off~="find"] .toolbar [data-tool="find"],
+:root[data-tools-off~="define"] .toolbar [data-tool="define"],
+:root[data-tools-off~="clear"] .toolbar [data-tool="clear"],
+:root[data-tools-off~="paste"] .toolbar [data-tool="paste"],
+:root[data-tools-off~="copy"] .toolbar [data-tool="copy"],
+:root[data-tools-off~="collab"] .toolbar [data-tool="collab"],
+:root[data-tools-off~="print"] .toolbar [data-tool="print"] {
   display: none !important;
 }
 .settings-links {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 8px;
 }
 @media (max-width: 460px) {

@@ -53,6 +53,21 @@
   } catch (e) {}
 })();
 
+(function () {
+  try {
+    var prefs = JSON.parse(localStorage.getItem("mn-spell:prefs") || "{}");
+    var listed = Array.isArray(prefs.hidden);
+    var mode = prefs.toolbar || (listed ? "custom" : "compact");
+    var off =
+      mode === "full"
+        ? []
+        : mode === "custom" && listed
+          ? prefs.hidden
+          : ["font", "paste"];
+    document.documentElement.setAttribute("data-tools-off", off.join(" "));
+  } catch (e) {}
+})();
+
 try {
   if (sessionStorage.getItem("mn-spell:has-text") === "1")
     document.documentElement.classList.add("has-text");

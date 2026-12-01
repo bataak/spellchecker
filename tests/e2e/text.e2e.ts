@@ -61,7 +61,7 @@ test("задарсан й, ё-г шивэх, буулгах, чирэх бүх �
     "Ёслол ".normalize("NFD"),
   );
   await page.evaluate(() =>
-    document.querySelector("#pasteBtn")!.classList.remove("tool-off"),
+    document.documentElement.removeAttribute("data-tools-off"),
   );
   await page.click("#pasteBtn");
   await until(

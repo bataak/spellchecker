@@ -23,7 +23,7 @@ export interface SettingsDeps {
   readonly write: readonly Choice[];
   readonly typing: readonly Choice[];
   readonly checks: readonly Choice[];
-  readonly openDictMenu: () => void;
+  readonly dicts: readonly Choice[];
   readonly openDefDicts: () => void;
   readonly openIgnored: () => void;
   readonly mirrorLayout: (target: HTMLElement | null) => void;
@@ -133,7 +133,6 @@ function layoutField(measure: HTMLElement): HTMLElement {
 function dictLinks(deps: SettingsDeps): HTMLElement {
   const row = element("div", "settings-links");
   const links: [string, () => void][] = [
-    ["Ашиглах толь", deps.openDictMenu],
     ["Тайлбар толь", deps.openDefDicts],
     ["Алгасах үгс", deps.openIgnored],
   ];
@@ -214,7 +213,7 @@ function sections(
     ],
     ["Гар", choices(deps.typing)],
     ["Шалгалт", choices(deps.checks)],
-    ["Толь", [dictLinks(deps)]],
+    ["Толь", [...choices(deps.dicts), dictLinks(deps)]],
     ["Доод цэс", [choiceField(deps.toolMode), toolChips(deps)]],
   ];
   return groups
