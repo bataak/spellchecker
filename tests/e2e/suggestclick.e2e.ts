@@ -251,6 +251,9 @@ test("доод цэс багтахгүй үед дэлгэцийн өргөнө�
       };
     });
   await page.waitForTimeout(300);
+  assert.deepEqual(await state(), { wide: false, inside: true, scrolls: true });
+  await pick("Дэлгэцийн өргөнөөр");
+  await page.waitForTimeout(300);
   assert.equal((await state()).wide, true);
   await pick("Гүйлгэх");
   await page.waitForTimeout(300);
