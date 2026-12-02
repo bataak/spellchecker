@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.134.1](https://github.com/bataak/spellchecker/compare/v1.134.0...v1.134.1) (2026-12-02)
+
+
+### Bug Fixes
+
+* **mdbar:** leave \newpage, div fences and math alone in toolbar formatting and case changes ([335a05d](https://github.com/bataak/spellchecker/commit/335a05d93f8f69ce9271105c403bcfecd2b96163)), closes [#377](https://github.com/bataak/spellchecker/issues/377) [#378](https://github.com/bataak/spellchecker/issues/378) [#379](https://github.com/bataak/spellchecker/issues/379) [#380](https://github.com/bataak/spellchecker/issues/380) [#381](https://github.com/bataak/spellchecker/issues/381)
+* **settings:** widen the settings dialog's side padding, center the display mode icon grid with each icon left-aligned and default the toolbar overflow to scrolling ([3800623](https://github.com/bataak/spellchecker/commit/3800623d3c01d7367ae70136ee1adec4a8c02096))
+
 ## [1.134.0](https://github.com/bataak/spellchecker/compare/v1.133.1...v1.134.0) (2026-12-01)
 
 
