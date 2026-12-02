@@ -4,6 +4,8 @@ import { codeRanges } from "../spell/skipranges.ts";
 
 export const DIVIDER = /^[\s|:-]*-[\s|:-]*$/;
 
+export const PAGE_BREAK = /^\s*\\newpage\s*$/;
+
 const QUOTED = /^(?:[ \t]{0,3}>[ \t]?)+/;
 
 export function unquote(line: string): string {

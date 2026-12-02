@@ -1,8 +1,8 @@
+import { cycleCase } from "../src/mdbar/mdcase.ts";
 import { strict as assert } from "node:assert";
 import { test } from "node:test";
 
 import {
-  cycleCase,
   toggleHeading,
   toggleList,
   toggleQuote,
@@ -161,4 +161,54 @@ test("код блок дотор хуудас таслах, хүснэгт бл�
   const text = "```\nнэг\nхоёр\n```";
   assert.equal(insertPageBreak(text, 5).text, text + "\n\n\\newpage\n\n");
   assert.ok(insertTable(text, 5).text.startsWith(text + "\n\n::: {"));
+});
+
+const PAGES =
+  "Эхний хуудас ба $x^2$ томьёо.\n\n::: {.center}\nголлуулсан бичвэр\n:::\n\n\\newpage\n\nХоёр дахь хуудас.";
+
+test("бүгдийг тодруулахад хуудас таслалт, голлуулах хашлага хөндөгдөхгүй (#377)", () => {
+  const e = toggleWrap(PAGES, 0, PAGES.length, "**");
+  assert.equal(
+    e.text,
+    "**Эхний хуудас ба $x^2$ томьёо.**\n\n::: {.center}\n**голлуулсан бичвэр**\n:::\n\n\\newpage\n\n**Хоёр дахь хуудас.**",
+  );
+});
+
+test("бүгдийг гарчиг, жагсаалт, ишлэл болгоход хуудас таслалт хэвээр (#378)", () => {
+  const h = toggleHeading(PAGES, 0, PAGES.length, 1).text;
+  assert.ok(h.includes("\n\\newpage\n") && h.startsWith("# Эхний"), h);
+  for (const ordered of [false, true]) {
+    const l = toggleList(PAGES, 0, PAGES.length, ordered).text;
+    assert.ok(l.includes("\n\\newpage\n"), l);
+  }
+  const q = toggleQuote(PAGES, 0, PAGES.length).text;
+  assert.ok(q.includes("\n\\newpage\n") && q.startsWith("> Эхний"), q);
+});
+
+test("том, жижиг үсэгт LaTeX команд, томьёо, хашлагын шинж өөрчлөгдөхгүй (#379)", () => {
+  let e = cycleCase(PAGES, 0, PAGES.length);
+  e = cycleCase(e.text, 0, e.text.length);
+  assert.equal(
+    e.text,
+    "ЭХНИЙ ХУУДАС БА $x^2$ ТОМЬЁО.\n\n::: {.center}\nГОЛЛУУЛСАН БИЧВЭР\n:::\n\n\\newpage\n\nХОЁР ДАХЬ ХУУДАС.",
+  );
+});
+
+test("дэд зүйлтэй жагсаалтыг гарчиг болгоход дэд зүйлийн тэмдэг ч арилна (#380)", () => {
+  const text = "- нэг\n  - дэд нэг\n- хоёр";
+  assert.equal(
+    toggleHeading(text, 0, text.length, 1).text,
+    "# нэг\n# дэд нэг\n# хоёр",
+  );
+});
+
+test("үг бүрийн эхний үсэг том: тод, налуу, холбоос доторх үг ч (#381)", () => {
+  const text =
+    "монгол **улсын** нийслэл *улаанбаатар* хот [холбоос](https://x.com) ба үг";
+  let e = cycleCase(text, 0, text.length);
+  e = cycleCase(e.text, 0, e.text.length);
+  assert.equal(
+    e.text,
+    "Монгол **Улсын** Нийслэл *Улаанбаатар* Хот [Холбоос](https://x.com) Ба Үг",
+  );
 });

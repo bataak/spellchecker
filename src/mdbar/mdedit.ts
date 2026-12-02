@@ -1,8 +1,15 @@
 import { replaceRange } from "../editor/editortext.ts";
 import { minimalDiff } from "../core/textdiff.ts";
 import { lineEndAt, lineStartAt } from "../core/text.ts";
-import { fencedCode, inRanges, linkRanges } from "../spell/codeskip.ts";
-import { DIVIDER, inTable, inFence, inMath, unquote } from "./mdcontext.ts";
+import { fencedCode, inRanges } from "../spell/codeskip.ts";
+import {
+  DIVIDER,
+  PAGE_BREAK,
+  inTable,
+  inFence,
+  inMath,
+  unquote,
+} from "./mdcontext.ts";
 
 export interface Edit {
   readonly text: string;
@@ -15,6 +22,8 @@ const HEADING = /^(#{1,6})[ \t]+/;
 const BULLET = /^([-*+])[ \t]+/;
 
 const ORDERED = /^(\d+)[.)][ \t]+/;
+
+const LIST_MARK = /^[ \t]*(?:[-*+]|\d+[.)])[ \t]+(?:\[[ xX]\][ \t]+)?/;
 
 const INDENT = /^[ \t]*/;
 
@@ -48,14 +57,23 @@ function tableRow(text: string, from: number): boolean {
 
 const DIV_FENCE = /^\s{0,3}:{3,}/;
 
-function divFence(text: string, from: number): boolean {
+export function divFence(text: string, from: number): boolean {
   return DIV_FENCE.test(text.slice(from, lineEndAt(text, from)));
 }
 
-function blockRows(text: string): (from: number) => boolean {
+function pageBreak(text: string, from: number): boolean {
+  return PAGE_BREAK.test(unquote(text.slice(from, lineEndAt(text, from))));
+}
+
+function rawRows(text: string): (from: number) => boolean {
   const code = fencedCode(text);
   return (from) =>
-    inRanges(code, from) || tableRow(text, from) || divFence(text, from);
+    inRanges(code, from) || divFence(text, from) || pageBreak(text, from);
+}
+
+function blockRows(text: string): (from: number) => boolean {
+  const raw = rawRows(text);
+  return (from) => raw(from) || tableRow(text, from);
 }
 
 function lineStarts(bounds: Bounds): number[] {
@@ -227,8 +245,9 @@ function toggleWrapLines(
   marker: string,
 ): Edit {
   const spans: [number, number][] = [];
+  const raw = rawRows(text);
   for (let from = lineStartAt(text, s); from <= e;) {
-    spans.push(...lineSpans(text, from, [s, e], marker));
+    if (!raw(from)) spans.push(...lineSpans(text, from, [s, e], marker));
     from = lineEndAt(text, from) + 1;
   }
   if (!spans.length) return { text, start: s, end: e };
@@ -413,7 +432,7 @@ export function toggleHeading(
       if (!body.trim()) return null;
       const lead = quote(line);
       const head = HEADING.exec(body);
-      const list = head ? null : (BULLET.exec(body) ?? ORDERED.exec(body));
+      const list = head ? null : LIST_MARK.exec(body);
       const drop = (head ?? list)?.[0].length ?? 0;
       const add = target ? "#".repeat(target) + " " : "";
       if (drop === 0 && add === "") return null;
@@ -421,58 +440,6 @@ export function toggleHeading(
     },
     bounds,
   );
-}
-
-const WORD_CHAR = /[\p{L}\p{N}'’]/u;
-
-const TITLE_START = /(^|[\s\-–—(«"„/])(\p{L})/gu;
-
-type CaseForm = "upper" | "title" | "lower";
-
-function caseForm(part: string, form: CaseForm): string {
-  if (form === "upper") return part.toLocaleUpperCase("mn");
-  const lower = part.toLocaleLowerCase("mn");
-  if (form === "lower") return lower;
-  return lower.replace(
-    TITLE_START,
-    (_, lead: string, letter: string) => lead + letter.toLocaleUpperCase("mn"),
-  );
-}
-
-function plainPieces(text: string, s: number, e: number): [number, number][] {
-  const out: [number, number][] = [];
-  let at = s;
-  for (const link of linkRanges(text)) {
-    if (link.end <= at || link.start >= e) continue;
-    if (link.start > at) out.push([at, link.start]);
-    at = link.end;
-  }
-  if (at < e) out.push([at, e]);
-  return out;
-}
-
-export function cycleCase(text: string, start: number, end: number): Edit {
-  let s = start;
-  let e = end;
-  if (s === e) {
-    while (s > 0 && WORD_CHAR.test(text[s - 1]!)) s -= 1;
-    while (e < text.length && WORD_CHAR.test(text[e]!)) e += 1;
-  }
-  const pieces = plainPieces(text, s, e);
-  const part = pieces.map(([a, b]) => text.slice(a, b)).join("");
-  const upper = caseForm(part, "upper");
-  const lower = caseForm(part, "lower");
-  const title = caseForm(part, "title");
-  const form: CaseForm =
-    part === lower && part !== upper
-      ? "upper"
-      : part === upper && part !== lower && title !== part
-        ? "title"
-        : "lower";
-  let out = text.slice(0, e);
-  for (const [a, b] of [...pieces].reverse())
-    out = out.slice(0, a) + caseForm(text.slice(a, b), form) + out.slice(b);
-  return { text: out + text.slice(e), start: s, end: out.length };
 }
 
 interface ListOwner {
@@ -581,7 +548,9 @@ export function enterInsert(text: string, caret: number): "\n" | "\n\n" {
 
 export function toggleQuote(text: string, start: number, end: number): Edit {
   const bounds = wholeBlocks(text, blockLines(text, start, end));
-  const fence = lineStarts(bounds).map((from) => divFence(text, from));
+  const fence = lineStarts(bounds).map(
+    (from) => divFence(text, from) || pageBreak(text, from),
+  );
   const filled = bounds.lines.filter((l, i) => l.trim() && !fence[i]);
   const off = filled.length > 0 && filled.every((l) => ANY_QUOTE.test(l));
 

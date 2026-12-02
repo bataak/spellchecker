@@ -1,9 +1,9 @@
+import { cycleCase } from "./mdcase.ts";
 import type { Html } from "../core/htmlutil.ts";
 import { escapeAttr, trustedHtml } from "../core/htmlutil.ts";
 import { ICON, svg } from "../ui/baricons.ts";
 import { insertSignature, toggleAlign, type AlignKind } from "./mdalign.ts";
 import {
-  cycleCase,
   toggleHeading,
   toggleList,
   toggleQuote,

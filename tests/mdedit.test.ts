@@ -1,8 +1,8 @@
+import { cycleCase } from "../src/mdbar/mdcase.ts";
 import { strict as assert } from "node:assert";
 import { test } from "node:test";
 
 import {
-  cycleCase,
   headingDepthAt,
   toggleHeading,
   toggleList,
