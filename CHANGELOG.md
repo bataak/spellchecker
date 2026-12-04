@@ -1,5 +1,36 @@
 # Changelog
 
+## [1.134.4](https://github.com/bataak/spellchecker/compare/v1.134.3...v1.134.4) (2026-12-04)
+
+
+### Bug Fixes
+
+* **collab:** reveal a review comment at its current position ([09ef168](https://github.com/bataak/spellchecker/commit/09ef1684262674b4c0b7b17d1a6adf8c606befe4)), closes [#390](https://github.com/bataak/spellchecker/issues/390)
+* **editor:** keep undo, drops, table bold and find results right ([d73baab](https://github.com/bataak/spellchecker/commit/d73baabb3e185f9c9a1db88ea96460f781661e3a))
+* **export:** keep Office XML valid, slide order and images, TeX examples ([b8c8097](https://github.com/bataak/spellchecker/commit/b8c80977eadd452da2eb6401b2d1a35290913548))
+* **files:** keep names, config files and reload notices honest ([4a2e98e](https://github.com/bataak/spellchecker/commit/4a2e98e6dc225b3c0c39f3461eb1f594708efc93))
+* **files:** keep Office packages and local images with their own document ([79fe65d](https://github.com/bataak/spellchecker/commit/79fe65de101962859640879d58b59edbedc37ce2))
+* **files:** mark re-encoded files as UTF-8 ([6f1924d](https://github.com/bataak/spellchecker/commit/6f1924d30ab171b284608054c13438f89c4f90b8))
+* **files:** protect disk files, saves and project edits across slots and tabs ([0ca1da5](https://github.com/bataak/spellchecker/commit/0ca1da5b160184249ec221c04018c91eb8d2d597))
+* **files:** tell same-named files apart in links, opens and reloads ([088a491](https://github.com/bataak/spellchecker/commit/088a491866a6620116dcb8fb4b144cb4e2f93d31))
+* find past 10,000 matches, image edits, slide lists, TeX mirrors ([02f05e5](https://github.com/bataak/spellchecker/commit/02f05e58ebd44ec1e9f5ad00031299c74cbfcdf7))
+* **git:** keep renames, replacement folders and branch names intact ([dd7cc0c](https://github.com/bataak/spellchecker/commit/dd7cc0c3dbed273597b4aacf36a10857d3a9d5d3))
+* **ignore:** read back every exported ignored word unchanged ([abde418](https://github.com/bataak/spellchecker/commit/abde418d79d4676c63f9bac61ca6eda4ca98b7d2))
+* **kblayout:** keep typing in the active field after the layout chip ([11cb0d9](https://github.com/bataak/spellchecker/commit/11cb0d955b58a5ada7657dc1e5d6f1ffe6564463)), closes [#396](https://github.com/bataak/spellchecker/issues/396)
+* keep dictionaries, spell caches, undo and remote errors apart ([970ec65](https://github.com/bataak/spellchecker/commit/970ec65d220072ff5d1eccb2eda2621a1f486ee9))
+* **makeindex:** sort chapter-page numbers by field and keep Roman cases apart ([5f6b130](https://github.com/bataak/spellchecker/commit/5f6b130d1e7b7e3b254229add756718a9c5f0504)), closes [#392](https://github.com/bataak/spellchecker/issues/392)
+* **markdown:** keep consecutive sublists of different types under one item ([84313fd](https://github.com/bataak/spellchecker/commit/84313fdd4575bb6c25da0fb492f77bb3d232fa4f)), closes [#394](https://github.com/bataak/spellchecker/issues/394)
+* **markdown:** keep tables, code spans, mail links and marked words intact ([53df6a3](https://github.com/bataak/spellchecker/commit/53df6a39a515ccc2c1cde6ba1a3569ffdd0e7bb4))
+* **odp:** follow each slide's draw:nav-order ([a2748cc](https://github.com/bataak/spellchecker/commit/a2748cc6af59cd13943343af665b3c93f6a66735)), closes [#391](https://github.com/bataak/spellchecker/issues/391)
+* **office:** read prefixes, UTF-16 and paired tags; keep links on edit ([22f73f3](https://github.com/bataak/spellchecker/commit/22f73f3ab11ca81e727d5de3de16741b5e16852f))
+* **preview:** jump from a double-clicked word to its own source offsets ([307bbc3](https://github.com/bataak/spellchecker/commit/307bbc379c8fe02f5384d3b613debae8f30e67ab)), closes [#397](https://github.com/bataak/spellchecker/issues/397)
+* **project:** keep Git replacements, merge edits, export state and rooms ([e7f7be9](https://github.com/bataak/spellchecker/commit/e7f7be990e8d19baf8e7169b97b2ee912f036005))
+* **spell:** correct only flagged occurrences and keep ignored spans whole ([07f47be](https://github.com/bataak/spellchecker/commit/07f47bede873099223f79d68d07f165cf119a422))
+* **spell:** read TeX comments, verbatim and \verb in source order ([4769dc3](https://github.com/bataak/spellchecker/commit/4769dc3b4cb019ebfab57e2fad1e20d7094a1e4b))
+* **suggest:** confirm word suggestions only after the server accepts them ([234e793](https://github.com/bataak/spellchecker/commit/234e79350f342c9059e493ea3f8de8ad23515712)), closes [#393](https://github.com/bataak/spellchecker/issues/393)
+* **toolbar:** keep a delayed paste in the document it was started in ([1ade16e](https://github.com/bataak/spellchecker/commit/1ade16e9aa5e7e163c976da4fc289a4d0e17ef53)), closes [#395](https://github.com/bataak/spellchecker/issues/395)
+* **ui:** keep focus inside export and on renamed tree rows ([6d62f6c](https://github.com/bataak/spellchecker/commit/6d62f6cd85b3f1b110bb2866ee22fdff0078a3ae))
+
 ## [1.134.3](https://github.com/bataak/spellchecker/compare/v1.134.2...v1.134.3) (2026-12-04)
 
 
