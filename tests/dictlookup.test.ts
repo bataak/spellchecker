@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createDictLookup } from "../src/spell/dictlookup.ts";
+import { wordAt } from "../src/spell/lookup.ts";
 import {
   openStarDict,
   stardictCompare,
@@ -68,4 +69,27 @@ test("dictlookup тайлбарыг бүх толиноос эх сурвалж�
     ["Нэгдүгээр", "Хоёрдугаар"],
   );
   assert.match(entries[0]!.text, /номын тайлбар/);
+});
+
+test("зөөлөн зураастай үгийн аль ч байрлалаас бүтэн тайлбарыг олно", async () => {
+  const raw = "бай\u00adшин";
+  const text = "Энэ " + raw + ".";
+  const start = text.indexOf(raw);
+  const lookup = setup([
+    buildDict("Толь", [
+      ["бай", "онилох зүйл"],
+      ["байшин", "барилга"],
+      ["шин", "шин сав"],
+    ]),
+  ]);
+  for (let caret = start; caret <= start + raw.length; caret++) {
+    const span = wordAt(text, caret);
+    assert.deepEqual(span, { start, end: start + raw.length, word: raw });
+    const entries = await lookup.define(span.word);
+    assert.deepEqual(
+      entries.map((entry) => entry.text),
+      ["барилга"],
+    );
+  }
+  assert.deepEqual(await lookup.headwords([raw]), { [raw]: "байшин" });
 });
