@@ -6,8 +6,8 @@ import {
   postSuggestion,
   SENT,
   sendBlock,
+  sendFailure,
   suggestPass,
-  type SuggestPayload,
 } from "./suggestsend.ts";
 import type { Token } from "../spell/textcheck.ts";
 import { createTurnstileWidget, loadTurnstile } from "./turnstile.ts";
@@ -236,16 +236,41 @@ function withTimeout(
     ]);
 }
 
+function unsentWords(list: WordList): string[] {
+  const submitted = getSubmitted();
+  const words = list.words();
+  const remaining = words.filter((word) => !submitted.has(word.toLowerCase()));
+  if (remaining.length !== words.length) list.set([...remaining]);
+  return remaining;
+}
+
+function setDraftDisabled(f: FormParts, disabled: boolean): void {
+  f.wordEl.disabled = disabled;
+  f.noteInput.disabled = disabled;
+  f.overlay
+    .querySelectorAll<HTMLButtonElement>(".suggest-chip-x, .suggest-clear-all")
+    .forEach((button) => {
+      button.disabled = disabled;
+    });
+}
+
 async function deliver(
-  payload: Omit<SuggestPayload, "insisted">,
+  words: string[],
+  note: string,
+  turnstileToken: string,
   suggest: SuggestDeps["suggest"],
-): Promise<void> {
-  const typos = await findTypos(payload.words, suggest);
+): Promise<number | null> {
+  const typos = await findTypos(words, suggest);
   const status = await postSuggestion({
-    ...payload,
-    insisted: flaggedWords(payload.words, typos),
+    words,
+    note,
+    turnstileToken,
+    device: deviceId(),
+    pass: suggestPass(),
+    insisted: flaggedWords(words, typos),
   });
-  if (status === 201) addSubmitted([...payload.words]);
+  if (status === 201) addSubmitted(words);
+  return status;
 }
 
 export function initSuggest(deps: SuggestDeps): void {
@@ -274,6 +299,7 @@ export function initSuggest(deps: SuggestDeps): void {
     session++;
     busy = false;
     form.sendBtn.disabled = false;
+    setDraftDisabled(form, false);
     turnstile.reset();
   }
 
@@ -318,7 +344,7 @@ export function initSuggest(deps: SuggestDeps): void {
     if (current !== session) return;
     const { noteInput, sendBtn } = form!;
     const token = turnstile.token();
-    const words = list!.words();
+    const words = unsentWords(list!);
     const blocked = sendBlock(words.length, navigator.onLine, token);
     if (blocked) {
       busy = false;
@@ -327,20 +353,24 @@ export function initSuggest(deps: SuggestDeps): void {
       return;
     }
     sendBtn.disabled = true;
-    void deliver(
-      {
-        words: [...words],
-        note: noteInput.value.trim(),
-        turnstileToken: token,
-        device: deviceId(),
-        pass: suggestPass(),
-      },
-      bounded,
-    );
+    setDraftDisabled(form!, true);
+    note("Илгээж байна…");
+    const status = await deliver(words, noteInput.value.trim(), token, bounded);
+    if (current !== session) return;
+    if (status !== 201) {
+      busy = false;
+      setDraftDisabled(form!, false);
+      sendBtn.disabled = showingSubmitted;
+      turnstile.reset();
+      note(sendFailure(status), "err");
+      return;
+    }
     note(SENT, "ok");
     list!.set([]);
     noteInput.value = "";
-    setTimeout(closeForm, 1400);
+    setTimeout(() => {
+      if (current === session) closeForm();
+    }, 1400);
   }
 
   bindOpenLinks(openForm);

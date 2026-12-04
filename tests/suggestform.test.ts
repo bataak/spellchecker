@@ -140,3 +140,98 @@ test("suggestForm: шалгалтыг харуулахгүйгээр шууд х
     assert.equal(overlay.hidden, true);
   }
 });
+
+test("suggestForm: a rejected delivery keeps the words and note available for retry", async (t) => {
+  resetStorage();
+  const attempts: unknown[] = [];
+  let status = 503;
+  t.mock.method(
+    globalThis,
+    "fetch",
+    async (_url: string, init: RequestInit) => {
+      attempts.push(JSON.parse(String(init.body)));
+      return new Response(null, { status });
+    },
+  );
+  const overlay = await open();
+  const cancel = overlay.querySelector<HTMLButtonElement>(".suggest-cancel")!;
+  t.after(() => cancel.click());
+  const send = overlay.querySelector<HTMLButtonElement>(".suggest-send")!;
+  const message = overlay.querySelector<HTMLElement>(".suggest-note")!;
+  const note = overlay.querySelector<HTMLTextAreaElement>("#suggestNote")!;
+  const original = chips();
+  note.value = "тайлбар";
+  send.click();
+  await wait(10);
+  assert.equal(message.dataset.kind, "err");
+  assert.deepEqual(chips(), original);
+  assert.equal(note.value, "тайлбар");
+  assert.deepEqual([...getSubmitted()], []);
+  assert.equal(send.disabled, false);
+  status = 201;
+  send.click();
+  await wait(10);
+  assert.equal(attempts.length, 2);
+  assert.deepEqual(attempts[1], attempts[0]);
+  assert.equal(message.dataset.kind, "ok");
+  assert.deepEqual([...getSubmitted()], original);
+});
+
+test("suggestForm: an earlier confirmation timer leaves a reopened draft alone", async () => {
+  resetStorage();
+  const overlay = await open();
+  overlay.querySelector<HTMLButtonElement>(".suggest-send")!.click();
+  await wait(10);
+  assert.equal(
+    overlay.querySelector<HTMLElement>(".suggest-note")!.dataset.kind,
+    "ok",
+  );
+  overlay.querySelector<HTMLButtonElement>(".suggest-cancel")!.click();
+  await open();
+  const note = overlay.querySelector<HTMLTextAreaElement>("#suggestNote")!;
+  note.value = "дараагийн санал";
+  await wait(1500);
+  assert.equal(overlay.hidden, false);
+  assert.equal(note.value, "дараагийн санал");
+  overlay.querySelector<HTMLButtonElement>(".suggest-cancel")!.click();
+});
+
+test("suggestForm: a reply after dismissal records the accepted words and preserves the new draft", async (t) => {
+  resetStorage();
+  let resolve!: (response: Response) => void;
+  const promise = new Promise<Response>((done) => {
+    resolve = done;
+  });
+  const attempts: { words: string[]; note: string }[] = [];
+  t.mock.method(globalThis, "fetch", (_url: string, init: RequestInit) => {
+    attempts.push(JSON.parse(String(init.body)));
+    return attempts.length === 1
+      ? promise
+      : Promise.resolve(new Response(null, { status: 201 }));
+  });
+  const overlay = await open();
+  const send = overlay.querySelector<HTMLButtonElement>(".suggest-send")!;
+  const cancel = overlay.querySelector<HTMLButtonElement>(".suggest-cancel")!;
+  t.after(() => cancel.click());
+  const note = overlay.querySelector<HTMLTextAreaElement>("#suggestNote")!;
+  const words = chips();
+  send.click();
+  await wait();
+  assert.deepEqual([...getSubmitted()], []);
+  cancel.click();
+  await open();
+  note.value = "дараагийн санал";
+  assert.equal(note.disabled, false);
+  overlay.querySelector<HTMLInputElement>("#suggestWord")!.value = "шинэсанал";
+  resolve(new Response(null, { status: 201 }));
+  await wait();
+  assert.deepEqual([...getSubmitted()], words);
+  assert.deepEqual(chips(), words);
+  assert.equal(note.value, "дараагийн санал");
+  assert.equal(send.disabled, false);
+  send.click();
+  await wait(10);
+  assert.equal(attempts.length, 2);
+  assert.deepEqual(attempts[1]!.words, ["шинэсанал"]);
+  assert.equal(attempts[1]!.note, "дараагийн санал");
+});
