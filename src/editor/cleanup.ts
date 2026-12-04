@@ -186,7 +186,10 @@ function decodeEntities(text: string): string {
 export function stripMarkup(text: string): string {
   const flat = text
     .replace(/<!--[\s\S]*?(?:-->|$)/g, "")
-    .replace(/<(script|style|head|title)\b[\s\S]*?(?:<\/\1\s*>|$)/gi, "")
+    .replace(
+      /<(script|style|head|title)(?=[\s/>])[\s\S]*?(?:<\/\1\s*>|$)/gi,
+      "",
+    )
     .replace(/<!doctype[^>]*>/gi, "")
     .replace(/\s+/g, " ")
     .replace(TAG_RE, (tag) => {
