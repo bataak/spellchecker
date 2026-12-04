@@ -1,5 +1,18 @@
 # Changelog
 
+## [1.134.5](https://github.com/bataak/spellchecker/compare/v1.134.4...v1.134.5) (2026-12-04)
+
+
+### Bug Fixes
+
+* **cleanup:** keep text after custom elements such as &lt;title-card&gt; ([7f2c1b1](https://github.com/bataak/spellchecker/commit/7f2c1b1ec26f7877d1975cf77da3d865aea41f23))
+* **dict:** look up words with soft hyphens as whole words ([4102e0e](https://github.com/bataak/spellchecker/commit/4102e0ee6d88eb80ced169d2e265405378866b5e))
+* **markdown:** open code fences with multi-word info strings ([d2df5eb](https://github.com/bataak/spellchecker/commit/d2df5eb6121ef368a46c04a38fdcd55451d49c35))
+* **pptx:** find slides and notes through package relationships ([3450c08](https://github.com/bataak/spellchecker/commit/3450c08cad75f12d0a767eff92dcf4fcb0cc1ede))
+* **slides:** export speaker notes of the title and section slides ([3d68a86](https://github.com/bataak/spellchecker/commit/3d68a86b7af1338a3d0b22329090e20596027c7f))
+* **spell:** check Beamer frame and block titles ([40d738c](https://github.com/bataak/spellchecker/commit/40d738c06ef78de65ce07a18ca3bc925bcbf5467))
+* **undo:** undo the edit at the caret when the same text repeats ([125f1ce](https://github.com/bataak/spellchecker/commit/125f1ced533c70368bc07277b98baa826afd52d7)), closes [#400](https://github.com/bataak/spellchecker/issues/400)
+
 ## [1.134.4](https://github.com/bataak/spellchecker/compare/v1.134.3...v1.134.4) (2026-12-04)
 
 
