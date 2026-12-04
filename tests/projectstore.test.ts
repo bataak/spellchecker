@@ -269,3 +269,19 @@ test("a queued project compile and digest both use the source captured at export
   assert.equal(await first.digest(), original);
   assert.notEqual(await second.digest(), original);
 });
+
+test("a project ZIP captures the text present when the download was requested", async () => {
+  const { unzipSync, strFromU8 } = await import("fflate");
+  const store = createProjectStore();
+  const root = new FakeDir("notes");
+  root.put("main.tex", MAIN);
+  root.put("chapter.tex", "approved text");
+  await store.openDirHandle(root.asHandle());
+  const requested = store.projectZip();
+  store.setProjectText("chapter.tex", "next revision");
+  const archive = unzipSync(
+    new Uint8Array(await (await requested).arrayBuffer()),
+  );
+  assert.equal(strFromU8(archive["chapter.tex"]!), "approved text");
+  assert.equal(store.projectText("chapter.tex"), "next revision");
+});

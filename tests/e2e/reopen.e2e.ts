@@ -63,3 +63,90 @@ test("дискэн дээр өөрчлөгдсөн файлыг дахин нэ�
   assert.equal(await fileCount(page), 1);
   assert.deepEqual(errors(page), []);
 });
+
+async function openWatchedFile(page: import("playwright").Page): Promise<void> {
+  await page.evaluate(() => {
+    const name = "R&D.txt";
+    const area = document.documentElement;
+    const handle = {
+      name,
+      kind: "file",
+      getFile: async () =>
+        new File([area.dataset.diskText ?? "first"], name, {
+          type: "text/plain",
+          lastModified: Number(area.dataset.diskStamp ?? 1),
+        }),
+    };
+    Object.defineProperty(window, "showOpenFilePicker", {
+      configurable: true,
+      value: async () => [handle],
+    });
+  });
+  await page.click("#openBtn");
+  await page.locator(".project-menu-item").first().click();
+  await page.waitForFunction(
+    () =>
+      document.querySelector<HTMLTextAreaElement>("#editor")?.value === "first",
+  );
+}
+
+async function returnToChangedFile(
+  page: import("playwright").Page,
+  contents: string,
+) {
+  await page.evaluate((text) => {
+    document.documentElement.dataset.diskText = text;
+    document.documentElement.dataset.diskStamp = "2";
+    window.dispatchEvent(new Event("focus"));
+  }, contents);
+}
+
+test("an unreadable disk revision can be retried on the next window focus", async () => {
+  const page = await openPage(app, await app.context());
+  await openWatchedFile(page);
+  await returnToChangedFile(page, "\u0000");
+  await page.locator("#openBtn", { hasText: "Нээх боломжгүй" }).waitFor();
+  assert.doesNotMatch(
+    await page.locator("#statusText").innerText(),
+    /шинэчиллээ/,
+  );
+  await returnToChangedFile(page, "corrected");
+  await page.waitForFunction(
+    () =>
+      document.querySelector<HTMLTextAreaElement>("#editor")?.value ===
+      "corrected",
+  );
+  assert.equal(await fileCount(page), 1);
+});
+
+test("a disk-change notice displays the original filename", async () => {
+  const page = await openPage(app, await app.context());
+  await openWatchedFile(page);
+  await returnToChangedFile(page, "second");
+  await page.locator("#statusText", { hasText: "шинэчиллээ" }).waitFor();
+  assert.equal(
+    await page.locator("#statusText").innerText(),
+    "«R&D.txt» дискэн дээр өөрчлөгдсөн тул шинэчиллээ",
+  );
+});
+
+test("a JSON file from the browser picker reopens and downloads with its original name", async () => {
+  const page = await openPage(app, await app.context());
+  const original = '{"үг":"ном"}';
+  await openFile(page, {
+    name: "terms.json",
+    mimeType: "application/json",
+    buffer: Buffer.from(original),
+  });
+  assert.equal(await editor(page), original);
+  await typeAtEnd(page, "\n");
+  const downloaded = page.waitForEvent("download");
+  await page.click("#saveBtn");
+  const file = await downloaded;
+  assert.equal(file.suggestedFilename(), "terms.json");
+  const stream = await file.createReadStream();
+  assert.ok(stream);
+  const chunks = [];
+  for await (const chunk of stream) chunks.push(chunk);
+  assert.equal(Buffer.concat(chunks).toString("utf8"), original + "\n");
+});

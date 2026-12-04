@@ -11,6 +11,8 @@ const PDF_MIME = "application/pdf";
 
 const OTHER_TEXT_EXT =
   /\.(?:csv|tsv|html?|xml|json|ya?ml|toml|ini|cfg|bib|sty|cls|log|rst|org|adoc)$/i;
+const STRUCTURED_TEXT_MIME =
+  /^application\/(?:[\w.+-]+\+)?(?:json|xml|yaml|toml)(?:\s*;|$)/i;
 
 const OFFICE_MIME = {
   docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
@@ -92,7 +94,9 @@ export function textName(
 ): string {
   const trimmed = (name || "").trim();
   if (!trimmed) return stamp();
-  return TEXT_EXT.test(trimmed) ? trimmed : trimmed + "." + ext;
+  return TEXT_EXT.test(trimmed) || OTHER_TEXT_EXT.test(trimmed)
+    ? trimmed
+    : trimmed + "." + ext;
 }
 
 type FileLike = Pick<File, "name" | "type">;
@@ -109,7 +113,8 @@ export function isTextFile(file: FileLike | null | undefined): boolean {
     !!file &&
     (file.type.startsWith("text/") ||
       TEXT_EXT.test(file.name) ||
-      (!file.type && OTHER_TEXT_EXT.test(file.name)))
+      (OTHER_TEXT_EXT.test(file.name) &&
+        (!file.type || STRUCTURED_TEXT_MIME.test(file.type))))
   );
 }
 

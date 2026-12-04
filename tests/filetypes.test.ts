@@ -71,3 +71,19 @@ test("OPEN_LABEL: жагсаасан өргөтгөл бүрийг файл со
   for (const ext of OPEN_LABEL.split(", "))
     assert.ok(accepted.has("." + ext), ext);
 });
+
+test("browser-supplied structured text MIME types can be opened", () => {
+  for (const [name, mime] of [
+    ["terms.json", "application/json"],
+    ["terms.xml", "application/xml"],
+    ["terms.yaml", "application/yaml"],
+  ] as const) {
+    assert.ok(isTextFile(file(name, mime)), name);
+    assert.ok(isTextFile(file(name)), name);
+  }
+  assert.equal(isTextFile(file("image.png", "image/png")), false);
+  assert.equal(
+    isTextFile(file("table.xlsx", "application/octet-stream")),
+    false,
+  );
+});

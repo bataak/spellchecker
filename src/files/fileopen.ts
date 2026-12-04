@@ -149,6 +149,12 @@ export function initFileOpen(d: FileOpenDeps): OpenEntries {
     if (!choice) return false;
     if (choice === "open" || choice === "keep") {
       if (choice === "open" && source.handle) attachFile(current, file, source);
+      if (
+        choice === "keep" &&
+        source.handle &&
+        current.handle === source.handle
+      )
+        current.stamp = file.lastModified;
       opened("Нээлттэй байна");
       return true;
     }

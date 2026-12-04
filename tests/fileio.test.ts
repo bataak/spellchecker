@@ -99,3 +99,12 @@ test("fileio: дискэн дээрх өөрчлөлтийг дахин дууд
   assert.ok(out.log.includes("write:a.txt:миний засвар"), out.log.join(" "));
   assert.ok(!out.log.some((line) => line.includes("дискний хувилбар")));
 });
+
+test("saving an opened CSV download preserves its original extension", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout", "Date"] });
+  const out = await runSave({ fileName: "terms.csv", text: "үг,тайлбар" });
+  assert.ok(
+    out.log.includes("deliver:terms.csv:үг,тайлбар"),
+    out.log.join(" "),
+  );
+});

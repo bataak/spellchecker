@@ -1,4 +1,3 @@
-import { escapeHtml } from "../core/htmlutil.ts";
 import { initDownloadHint } from "../ui/download.ts";
 import type { SaveChain } from "../ui/savechain.ts";
 import { restoredName } from "../core/filetypes.ts";
@@ -114,7 +113,7 @@ export function initFileIO(deps: FileIODeps): FileIOControl {
       current,
       dirty: deps.fileDirty ?? (() => false),
       reopen: (file, handle) => openAll([{ file, handle }]),
-      notify: (message) => status.hold(escapeHtml(message), 6000, false),
+      notify: (message) => status.hold(message, 6000, false),
       onReturn: deps.onReturn,
     });
 

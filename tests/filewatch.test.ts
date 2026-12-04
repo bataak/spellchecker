@@ -22,7 +22,10 @@ function setup(dirty = false) {
   const check = watchFile({
     current,
     dirty: () => dirty,
-    reopen: async (file) => void reopened.push(await file.text()),
+    reopen: async (file) => {
+      reopened.push(await file.text());
+      current.stamp = file.lastModified;
+    },
     notify: (message) => void notes.push(message),
     onReturn: (listener) => (returned = listener),
   });
@@ -74,7 +77,9 @@ test("watchFile: файлын нэр дэх HTML тэмдэгтийг мэдэг
   const check = watchFile({
     current,
     dirty: () => false,
-    reopen: async () => {},
+    reopen: async (file) => {
+      current.stamp = file.lastModified;
+    },
     notify: (message) => void notes.push(message),
     onReturn: () => {},
   });

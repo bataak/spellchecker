@@ -77,13 +77,13 @@ export async function downloadChanged(s: State): Promise<boolean> {
 }
 
 export async function zipOf(s: State): Promise<Blob> {
-  const { zipSync } = await fflate();
   const entries = pathRecord<Uint8Array>();
   for (const [path, text] of s.texts) entries[path] = diskBytes(s, path, text);
   for (const [path, bytes] of s.binaries) entries[path] = bytes;
   for (const dir of s.dirs)
     if (![...Object.keys(entries)].some((path) => within(path, dir)))
       entries[dir + "/"] = new Uint8Array(0);
+  const { zipSync } = await fflate();
   return new Blob([zipSync(entries) as Uint8Array<ArrayBuffer>], {
     type: "application/zip",
   });
