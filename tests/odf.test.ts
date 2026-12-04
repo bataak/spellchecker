@@ -163,3 +163,20 @@ test("ODF-д нэгдэж алга болох хоосон зайг тусгай
     assert.equal(partOf(out).paragraphs[0]!.text, after);
   }
 });
+
+test("ODF: navigation metadata only orders pages in a presentation", () => {
+  const page =
+    '<draw:page draw:nav-order="second first"><draw:g xml:id="first"><draw:frame><draw:text-box>' +
+    '<text:p>First</text:p></draw:text-box></draw:frame></draw:g><draw:g xml:id="second">' +
+    "<draw:frame><draw:text-box><text:p>Second</text:p></draw:text-box></draw:frame></draw:g></draw:page>";
+  for (const xml of [
+    "<office:drawing>" + page + "</office:drawing>",
+    "<office:presentation>" +
+      page.replace(' draw:nav-order="second first"', "") +
+      "</office:presentation>",
+  ])
+    assert.deepEqual(
+      partOf(xml).paragraphs.map((paragraph) => paragraph.text),
+      ["First", "Second"],
+    );
+});

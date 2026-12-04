@@ -67,12 +67,70 @@ function odfNode(
   };
 }
 
+function pageNavigation(ids: string, depth: number) {
+  const shapes = new Map<string, Paragraph[]>();
+  for (const id of ids.trim().split(/\s+/)) shapes.set(id, []);
+  const other: Paragraph[] = [];
+  let target = other;
+  let shapeDepth = -1;
+
+  return {
+    enter(xml: string, tag: TagInfo, at: number) {
+      if (shapeDepth !== -1 || !tag.name.startsWith("draw:")) return;
+      const id = readAttr(xml, tag, "xml:id") ?? readAttr(xml, tag, "draw:id");
+      const shape = id === null ? undefined : shapes.get(id);
+      if (shape !== undefined) {
+        target = shape;
+        shapeDepth = at;
+      }
+    },
+    add(paragraph: Paragraph) {
+      target.push(paragraph);
+    },
+    close(at: number, paragraphs: Paragraph[]): boolean {
+      if (shapeDepth === at) {
+        target = other;
+        shapeDepth = -1;
+      }
+      if (at !== depth) return false;
+      for (const group of [...shapes.values(), other]) {
+        for (const paragraph of group) {
+          paragraph.index = paragraphs.length;
+          paragraphs.push(paragraph);
+        }
+      }
+      return true;
+    },
+  };
+}
+
+function slideOrder(xml: string, paragraphs: Paragraph[]) {
+  let page: ReturnType<typeof pageNavigation> | null = null;
+  return {
+    open(tag: TagInfo, stack: readonly string[]): void {
+      const presentation = stack.at(-2) === "office:presentation";
+      if (tag.name !== "draw:page" || !presentation)
+        return page?.enter(xml, tag, stack.length);
+      const ids = readAttr(xml, tag, "draw:nav-order");
+      if (ids) page = pageNavigation(ids, stack.length);
+    },
+    add(paragraph: Paragraph): void {
+      if (page) page.add(paragraph);
+      else paragraphs.push(paragraph);
+    },
+    close(depth: number): void {
+      if (page?.close(depth, paragraphs)) page = null;
+    },
+  };
+}
+
 export function parseOdfPart(name: string, xml: string): DocxPart {
   const paragraphs: Paragraph[] = [];
   const stack: string[] = [];
   const skipMarks: number[] = [];
   const styleStack: string[] = [];
 
+  const order = slideOrder(xml, paragraphs);
   let paragraphDepth = -1;
   let paragraphStart = -1;
   let buffer = "";
@@ -123,18 +181,18 @@ export function parseOdfPart(name: string, xml: string): DocxPart {
       skipMarks.push(stack.length);
       return;
     }
+    order.open(tag, stack);
     if (paragraph) openParagraph(tag);
     else if (tagName === "text:span" && paragraphDepth >= 0)
       styleStack.push(spanStyle(xml, tag));
   };
 
   const closeParagraph = (tag: TagInfo): void => {
-    const raw = { rawStart: paragraphStart, rawEnd: tag.end };
-    const index = paragraphs.length;
-    paragraphs.push({
+    order.add({
       part: name,
-      index,
-      ...raw,
+      index: paragraphs.length,
+      rawStart: paragraphStart,
+      rawEnd: tag.end,
       text: buffer,
       nodes,
       styleId,
@@ -158,6 +216,7 @@ export function parseOdfPart(name: string, xml: string): DocxPart {
       if (tagName === "text:span" && styleStack.length > 0) styleStack.pop();
       else if (PARAGRAPHS.has(tagName) && paragraphDepth === stack.length)
         closeParagraph(tag);
+      order.close(stack.length);
     }
     stack.pop();
   };
