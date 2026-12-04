@@ -51,13 +51,19 @@ function spansOf(src: string, scan: Scan): RegExpExecArray[] {
   }
 }
 
+export function pipeOffsets(line: string): number[] {
+  const out: number[] = [];
+  for (const match of spansOf(line, CELL))
+    if (match[0] === "|") out.push(match.index);
+  return out;
+}
+
 export function splitPipes(line: string): string[] {
   const parts: string[] = [];
   let from = 0;
-  for (const match of spansOf(line, CELL)) {
-    if (match[0] !== "|") continue;
-    parts.push(line.slice(from, match.index));
-    from = match.index + 1;
+  for (const at of pipeOffsets(line)) {
+    parts.push(line.slice(from, at));
+    from = at + 1;
   }
   parts.push(line.slice(from));
   return parts;

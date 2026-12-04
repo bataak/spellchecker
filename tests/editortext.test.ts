@@ -241,6 +241,25 @@ test("чирч оруулсан задарсан бичвэрийг нийлүү
   assert.deepEqual([editor.selectionStart, editor.selectionEnd], [1, 11]);
 });
 
+test("курсор хураагдсан үед ч чирч оруулсан бичвэрийг нийлүүлнэ", () => {
+  const nfd = "Ёстой".normalize("NFD");
+  const editor = Object.assign(fakeEditor(nfd), { readOnly: false });
+  editor.setSelectionRange(nfd.length, nfd.length);
+  let handled = false;
+  withExecCommand(nativeEdit(editor), () => {
+    handled = composeDropped(asArea(editor), typed("insertFromDrop", nfd));
+  });
+  assert.equal(handled, true);
+  assert.equal(editor.value, "Ёстой");
+  assert.deepEqual([editor.selectionStart, editor.selectionEnd], [5, 5]);
+  const other = Object.assign(fakeEditor("ab" + nfd), { readOnly: false });
+  other.setSelectionRange(2, 2);
+  assert.equal(
+    composeDropped(asArea(other), typed("insertFromDrop", nfd)),
+    false,
+  );
+});
+
 test("swapText: hook өмнө нь дуудагдаж, эх үүсвэр event-ээр дамжина", () => {
   const saved = (globalThis as { InputEvent?: unknown }).InputEvent;
   (globalThis as { InputEvent?: unknown }).InputEvent = class extends Event {

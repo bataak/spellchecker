@@ -56,3 +56,15 @@ test("хүснэгтийн гадна хоолойгүй дараагийн мө
 test("wordAt хурцлалын тэмдэгтэй үгийг бүхэлд нь сонгоно", () => {
   assert.equal(wordAt("мо́нгол", 4)?.word, "мо́нгол");
 });
+
+test("toggleWrap: `\\|` болон код доторх `|` бүхий нүдийг нэг удаа тодруулна", () => {
+  const t = "| a | b |\n|---|---|\n| east\\|west | `x|y` z |\n";
+  const bold = toggleWrap(t, t.indexOf("east"), t.indexOf("west") + 4, "**");
+  assert.equal(bold.text, t.replace("east\\|west", "**east\\|west**"));
+  assert.equal(toggleWrap(bold.text, bold.start, bold.end, "**").text, t);
+  const both = toggleWrap(t, t.indexOf("east"), t.indexOf(" z") + 2, "*");
+  assert.equal(
+    both.text,
+    t.replace("east\\|west", "*east\\|west*").replace("`x|y` z", "*`x|y` z*"),
+  );
+});

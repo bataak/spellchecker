@@ -219,13 +219,17 @@ export function composeDropped(
   event: InputEvent,
 ): boolean {
   if (editor.readOnly || event.inputType !== "insertFromDrop") return false;
-  const start = editor.selectionStart;
   const end = editor.selectionEnd;
+  const data = event.data ?? event.dataTransfer?.getData("text/plain") ?? "";
+  const collapsed = editor.selectionStart === end;
+  const start = collapsed ? end - data.length : editor.selectionStart;
   const dropped = editor.value.slice(start, end);
+  if (collapsed && (!data || dropped !== data)) return false;
   const composed = standardLetters(dropped);
   if (start === end || composed === dropped) return false;
   replaceRange(editor, start, end, composed);
-  editor.setSelectionRange(start, start + composed.length);
+  const after = start + composed.length;
+  editor.setSelectionRange(collapsed ? after : start, after);
   return true;
 }
 

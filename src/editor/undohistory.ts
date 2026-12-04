@@ -52,7 +52,20 @@ function historyInput(event: InputEvent): "undo" | "redo" | null {
 function createSaver() {
   const memory = new Map<string, Stored>();
   const timers = new Map<string, number>();
+  const flush = (): void => {
+    for (const [slot, timer] of timers) {
+      clearTimeout(timer);
+      const entry = memory.get(slot);
+      if (entry) void saveStored(entry);
+    }
+    timers.clear();
+  };
+  window.addEventListener?.("pagehide", flush);
+  document.addEventListener?.("visibilitychange", () => {
+    if (document.visibilityState === "hidden") flush();
+  });
   return {
+    flush,
     memory,
     save(entry: Stored): void {
       memory.set(entry.slot, entry);
@@ -78,7 +91,10 @@ function bindHistoryKeys(
   editor: HTMLTextAreaElement,
   step: (kind: "undo" | "redo") => void,
   trackSelection: () => void,
+  compose: (on: boolean) => void,
 ): void {
+  editor.addEventListener("compositionstart", () => compose(true));
+  editor.addEventListener("compositionend", () => compose(false));
   editor.addEventListener("beforeinput", (event) => {
     const kind = historyInput(event);
     if (!kind) return trackSelection();
@@ -132,10 +148,8 @@ export function initUndoHistory(deps: UndoDeps): UndoControl {
     restart();
     const seq = ++loadSeq;
     const expected = checksum(value);
-    if (saver.memory.has(slot)) {
-      adopt(saver.memory.get(slot), expected);
-      return;
-    }
+    if (saver.memory.has(slot))
+      return void adopt(saver.memory.get(slot), expected);
     void loadStored(slot).then((stored) => {
       if (seq !== loadSeq) return;
       if (history.undo.length || history.redo.length) return;
@@ -143,8 +157,10 @@ export function initUndoHistory(deps: UndoDeps): UndoControl {
     });
   };
 
+  let composing = false;
   const trackSelection = (): void => {
-    if (document.activeElement === editor) selection = selectionOf(editor);
+    if (!composing && document.activeElement === editor)
+      selection = selectionOf(editor);
   };
 
   const apply = (result: Applied | null): void => {
@@ -174,7 +190,12 @@ export function initUndoHistory(deps: UndoDeps): UndoControl {
     persist();
   };
 
-  bindHistoryKeys(editor, step, trackSelection);
+  const compose = (on: boolean): void => {
+    if (on) trackSelection();
+    composing = on;
+    if (!on) recordEdit();
+  };
+  bindHistoryKeys(editor, step, trackSelection, compose);
 
   editor.addEventListener("input", (event) => {
     const input = event as InputEvent;
@@ -193,8 +214,6 @@ export function initUndoHistory(deps: UndoDeps): UndoControl {
     }
     if (!input.isComposing) recordEdit();
   });
-
-  editor.addEventListener("compositionend", recordEdit);
 
   const reset = (): void => {
     loadSeq++;

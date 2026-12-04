@@ -201,3 +201,41 @@ test("execCommand ажиллахгүй үед цэвэрлэсэн бичвэр�
   key(editor, "z");
   assert.equal(editor.value, "бичвэр\nнэмсэн үгс");
 });
+
+test("хуудас нуугдахад хүлээгдэж буй undo түүхийг шууд хадгална", async () => {
+  const { loadStored } = await import("../src/editor/undostore.ts");
+  const editor = editorWith("First sentence.");
+  initUndoHistory({ editor, slot: () => "hide-flush" });
+  type(editor, " Revised.");
+  assert.equal(await loadStored("hide-flush"), null);
+  window.dispatchEvent(new Event("pagehide"));
+  await wait(50);
+  const stored = await loadStored("hide-flush");
+  assert.ok(stored);
+  assert.ok(stored.history.undo.length > 0);
+});
+
+test("IME бичлэгийн дараах undo анхны курсорыг сэргээнэ", () => {
+  const editor = editorWith("ABCDE");
+  editor.focus();
+  initUndoHistory({ editor, slot: () => "ime" });
+  editor.setSelectionRange(1, 1);
+  document.dispatchEvent(new Event("selectionchange"));
+  editor.dispatchEvent(new Event("compositionstart"));
+  for (const chunk of ["n", "に"]) {
+    editor.value = "A" + chunk + "BCDE";
+    editor.setSelectionRange(1, 1 + chunk.length);
+    document.dispatchEvent(new Event("selectionchange"));
+    editor.dispatchEvent(
+      new InputEvent("input", {
+        inputType: "insertCompositionText",
+        isComposing: true,
+      }),
+    );
+  }
+  editor.setSelectionRange(2, 2);
+  editor.dispatchEvent(new Event("compositionend"));
+  key(editor, "z");
+  assert.equal(editor.value, "ABCDE");
+  assert.deepEqual([editor.selectionStart, editor.selectionEnd], [1, 1]);
+});

@@ -2,6 +2,7 @@ import { replaceRange } from "../editor/editortext.ts";
 import { minimalDiff } from "../core/textdiff.ts";
 import { lineEndAt, lineStartAt } from "../core/text.ts";
 import { inRanges } from "../spell/codeskip.ts";
+import { pipeOffsets } from "../markdown/inline.ts";
 import {
   DIVIDER,
   PAGE_BREAK,
@@ -229,8 +230,7 @@ function lineSpans(
   const bare = unquote(line);
   if (DIVIDER.test(bare)) return out;
   let cell = to - bare.length;
-  for (let i = cell; i <= to; i += 1) {
-    if (i < to && (text[i] !== "|" || text[i - 1] === "\\")) continue;
+  for (const i of [...pipeOffsets(bare).map((at) => cell + at), to]) {
     add(cell, i);
     cell = i + 1;
   }
@@ -282,7 +282,7 @@ export function toggleWrap(
   const picked = text.slice(s, e);
   if (
     picked.includes("\n") ||
-    (picked.includes("|") && tableRow(text, lineStartAt(text, s)))
+    (pipeOffsets(picked).length > 0 && tableRow(text, lineStartAt(text, s)))
   )
     return toggleWrapLines(text, s, e, marker);
 

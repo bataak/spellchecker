@@ -301,3 +301,57 @@ test(
     await context.close();
   },
 );
+
+const LONG = Array.from(
+  { length: 300 },
+  (_, i) => `${i}. Өвөл болж байна. Энэ өвөл хүйтэн.`,
+).join("\n");
+
+test("нэг фреймд олон удаа шилжихэд идэвхтэй олдоц харагдсаар байна", async () => {
+  const context = await app.context();
+  const page = await context.newPage();
+  await page.goto(app.url, { waitUntil: "domcontentloaded" });
+  await ready(page);
+  await chooseSlot(page, "Судалгаа");
+  await page.evaluate((text) => {
+    const area = document.querySelector<HTMLTextAreaElement>("#editor")!;
+    area.value = text;
+    area.dispatchEvent(new InputEvent("input", { bubbles: true }));
+    area.focus();
+    area.setSelectionRange(0, 0);
+  }, LONG);
+  const mac = await page.evaluate(() => /Mac/.test(navigator.platform));
+  await page.keyboard.press((mac ? "Meta" : "Control") + "+f");
+  await page.keyboard.type("өвөл");
+  await page.waitForFunction(() => document.querySelector(".find-mark"));
+  const seen = await page.evaluate(async () => {
+    const input = document.querySelector<HTMLInputElement>(".find-input")!;
+    const press = (shiftKey: boolean) =>
+      input.dispatchEvent(
+        new KeyboardEvent("keydown", {
+          key: "Enter",
+          shiftKey,
+          bubbles: true,
+          cancelable: true,
+        }),
+      );
+    await new Promise(requestAnimationFrame);
+    for (let i = 0; i < 81; i++) press(false);
+    const frame = () => new Promise(requestAnimationFrame);
+    await frame();
+    await frame();
+    const area = document.querySelector<HTMLTextAreaElement>("#editor")!;
+    const box = area.getBoundingClientRect();
+    const mark = document
+      .querySelector(".find-mark.is-current")
+      ?.getBoundingClientRect();
+    return {
+      count: document.querySelector(".find-count")!.textContent,
+      at: area.selectionStart,
+      inside: !!mark && mark.top >= box.top && mark.bottom <= box.bottom,
+    };
+  });
+  assert.equal(seen.count, "82/600");
+  assert.equal(seen.inside, true);
+  await page.close();
+});
