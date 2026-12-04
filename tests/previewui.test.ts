@@ -62,7 +62,7 @@ test("previewhead: хуудсыг цагаанаар харах сонголты
   invert.click();
   assert.equal(panel.classList.contains("no-invert"), true);
   assert.equal(invert.getAttribute("aria-pressed"), "true");
-  assert.equal(localStorage.getItem("pdfInvert"), "off");
+  assert.equal(localStorage.getItem("mn-spell:pdfInvert"), "off");
 });
 
 test("previewhead: хуудасны дугаар оруулж очно, Escape-ээр болино", () => {

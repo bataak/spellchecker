@@ -4,13 +4,26 @@ export type Scope = "shared" | "tab" | "session";
 export interface StoreKey {
   readonly name: string;
   readonly scope: Scope;
+  readonly legacyPreference?: RegExp;
 }
 
 const shared = (name: string): StoreKey => ({ name, scope: "shared" });
 const tab = (name: string): StoreKey => ({ name, scope: "tab" });
 const session = (name: string): StoreKey => ({ name, scope: "session" });
 
+const namespace = "mn-spell:";
+const preference = (name: string, legacyPreference: RegExp): StoreKey => ({
+  name: namespace + name,
+  scope: "shared",
+  legacyPreference,
+});
+const layout = /^[abc](?:[p-][v-]|-w)$/;
+const offset = /^-?\d+(?:\.\d+)?,-?\d+(?:\.\d+)?$/;
+const decimal = /^\d+(?:\.\d+)?$/;
+const flag = /^[01]$/;
+
 export const KEYS = {
+  preferencesReset: shared("mn-spell:preferences-reset"),
   template: tab("mdTemplate"),
   example: tab("mdExample:"),
   draft: shared("mdDraft:"),
@@ -28,34 +41,34 @@ export const KEYS = {
   enVariants: shared("mn-spell:en-variants"),
   projectSlot: shared("mn-spell:project-slot"),
   projectPanel: shared("mn-spell:project-panel"),
-  theme: shared("theme"),
+  theme: preference("theme", /^(?:dark|light)$/),
   fontScale: shared("mn-spell:scale"),
   metrics: shared("mn-spell:metrics"),
   toolbarScroll: shared("mn-spell:toolbar-scroll"),
-  keyboardLayout: shared("keyboard-layout"),
-  layout: shared("layout"),
-  layoutTex: shared("layout-tex"),
-  writeMode: shared("write-mode"),
-  writeKind: shared("write-kind"),
-  mdPreview: shared("md-preview"),
-  mdPreviewTex: shared("md-preview-tex"),
-  pdfInvert: shared("pdfInvert"),
-  pdfZoom: shared("pdfZoom"),
-  pdfScrollX: shared("pdfScrollX"),
-  texAuto: shared("tex-auto"),
+  keyboardLayout: preference("keyboard-layout", /^(?:mn|en)$/),
+  layout: preference("layout", layout),
+  layoutTex: preference("layout-tex", layout),
+  writeMode: preference("write-mode", /^on$/),
+  writeKind: preference("write-kind", /^(?:pdf|text)$/),
+  mdPreview: preference("md-preview", /^off$/),
+  mdPreviewTex: preference("md-preview-tex", /^off$/),
+  pdfInvert: preference("pdfInvert", /^(?:on|off)$/),
+  pdfZoom: preference("pdfZoom", decimal),
+  pdfScrollX: preference("pdfScrollX", decimal),
+  texAuto: preference("tex-auto", flag),
   gitTokens: shared("git-tokens"),
   gitRepo: shared("git-repo"),
   collabDevice: shared("collab:device"),
   collabRooms: shared("collab:rooms"),
   collabSlot: shared("collab:slot:"),
   collabName: shared("collab:name"),
-  defPin: shared("def-pin"),
-  defDock: shared("def-dock"),
-  findPos: shared("find-pos"),
-  findWord: shared("find-whole-word"),
-  findExact: shared("find-exact"),
-  findReplace: shared("find-replace"),
-  hintSeen: shared("hintSeen:"),
+  defPin: preference("def-pin", offset),
+  defDock: preference("def-dock", /^(?:panel|panel-top|left|right)$/),
+  findPos: preference("find-pos", offset),
+  findWord: preference("find-whole-word", flag),
+  findExact: preference("find-exact", flag),
+  findReplace: preference("find-replace", flag),
+  hintSeen: preference("hintSeen:", /^1$/),
   tipInfo: shared("mn-spell:tip-info"),
   tipAction: shared("mn-spell:tip-action"),
   deviceId: shared("mn-spell:device-id"),
@@ -73,7 +86,7 @@ export const KEYS = {
 } as const;
 
 export function at(key: StoreKey, suffix: string): StoreKey {
-  return { name: key.name + suffix, scope: key.scope };
+  return { ...key, name: key.name + suffix };
 }
 
 function local(): Storage | null {
@@ -127,7 +140,8 @@ export function hasSharedData(): boolean {
     if (!storage) return false;
     for (let index = 0; index < storage.length; index++) {
       const name = storage.key(index);
-      if (name && ownsStorageKey(name)) return true;
+      if (name && name !== KEYS.preferencesReset.name && ownsStorageKey(name))
+        return true;
     }
     return false;
   }, false);
@@ -137,11 +151,18 @@ export function read(key: StoreKey): string | null {
   if (key.scope === "session") return get(tabStore(), key.name);
   if (key.scope === "tab")
     return get(tabStore(), key.name) ?? get(local(), key.name);
-  return get(local(), key.name);
+  return readShared(key);
 }
 
 export function readShared(key: StoreKey): string | null {
-  return key.scope === "session" ? null : get(local(), key.name);
+  if (key.scope === "session") return null;
+  const storage = local();
+  const saved = get(storage, key.name);
+  if (!key.legacyPreference) return saved;
+  if (saved !== null) return saved || null;
+  if (get(storage, KEYS.preferencesReset.name)) return null;
+  const legacy = get(storage, key.name.slice(namespace.length));
+  return legacy && key.legacyPreference.test(legacy) ? legacy : null;
 }
 
 export function write(key: StoreKey, value: string): boolean {
@@ -152,7 +173,14 @@ export function write(key: StoreKey, value: string): boolean {
 
 export function remove(key: StoreKey): void {
   if (key.scope !== "shared") drop(tabStore(), key.name);
-  if (key.scope !== "session") drop(local(), key.name);
+  if (key.scope === "session") return;
+  const storage = local();
+  if (
+    key.legacyPreference &&
+    get(storage, key.name.slice(namespace.length)) !== null
+  )
+    set(storage, key.name, "");
+  else drop(storage, key.name);
 }
 
 export function readJson(key: StoreKey): unknown {

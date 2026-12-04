@@ -86,6 +86,7 @@ function head(page: Page, ctx: LayoutContext): string {
     icon("32x32"),
     icon("16x16"),
     '<link rel="apple-touch-icon" href="' + ctx.base + 'apple-touch-icon.png">',
+    '<script src="' + ctx.base + 'theme.js"></script>',
     '<script src="' + ctx.base + 'help.js"></script>',
     '<link rel="stylesheet" href="' + ctx.base + 'help.css">',
     '<script type="application/ld+json">' +

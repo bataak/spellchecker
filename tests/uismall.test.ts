@@ -40,7 +40,7 @@ test("appearance: системийн бараан горимыг дагаж, т�
   assert.equal(root().getAttribute("data-theme"), "dark");
   click("themeBtn");
   assert.equal(root().getAttribute("data-theme"), "light");
-  assert.equal(localStorage.getItem("theme"), "light");
+  assert.equal(localStorage.getItem("mn-spell:theme"), "light");
 });
 
 test("appearance: үсгийн хэмжээг 0.8–1.8 хооронд барьж хадгална", () => {
@@ -115,12 +115,12 @@ test("panescroll: хэвтээ гүйлгэлтийн харьцааг хадг�
   body.scrollLeft = 200;
   body.dispatchEvent(new Event("scroll"));
   window.dispatchEvent(new Event("pagehide"));
-  assert.equal(localStorage.getItem("pdfScrollX"), "0.5");
+  assert.equal(localStorage.getItem("mn-spell:pdfScrollX"), "0.5");
   tracking = false;
   body.scrollLeft = 0;
   body.dispatchEvent(new Event("scroll"));
   window.dispatchEvent(new Event("pagehide"));
-  assert.equal(localStorage.getItem("pdfScrollX"), "0.5");
+  assert.equal(localStorage.getItem("mn-spell:pdfScrollX"), "0.5");
   const next = scroller();
   keepScrollX(next, () => true)();
   assert.equal(next.scrollLeft, 200);

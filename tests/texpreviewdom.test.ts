@@ -48,7 +48,7 @@ test("texPreview: auto горимыг сольж хадгална, ижил ут
   preview.setAuto(false);
   assert.equal(preview.auto(), false);
   assert.deepEqual(calls, ["mode:false:удаан"]);
-  assert.equal(localStorage.getItem("tex-auto"), "0");
+  assert.equal(localStorage.getItem("mn-spell:tex-auto"), "0");
   preview.destroy();
 });
 

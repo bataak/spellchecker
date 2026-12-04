@@ -2,7 +2,7 @@ import "./helpers/mock-storage.ts";
 import { afterEach, beforeEach, test } from "node:test";
 import assert from "node:assert/strict";
 import { installDom, type Dom } from "./helpers/dom.ts";
-import { KEYS, read, write } from "../src/core/store.ts";
+import { KEYS, hasSharedData, read, write } from "../src/core/store.ts";
 import {
   finishRequestedWipe,
   initWipeButton,
@@ -116,7 +116,8 @@ test("тэмдэг бичиж чадахгүй бол шууд устгаад re
   } finally {
     sessionStorage.setItem = setItem;
   }
-  assert.equal(localStorage.length, 0);
+  assert.equal(localStorage.getItem("mdDraft:work"), null);
+  assert.equal(hasSharedData(), false);
   assert.ok(databases.includes("mn-spell"));
   assert.equal(reloads, 1);
 });
@@ -174,4 +175,25 @@ test("дарсан чигтээ гарвал зэвсэглэлт цуцлагд
   pointer(node, "pointerleave", 1);
   assert.equal(click(node).defaultPrevented, false);
   assert.equal(dialog(), null);
+});
+
+test("reset preserves shared preference names and cannot re-import a legacy setting", async () => {
+  localStorage.setItem("theme", "dark");
+  localStorage.setItem("layout", "sibling-layout");
+  localStorage.setItem("md-preview", "off");
+  write(KEYS.theme, "light");
+  write(KEYS.layout, "b-v");
+  localStorage.setItem("mdDraft:saved", "old draft");
+  sessionStorage.setItem("theme", "sibling-session-theme");
+  write(KEYS.wipe, "1");
+  await finishWipe();
+  assert.equal(localStorage.getItem("mdDraft:saved"), null);
+  assert.equal(localStorage.getItem("theme"), "dark");
+  assert.equal(localStorage.getItem("layout"), "sibling-layout");
+  assert.equal(localStorage.getItem("md-preview"), "off");
+  assert.equal(sessionStorage.getItem("theme"), "sibling-session-theme");
+  assert.equal(read(KEYS.theme), null);
+  assert.equal(read(KEYS.layout), null);
+  assert.equal(read(KEYS.mdPreview), null);
+  assert.equal(hasSharedData(), false);
 });

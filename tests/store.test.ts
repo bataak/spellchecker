@@ -11,6 +11,7 @@ import {
   at,
   read,
   readJson,
+  hasSharedData,
   readShared,
   remove,
   write,
@@ -24,7 +25,7 @@ beforeEach(() => {
 
 test("shared түлхүүр бүх табт нийтлэг", () => {
   assert.equal(write(KEYS.theme, "dark"), true);
-  assert.equal(rawGet("theme"), "dark");
+  assert.equal(rawGet("mn-spell:theme"), "dark");
   resetSession();
   assert.equal(read(KEYS.theme), "dark");
   remove(KEYS.theme);
@@ -61,4 +62,27 @@ test("угтвар түлхүүр ба JSON", () => {
 test("түлхүүрийн нэр давхардахгүй", () => {
   const names = Object.values(KEYS).map((key) => key.name);
   assert.equal(new Set(names).size, names.length);
+});
+
+test("old presentation preferences accept known values and write only to app keys", () => {
+  rawSet("theme", "sibling-solarized");
+  rawSet("layout", "grid");
+  assert.equal(read(KEYS.theme), null);
+  assert.equal(read(KEYS.layout), null);
+  assert.equal(hasSharedData(), false);
+  rawSet("theme", "dark");
+  rawSet("layout", "b-v");
+  rawSet("keyboard-layout", "mn");
+  assert.equal(read(KEYS.theme), "dark");
+  assert.equal(read(KEYS.layout), "b-v");
+  assert.equal(read(KEYS.keyboardLayout), "mn");
+  write(KEYS.theme, "light");
+  write(KEYS.layout, "ap-");
+  assert.equal(rawGet("theme"), "dark");
+  assert.equal(rawGet("layout"), "b-v");
+  assert.equal(readShared(KEYS.theme), "light");
+  assert.equal(read(KEYS.layout), "ap-");
+  remove(KEYS.keyboardLayout);
+  assert.equal(read(KEYS.keyboardLayout), null);
+  assert.equal(rawGet("keyboard-layout"), "mn");
 });

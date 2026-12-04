@@ -1,10 +1,5 @@
 (function () {
   var root = document.documentElement;
-  try {
-    var saved = localStorage.getItem("theme");
-    if (saved) root.setAttribute("data-theme", saved);
-  } catch (e) {}
-
   function toggleTheme() {
     var current =
       root.getAttribute("data-theme") ||
@@ -12,7 +7,7 @@
     var next = current === "dark" ? "light" : "dark";
     root.setAttribute("data-theme", next);
     try {
-      localStorage.setItem("theme", next);
+      localStorage.setItem("mn-spell:theme", next);
     } catch (e) {}
   }
 

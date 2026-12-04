@@ -96,9 +96,9 @@ test("хэвтээ scroll-ийг мужийн харьцаагаар хадга�
   assert.equal(loadScrollX(), null);
   saveScrollX(0.4321);
   assert.equal(loadScrollX(), 0.4321);
-  localStorage.setItem("pdfScrollX", "7");
+  localStorage.setItem("mn-spell:pdfScrollX", "7");
   assert.equal(loadScrollX(), 1);
-  localStorage.setItem("pdfScrollX", "abc");
+  localStorage.setItem("mn-spell:pdfScrollX", "abc");
   assert.equal(loadScrollX(), null);
   assert.equal(scrollRatio(150, 300), 0.5);
   assert.equal(scrollRatio(50, 0), null);

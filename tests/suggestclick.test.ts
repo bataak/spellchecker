@@ -9,6 +9,7 @@ const KEY = "mn-spell:suggest-click";
 test("storage from a different application preserves first-use spelling hints", () => {
   resetStorage();
   rawSet("another-editor:recent", "welcome");
+  rawSet("theme", "dark");
   click.settleSuggestClick();
   assert.equal(click.takeClickHint(), true);
   assert.equal(click.takeClickAsk(), false);
@@ -27,7 +28,7 @@ test("suggestClick: шинэ хэрэглэгчид баруун товч, гу�
 
 test("suggestClick: хуучин хэрэглэгчээс гурван удаа асууна", () => {
   resetStorage();
-  rawSet("theme", "dark");
+  rawSet("mn-spell:theme", "dark");
   click.settleSuggestClick();
   assert.equal(click.leftClickOpens(), false);
   assert.equal(click.takeClickHint(), false);
@@ -39,7 +40,7 @@ test("suggestClick: хуучин хэрэглэгчээс гурван удаа 
 
 test("suggestClick: сонголт хийвэл асуулт, сануулга зогсоно", () => {
   resetStorage();
-  rawSet("theme", "dark");
+  rawSet("mn-spell:theme", "dark");
   click.settleSuggestClick();
   click.chooseClickMode("left");
   assert.equal(click.leftClickOpens(), true);

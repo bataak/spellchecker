@@ -22,6 +22,7 @@ function clearKeys(storage: Storage): void {
 
 function wipeNow(): void {
   attempt(() => clearKeys(localStorage), undefined);
+  write(KEYS.preferencesReset, "1");
   attempt(() => clearKeys(sessionStorage), undefined);
   attempt(() => {
     for (const name of DATABASES) indexedDB.deleteDatabase(name);

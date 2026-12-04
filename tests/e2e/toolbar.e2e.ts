@@ -42,3 +42,47 @@ test("нарийн дэлгэцэд доод цэс төгсгөл хүртэл 
   assert.equal(await end.isVisible(), false);
   assert.deepEqual(errors(page), []);
 });
+
+test("editor startup and help share theme changes while preserving an old preference through reset", async () => {
+  const context = await app.context();
+  const help = await context.newPage();
+  await help.emulateMedia({ colorScheme: "light" });
+  await help.goto(new URL("zaavar/", app.url).href);
+  await help.evaluate(() => localStorage.setItem("theme", "dark"));
+  await help.reload();
+  assert.equal(await help.locator("html").getAttribute("data-theme"), "dark");
+  const editor = await openPage(app, context);
+  await editor.emulateMedia({ colorScheme: "light" });
+  assert.equal(await editor.locator("html").getAttribute("data-theme"), "dark");
+  await help.locator("#theme").click();
+  await editor.waitForFunction(
+    () => document.documentElement.dataset.theme === "light",
+  );
+  assert.equal(
+    await help.evaluate(() => localStorage.getItem("theme")),
+    "dark",
+  );
+  await editor
+    .locator("#themeBtn")
+    .evaluate((el: HTMLButtonElement) => el.click());
+  await help.waitForFunction(
+    () => document.documentElement.dataset.theme === "dark",
+  );
+  await editor.evaluate(() => sessionStorage.setItem("mn-spell:wipe", "1"));
+  await editor.reload();
+  await ready(editor);
+  await help.waitForFunction(
+    () => document.documentElement.dataset.theme === "light",
+  );
+  assert.equal(
+    await editor.locator("html").getAttribute("data-theme"),
+    "light",
+  );
+  assert.equal(
+    await editor.evaluate(() => localStorage.getItem("theme")),
+    "dark",
+  );
+  await help.reload();
+  assert.equal(await help.locator("html").getAttribute("data-theme"), "light");
+  await context.close();
+});

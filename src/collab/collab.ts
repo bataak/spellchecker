@@ -347,16 +347,13 @@ export function initCollab(deps: CollabDeps): Collab {
   const whenStarted = (run: () => void) => (): void => {
     if (started) run();
   };
-  watchRooms(
-    () => rooms,
-    adopt,
-    whenStarted(() => sync()),
-  );
+  const refresh = whenStarted(sync);
+  watchRooms(() => rooms, adopt, refresh);
   bindTriggers(button, editor, {
     swapped(origin) {
       if (origin !== "project" || !inProjectRoom(rooms, active)) detach();
     },
-    edited: whenStarted(() => sync()),
+    edited: refresh,
     share,
     hash: whenStarted(takeHash),
   });
@@ -374,7 +371,7 @@ export function initCollab(deps: CollabDeps): Collab {
     forget: (slot) => stopIf(roomOfSlot(rooms, slot), stop) || ended.take(slot),
     clearShared: (slot) =>
       clearOwned(roomOfSlot(rooms, slot), registry, deps.notify, ended.stop),
-    projectChanged: whenStarted(() => sync()),
+    projectChanged: refresh,
     talk: (kind) => talkOf(kind, rooms, deps, registry),
     onTalk: (listener) => void talks.on(listener),
     locked: paintRoom.frozen,

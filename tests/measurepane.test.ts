@@ -90,7 +90,7 @@ test("pdfpane: томруулалтыг алхмаар өөрчилж хадга
   const { zooms, view } = pane();
   view.syncZoom();
   view.zoom("in");
-  assert.equal(localStorage.getItem("pdfZoom"), String(zooms[1]));
+  assert.equal(localStorage.getItem("mn-spell:pdfZoom"), String(zooms[1]));
   view.zoom("out");
   view.zoom("reset");
   assert.equal(zooms[0], 1);

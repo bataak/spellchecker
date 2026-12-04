@@ -1,15 +1,4 @@
 (function () {
-  try {
-    var theme = localStorage.getItem("theme");
-    if (!theme)
-      theme = matchMedia("(prefers-color-scheme: dark)").matches
-        ? "dark"
-        : "light";
-    document.documentElement.setAttribute("data-theme", theme);
-  } catch (e) {}
-})();
-
-(function () {
   var ios =
     /iP(hone|od|ad)/.test(navigator.userAgent) ||
     (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
