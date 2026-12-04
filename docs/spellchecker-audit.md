@@ -1,12 +1,14 @@
 # Spellchecker bug report and remediation
 
-**82 findings.** 16 high, 52 medium and 14 low. The first two audit passes examined version 1.134.1 (`287d828`). Remediation started from upstream version 1.134.2 (`7fcfc3a`). Numbers in this document are audit identifiers.
+**103 findings.** 19 high, 67 medium and 17 low. The first two audit passes examined version 1.134.1 (`287d828`). Remediation started from upstream version 1.134.2 (`7fcfc3a`). Findings 83 onward were reproduced on the previously reviewed PR revision (`7f8f008`). Numbers in this document are audit identifiers.
 
 [Pull request #388](https://github.com/bataak/spellchecker/pull/388)
 
+The latest pass found 21 additional issues, including three Git failures that could discard an edit or commit it to the wrong folder. [Jump to findings 83–103](#further-audit-of-pull-request-388).
+
 ## Verification
 
-All 2,399 unit tests passed on Node 22 and Node 24, and all 146 Chromium browser cases passed. TypeScript, ESLint, Prettier and the production build passed. Coverage was 89.81% of lines, 88.69% of branches and 82.47% of functions. Browser testing caught two regressions in the draft fixes. A changed file reopened in a duplicate slot, and the project sidebar blocked the Git dialog. Both were fixed before the final run. Targeted Firefox and WebKit checks covered file identity and Word restoration. Apple’s document reader and LibreOffice opened the corrected Office files. In the production build, Chromium kept one slot across three disk revisions and activated the offline worker at the deployment path.
+All 2,421 unit tests passed on Node 22 and Node 24. All 150 Chromium browser cases passed on the final code with no retries or skips. TypeScript, ESLint, Prettier and the production build passed. Coverage was 89.86% of lines, 88.78% of branches and 82.52% of functions. The browser suite exposed the rapid Find scrolling issue in finding 103. The production build resolved complete Mongolian words with F2 and identified the typo after a TeX literal. Local GitHub and GitLab provider doubles verified committed files and conflict outcomes. Generated Word and OpenDocument packages were inspected for table structure and link targets. Earlier targeted Firefox and WebKit runs checked file identity and Office restoration.
 
 The audit used disposable documents, browser profiles, local filesystem doubles and a local collaboration worker. Live provider authorization, production TURN, physical mobile hardware and physical printing remain outside the tested scope.
 
@@ -685,3 +687,181 @@ The audit used disposable documents, browser profiles, local filesystem doubles 
 **Resolution.** Text files now match the latest saved text checksum. Byte hashes still identify binary packages and slots with no saved text checksum. The reopening regression checks that the same slot follows the file through two disk revisions and a return to its original contents.
 
 [src/core/fileslots.ts:61](https://github.com/bataak/spellchecker/blob/7fcfc3a8272aecaf64bcf40fc7cec2d5ed3c16cb/src/core/fileslots.ts#L61) · [src/app/filewiring.ts:95](https://github.com/bataak/spellchecker/blob/7fcfc3a8272aecaf64bcf40fc7cec2d5ed3c16cb/src/app/filewiring.ts#L95)
+
+## Further audit of pull request 388
+
+### 83. A Git rename can delete the source while leaving old text at the destination
+
+**High** · Delete tracked paper.md, rename tracked draft.md to paper.md, then commit. The local project showed “finished draft” at paper.md. The fake Git remote deleted draft.md and kept “old paper” in paper.md. With a separate upstream edit to paper.md, the resolver received no conflict. Moving the source file's saved text to the destination made its contents appear unchanged.
+
+**Resolution.** A rename onto a tracked path invalidates the saved comparison text at its destination. The regression verifies the published source text and a whole-file conflict when a remote edit intervenes. Returning an unchanged file to its original name leaves the branch head unchanged.
+
+[src/project/projectedit.ts:53](https://github.com/boldbat/spellchecker/blob/7f8f0086db69c5bb75fe711330897a691c34ca50/src/project/projectedit.ts#L53) · [src/project/git/gitsync.ts:211](https://github.com/boldbat/spellchecker/blob/7f8f0086db69c5bb75fe711330897a691c34ca50/src/project/git/gitsync.ts#L211) · [src/project/git/gitsync.ts:269](https://github.com/boldbat/spellchecker/blob/7f8f0086db69c5bb75fe711330897a691c34ca50/src/project/git/gitsync.ts#L269)
+
+### 84. An upstream deletion erases new files in a local replacement directory
+
+**High** · Replace the tracked file notes with a local directory containing notes/intro.md. Independently delete the original notes file upstream, then commit. The pull removed the new intro.md from the working copy before it could be published. Applying the upstream file deletion called the recursive directory removal routine.
+
+**Resolution.** The Git pull applies a file deletion only when the local working copy still contains a file at that exact path. The test checks that notes/intro.md retains its text locally and on the remote.
+
+[src/project/workingcopy.ts:37](https://github.com/boldbat/spellchecker/blob/7f8f0086db69c5bb75fe711330897a691c34ca50/src/project/workingcopy.ts#L37) · [src/project/projectedit.ts:79](https://github.com/boldbat/spellchecker/blob/7f8f0086db69c5bb75fe711330897a691c34ca50/src/project/projectedit.ts#L79) · [src/project/git/gitsync.ts:385](https://github.com/boldbat/spellchecker/blob/7f8f0086db69c5bb75fe711330897a691c34ca50/src/project/git/gitsync.ts#L385)
+
+### 85. A repository tree URL ending in .git can commit to a sibling folder
+
+**High** · Open the tree URL ending in /tree/main/notes.git in a repository containing both notes.git/main.tex and notes/main.tex. Edit main.tex and commit. The original parser stripped the suffix from the entire URL. The fake remote retained the original text in notes.git/main.tex and wrote the revision to notes/main.tex.
+
+**Resolution.** Clone-suffix handling now applies to the repository name in root or clone inputs. The test makes an actual local-provider commit and checks both sibling files.
+
+[src/project/git/githost.ts:162](https://github.com/boldbat/spellchecker/blob/7f8f0086db69c5bb75fe711330897a691c34ca50/src/project/git/githost.ts#L162) · [src/project/git/gitsync.ts:105](https://github.com/boldbat/spellchecker/blob/7f8f0086db69c5bb75fe711330897a691c34ca50/src/project/git/gitsync.ts#L105) · [src/project/git/gitsync.ts:398](https://github.com/boldbat/spellchecker/blob/7f8f0086db69c5bb75fe711330897a691c34ca50/src/project/git/gitsync.ts#L398)
+
+### 86. Valid GitHub repository URLs fail when the repository is named tree or a README tab is selected
+
+**Medium** · The URL for team/tree/tree/main/paper failed repository-name validation because the parser treated the repository's name as the route marker. The project root URL team/paper?tab=readme-ov-file#readme failed the same validation because the tab and fragment became part of the repository name.
+
+**Resolution.** The parser separates the URL query and fragment from path segments and recognizes the GitHub tree route after the owner and repository. Both fixtures open main.tex from the requested project location.
+
+[src/project/git/githost.ts:207](https://github.com/boldbat/spellchecker/blob/7f8f0086db69c5bb75fe711330897a691c34ca50/src/project/git/githost.ts#L207) · [src/project/git/githost.ts:222](https://github.com/boldbat/spellchecker/blob/7f8f0086db69c5bb75fe711330897a691c34ca50/src/project/git/githost.ts#L222)
+
+### 87. Reopening a remembered repository can lose part of its branch name
+
+**Medium** · Open a GitLab tree URL for the topic/layout branch and paper directory, then reopen using the remembered fields. The first open succeeded. The second requested the nonexistent topic branch and returned a missing-repository, branch or folder error. The stored fields used the parser's provisional split.
+
+**Resolution.** The repository dialog saves the branch and directory resolved by the successful load. Reopening through the mock GitLab API now returns the same remote metadata as the first open.
+
+[src/project/git/gitsession.ts:175](https://github.com/boldbat/spellchecker/blob/7f8f0086db69c5bb75fe711330897a691c34ca50/src/project/git/gitsession.ts#L175) · [src/project/git/gitsync.ts:145](https://github.com/boldbat/spellchecker/blob/7f8f0086db69c5bb75fe711330897a691c34ca50/src/project/git/gitsync.ts#L145)
+
+### 88. Accepting the upstream version of a new file creates a redundant Git commit
+
+**Low** · Independently add summary.md with different text locally and upstream. Use the conflict dialog to accept the upstream version. The local file showed the upstream text, but the save reported another commit because the local added flag survived the pull.
+
+**Resolution.** Applying an upstream version clears the added flag. The test verifies the resulting text, unchanged remote head and cleared local status.
+
+[src/project/workingcopy.ts:20](https://github.com/boldbat/spellchecker/blob/7f8f0086db69c5bb75fe711330897a691c34ca50/src/project/workingcopy.ts#L20) · [src/project/git/gitsync.ts:213](https://github.com/boldbat/spellchecker/blob/7f8f0086db69c5bb75fe711330897a691c34ca50/src/project/git/gitsync.ts#L213) · [src/project/git/gitsync.ts:387](https://github.com/boldbat/spellchecker/blob/7f8f0086db69c5bb75fe711330897a691c34ca50/src/project/git/gitsync.ts#L387)
+
+## Downloads and disk reloads
+
+### 89. The project ZIP can contain edits made after the download was requested
+
+**Medium** · Start downloading a project ZIP with “approved text” in chapter.tex, then immediately change it to “next revision”. Unpacking the download returned “next revision”. The compression module loaded before the exporter captured the file list and bytes. This is a separate export path from the PDF issue in finding 80.
+
+**Resolution.** The ZIP exporter captures the entries and text bytes before waiting for the compression module. In the store-level regression the archive contains “approved text” and the open project still contains “next revision”.
+
+[src/project/projectsave.ts:80](https://github.com/boldbat/spellchecker/blob/7f8f0086db69c5bb75fe711330897a691c34ca50/src/project/projectsave.ts#L80) · [src/project/storesave.ts:31](https://github.com/boldbat/spellchecker/blob/7f8f0086db69c5bb75fe711330897a691c34ca50/src/project/storesave.ts#L31)
+
+### 90. Saving an opened CSV download appends the current editor extension
+
+**Medium** · Open terms.csv without a writable file handle and save it with the default editor format set to Markdown. The output was named terms.csv.md, although its contents were still CSV. The download-name helper recognized only a subset of the text extensions that Open accepts.
+
+**Resolution.** Saving preserves extensions already recognized for text files, including CSV, JSON and XML. The Save regression downloads terms.csv. A Chromium picker and download test also checks the complete filename and UTF-8 contents for terms.json.
+
+[src/core/filetypes.ts:95](https://github.com/boldbat/spellchecker/blob/7f8f0086db69c5bb75fe711330897a691c34ca50/src/core/filetypes.ts#L95) · [src/files/filesave.ts:114](https://github.com/boldbat/spellchecker/blob/7f8f0086db69c5bb75fe711330897a691c34ca50/src/files/filesave.ts#L114)
+
+### 91. A browser-provided MIME type prevents opening valid JSON, XML and YAML files
+
+**Medium** · A terms.json file was accepted with an empty MIME type and rejected when the browser supplied application/json. The source classifier treated the filename as recognized only when the browser omitted its type. Application XML and YAML types had the same failure.
+
+**Resolution.** Recognized structured-text extensions now accept their application MIME types. Regression tests cover the three formats with and without MIME information and retain binary controls. Chromium opened a JSON document containing Mongolian text through the picker.
+
+[src/core/filetypes.ts:112](https://github.com/boldbat/spellchecker/blob/7f8f0086db69c5bb75fe711330897a691c34ca50/src/core/filetypes.ts#L112) · [src/files/fileopen.ts:89](https://github.com/boldbat/spellchecker/blob/7f8f0086db69c5bb75fe711330897a691c34ca50/src/files/fileopen.ts#L89)
+
+### 92. A failed external file reload reports success and suppresses a retry
+
+**Medium** · Open a native text file and return focus after the file contents become unreadable to the text editor. Chromium displayed the “refreshed” notice while retaining the earlier editor text. The watcher acknowledged the new modification time before the loader had accepted the contents, so a later focus could skip a retry of that disk revision.
+
+**Resolution.** The watcher checks the reload result recorded on the active file before announcing success. Chromium verified that corrected contents with the same modification time load on the next focus, in the original slot. Declining a reload of unsaved edits still acknowledges that disk revision.
+
+[src/files/filewatch.ts:23](https://github.com/boldbat/spellchecker/blob/7f8f0086db69c5bb75fe711330897a691c34ca50/src/files/filewatch.ts#L23) · [src/files/fileopen.ts:129](https://github.com/boldbat/spellchecker/blob/7f8f0086db69c5bb75fe711330897a691c34ca50/src/files/fileopen.ts#L129)
+
+### 93. A disk-change notice displays HTML entities in the filename
+
+**Low** · Open `R&D.txt`, change it on disk and return to the editor. Chromium showed `R&amp;D.txt` in the visible refresh notice. The notification escaped the filename a second time after the file watcher had already escaped it.
+
+**Resolution.** The notification uses the HTML-safe message produced by the watcher. Chromium now displays `R&D.txt`. The existing test for angle brackets in a filename continues to verify escaping.
+
+[src/files/fileio.ts:117](https://github.com/boldbat/spellchecker/blob/7f8f0086db69c5bb75fe711330897a691c34ca50/src/files/fileio.ts#L117) · [src/files/filewatch.ts:27](https://github.com/boldbat/spellchecker/blob/7f8f0086db69c5bb75fe711330897a691c34ca50/src/files/filewatch.ts#L27)
+
+## Dictionary and spellchecking behavior
+
+### 94. F2 looks up only part of a word containing a combining mark
+
+**Low** · Place the caret at the end of мо́нгол and press F2. The editor requested нгол. Selecting the complete word and pressing F2 made no lookup request. With decomposed Сайн the same two actions requested н and then nothing. The acute accent in мо́нгол survives NFC normalization.
+
+**Resolution.** Caret and selection lookup now retain internal and final combining marks. Both F2 actions requested the entire original word for each example. A decomposed café retained its final accent and excluded the surrounding quotation marks.
+
+[src/spell/lookup.ts:21](https://github.com/boldbat/spellchecker/blob/7f8f0086db69c5bb75fe711330897a691c34ca50/src/spell/lookup.ts#L21) · [src/spell/lookup.ts:36](https://github.com/boldbat/spellchecker/blob/7f8f0086db69c5bb75fe711330897a691c34ca50/src/spell/lookup.ts#L36) · [src/define/definecontrols.ts:296](https://github.com/boldbat/spellchecker/blob/7f8f0086db69c5bb75fe711330897a691c34ca50/src/define/definecontrols.ts#L296)
+
+### 95. A bilingual glossary’s Latin synonyms cannot be selected for lookup
+
+**Medium** · Load a StarDict glossary with the Cyrillic headword ном and an English synonym book in its .syn file. Direct definition lookup for book returned ном and its definition. The editor classified the glossary as Cyrillic-only and could not select book for lookup, so the same indexed word was unavailable from the document.
+
+**Resolution.** Script detection now checks the synonym index as well as the primary index. In the same fixture the editor selected book and the dictionary returned ном. The existing test for a Cyrillic glossary with only a few Latin abbreviations still passes.
+
+[src/dict/stardictstore.ts:47](https://github.com/boldbat/spellchecker/blob/7f8f0086db69c5bb75fe711330897a691c34ca50/src/dict/stardictstore.ts#L47) · [src/define/definecontrols.ts:213](https://github.com/boldbat/spellchecker/blob/7f8f0086db69c5bb75fe711330897a691c34ca50/src/define/definecontrols.ts#L213) · [src/define/definecontrols.ts:296](https://github.com/boldbat/spellchecker/blob/7f8f0086db69c5bb75fe711330897a691c34ca50/src/define/definecontrols.ts#L296)
+
+### 96. A percent sign inside inline TeX verbatim hides spelling errors in the following prose
+
+**Medium** · In a TeX document enter `Type \verb|10%| then correct this sentense. % actual comment`. The shipped US English checker rejects sentense, but the spelling session reported zero errors because it treated the percent inside the literal as the start of a comment.
+
+**Resolution.** The scanner now consumes each literal or comment in source order. The same spelling session flagged sentense at offset 51 and continued skipping the verbatim example and the real trailing comment.
+
+[src/spell/texskip.ts:11](https://github.com/boldbat/spellchecker/blob/7f8f0086db69c5bb75fe711330897a691c34ca50/src/spell/texskip.ts#L11) · [src/spell/texskip.ts:80](https://github.com/boldbat/spellchecker/blob/7f8f0086db69c5bb75fe711330897a691c34ca50/src/spell/texskip.ts#L80)
+
+### 97. Ignoring a highlighted abbreviation immediately flags its suffix
+
+**Medium** · With the shipped Mongolian dictionary, check `МУИС–ых` and ignore the highlighted expression. Ignore returned success, but the editor immediately marked ых inside the same occurrence. In the regression document `МУИС–ых ых`, the old session marked the suffix at offsets 5 and 8 after Ignore.
+
+**Resolution.** The session now suppresses component errors covered by the ignored combined span. In the same document it flagged only the separate ых at offset 8, including with the shipped Hunspell engine.
+
+[src/spell/spellsession.ts:137](https://github.com/boldbat/spellchecker/blob/7f8f0086db69c5bb75fe711330897a691c34ca50/src/spell/spellsession.ts#L137) · [src/spell/spellsession.ts:147](https://github.com/boldbat/spellchecker/blob/7f8f0086db69c5bb75fe711330897a691c34ca50/src/spell/spellsession.ts#L147)
+
+## Markdown editing and conversion
+
+### 98. A pipe table immediately after introductory prose exports as one paragraph
+
+**Medium** · Place `Name | Amount`, `--- | ---:` and `Ana | 120` directly below `Totals for May.`. The parser returned one paragraph. The HTML rendered the divider as punctuation and had no table or numeric cell. DOCX and ODT both contained zero tables. A reference rendering with cmark-gfm produced a paragraph followed by a two-column table with 120 in the right-aligned second column. The paragraph reader did not check for a valid table header on the next source line.
+
+**Resolution.** The paragraph reader and table reader now use the same header and divider checks. The regression verifies the cell containing 120 and preserves the previous behavior when the header and divider have different column counts. Word and ODT each exported one table with two rows.
+
+[src/markdown/blocks.ts:221](https://github.com/boldbat/spellchecker/blob/7f8f0086db69c5bb75fe711330897a691c34ca50/src/markdown/blocks.ts#L221) · [src/markdown/blocks.ts:251](https://github.com/boldbat/spellchecker/blob/7f8f0086db69c5bb75fe711330897a691c34ca50/src/markdown/blocks.ts#L251)
+
+### 99. A heading containing a pipe becomes a data row of the preceding table
+
+**Medium** · After a two-column table with one body row, add `# East | West` on the following line. The parser returned only a table. Its second body row contained `# East` and `West`, and the heading disappeared. DOCX and ODT each contained three table rows and neither contained the complete heading text. A block quote and a bullet with the same text were also absorbed. cmark-gfm preserved the table and each following block. The body reader accepted every line containing a pipe.
+
+**Resolution.** Headings, quotes and list markers end a table body. The toolbar recognizes the same boundary and tracks quote nesting, so a caret in the following block is outside the table. Word and ODT each exported two rows and the intact heading text.
+
+[src/markdown/blocks.ts:123](https://github.com/boldbat/spellchecker/blob/7f8f0086db69c5bb75fe711330897a691c34ca50/src/markdown/blocks.ts#L123) · [src/mdbar/mdcontext.ts:29](https://github.com/boldbat/spellchecker/blob/7f8f0086db69c5bb75fe711330897a691c34ca50/src/mdbar/mdcontext.ts#L29)
+
+### 100. Markdown formatting erases significant spaces from inline code
+
+**Medium** · Write the word Indent, a backtick, four spaces, a closing backtick and the word positions. The preview produced an empty code element and Format rewrote the four-space token to two adjacent backticks. A code token containing a leading space followed by x was rewritten to just x. The inline parser trimmed all whitespace, including tabs. The cmark-gfm comparison retained the four spaces and the leading space.
+
+**Resolution.** Code spans preserve literal whitespace, stripping the single surrounding space pair only when Markdown uses it as delimiter padding. Formatting preserves the code value, including all-space tokens, tabs and significant spaces on both edges.
+
+[src/markdown/inline.ts:389](https://github.com/boldbat/spellchecker/blob/7f8f0086db69c5bb75fe711330897a691c34ca50/src/markdown/inline.ts#L389) · [src/markdown/serialize.ts:53](https://github.com/boldbat/spellchecker/blob/7f8f0086db69c5bb75fe711330897a691c34ca50/src/markdown/serialize.ts#L53)
+
+### 101. Email autolinks in Markdown point to a relative file
+
+**Medium** · In a contact table, enter `<alex@example.com>`. HTML emitted `href="alex@example.com"`, Word emitted `Target="alex@example.com"` and ODT emitted `xlink:href="alex@example.com"`. These relative destinations opened a path under the document location. The TeX export likewise used a bare URL. cmark-gfm emitted `mailto:alex@example.com` while displaying only the address.
+
+**Resolution.** Email autolinks now carry a mailto destination and retain the authored address as their label. The regression inspects both generated Office packages, preview HTML, TeX and the formatted Markdown.
+
+[src/markdown/inline.ts:401](https://github.com/boldbat/spellchecker/blob/7f8f0086db69c5bb75fe711330897a691c34ca50/src/markdown/inline.ts#L401) · [src/markdown/serialize.ts:65](https://github.com/boldbat/spellchecker/blob/7f8f0086db69c5bb75fe711330897a691c34ca50/src/markdown/serialize.ts#L65) · [src/tex/latexinline.ts:70](https://github.com/boldbat/spellchecker/blob/7f8f0086db69c5bb75fe711330897a691c34ca50/src/tex/latexinline.ts#L70)
+
+### 102. Formatting a Markdown table cell containing a literal pipe can fail
+
+**Medium** · Select the contents of a table cell containing the Markdown source `east\|west`, then apply Bold. The edit threw a RangeError after repeatedly treating the same cell as a selection spanning several columns. The toolbar and the parser also disagreed on pipe characters inside inline code.
+
+**Resolution.** The toolbar now uses the Markdown parser’s cell boundaries and applies formatting once to each selected span. Regression tests apply and remove Bold from the original cell, apply Italic across two cells, and preserve a pipe inside inline code.
+
+[src/mdbar/mdedit.ts:233](https://github.com/boldbat/spellchecker/blob/7f8f0086db69c5bb75fe711330897a691c34ca50/src/mdbar/mdedit.ts#L233) · [src/mdbar/mdedit.ts:263](https://github.com/boldbat/spellchecker/blob/7f8f0086db69c5bb75fe711330897a691c34ca50/src/mdbar/mdedit.ts#L263) · [src/mdbar/mdedit.ts:287](https://github.com/boldbat/spellchecker/blob/7f8f0086db69c5bb75fe711330897a691c34ca50/src/mdbar/mdedit.ts#L287)
+
+## Editor search
+
+### 103. Rapid Find navigation can leave the selected match offscreen
+
+**Medium** · In Chromium 156.0.8078.4, search the existing 60-line document for өвөл and navigate to result 82 of 120. The editor selected the correct word at offset 1535 but remained scrolled to the top. After two animation frames, the selected line was at y=1244–1273, below the editor viewport at y=68–890. Scheduling input around a paint reproduced the failure deterministically. A two-result document also lost the first result from view after Next and Previous in the same frame. Find measured a mirrored text layer whose scroll position still reflected the previous frame.
+
+**Resolution.** Find synchronizes the text mirror with the editor before measuring the selected match. In the same 82nd-result reproduction, the editor scrolled to 500 and displayed the selected line at y=744–773. The browser regression checks that rapid navigation selects the expected offsets and keeps the active match visibly inside the editor.
+
+[src/editor/findbar.ts:212](https://github.com/boldbat/spellchecker/blob/7f8f0086db69c5bb75fe711330897a691c34ca50/src/editor/findbar.ts#L212) · [src/editor/findbar.ts:217](https://github.com/boldbat/spellchecker/blob/7f8f0086db69c5bb75fe711330897a691c34ca50/src/editor/findbar.ts#L217) · [src/app/editorview.ts:117](https://github.com/boldbat/spellchecker/blob/7f8f0086db69c5bb75fe711330897a691c34ca50/src/app/editorview.ts#L117)
