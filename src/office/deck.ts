@@ -21,6 +21,7 @@ export type LineKind = "para" | "bullet" | "number";
 export interface DeckLine {
   readonly kind: LineKind;
   readonly start?: number;
+  readonly depth?: number;
   readonly runs: readonly IrRun[];
 }
 
@@ -170,6 +171,30 @@ function parts(blocks: readonly Block[]): DeckPart[] {
   return out;
 }
 
+function listLines(b: Extract<Block, { type: "list" }>): DeckLine[] {
+  const counts: number[] = [];
+  let prev: { depth: number; ordered: boolean } | null = null;
+  return b.items.map((item, index) => {
+    const level = b.levels?.[index];
+    const depth = level?.depth ?? 0;
+    const ordered = level?.ordered ?? b.ordered;
+    counts.length = depth + 1;
+    const fresh = !prev || prev.depth < depth;
+    const at = fresh ? (level?.start ?? b.start) : (counts[depth] ?? 0) + 1;
+    counts[depth] = at;
+    const resumed = !fresh && (prev!.depth !== depth || !prev!.ordered);
+    prev = { depth, ordered };
+    const line: DeckLine = ordered
+      ? {
+          kind: "number",
+          runs: runs(item),
+          ...(fresh || resumed ? { start: at } : {}),
+        }
+      : { kind: "bullet", runs: runs(item) };
+    return depth ? { ...line, depth } : line;
+  });
+}
+
 function lines(blocks: readonly Block[]): DeckLine[] {
   const out: DeckLine[] = [];
   for (const b of blocks) {
@@ -177,18 +202,7 @@ function lines(blocks: readonly Block[]): DeckLine[] {
       out.push({ kind: "para", runs: runs(b.children) });
     else if (b.type === "heading")
       out.push({ kind: "para", runs: mark(runs(b.children), { bold: true }) });
-    else if (b.type === "list")
-      b.items.forEach((item, index) =>
-        out.push(
-          b.ordered
-            ? {
-                kind: "number",
-                runs: runs(item),
-                ...(index === 0 ? { start: b.start } : {}),
-              }
-            : { kind: "bullet", runs: runs(item) },
-        ),
-      );
+    else if (b.type === "list") out.push(...listLines(b));
     else if (b.type === "div") {
       if (!b.classes.includes("notes")) out.push(...lines(b.children));
     } else if (b.type === "quote")

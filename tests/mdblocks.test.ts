@@ -271,3 +271,13 @@ test("томьёоны блокийн мөрүүдийг жагсаалт, га�
     "Томьёо:\n\n> $$\n> x^2 + y^2\n> $$\n\nДараа.",
   );
 });
+
+test("toggleAlign: code block доторх div жишээг өөрчлөхгүй", () => {
+  const text = "```\n::: {.center}\nжишээ\n:::\n```\n";
+  const at = text.indexOf("жишээ");
+  assert.equal(alignAt(text, at), null);
+  assert.equal(
+    toggleAlign(text, at, at, "right").text,
+    "::: {.right}\n" + text + ":::\n",
+  );
+});

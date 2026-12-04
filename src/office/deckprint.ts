@@ -103,21 +103,25 @@ function para(
 }
 
 function linesHtml(lines: readonly DeckLine[], size: number): string {
-  let number = 0;
+  const numbers: number[] = [];
   return lines
     .map((line) => {
       if (line.kind === "para") {
-        number = 0;
+        numbers.length = 0;
         return para(line.runs, size);
       }
+      const depth = line.depth ?? 0;
+      numbers.length = depth + 1;
       let marker = "•";
       if (line.kind === "number") {
-        number = line.start ?? number + 1;
-        marker = String(number) + ".";
-      } else number = 0;
+        numbers[depth] = line.start ?? (numbers[depth] ?? 0) + 1;
+        marker = String(numbers[depth]) + ".";
+      } else numbers[depth] = 0;
+      const indent = depth ? ";margin-left:" + String(depth * 1.5) + "em" : "";
       return (
         '<p class="li" data-style="font-size:' +
         pt(size) +
+        indent +
         '"><span class="mk">' +
         marker +
         "</span>" +

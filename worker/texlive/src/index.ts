@@ -81,7 +81,7 @@ async function fromUpstream(
   bases: readonly string[],
   name: string,
 ): Promise<{ status: number; response?: Response }> {
-  let status = 502;
+  let missing = 0;
   for (const base of bases) {
     let upstream: Response;
     const controller = new AbortController();
@@ -97,7 +97,7 @@ async function fromUpstream(
     }
     if (upstream.status === 404) {
       clearTimeout(timer);
-      status = 404;
+      missing += 1;
       continue;
     }
     const checked = upstream.ok ? await asXz(upstream).catch(() => null) : null;
@@ -118,7 +118,7 @@ async function fromUpstream(
       response: new Response(checked.body, { status: 200, headers }),
     };
   }
-  return { status };
+  return { status: missing === bases.length ? 404 : 502 };
 }
 
 export default {
@@ -155,6 +155,13 @@ export default {
 
     const result = await fromUpstream(bases, name);
     if (!result.response) return reply(result.status, origin);
+    if (request.method === "HEAD") {
+      await result.response.body?.cancel().catch(() => undefined);
+      return withCors(
+        new Response(null, { status: 200, headers: result.response.headers }),
+        origin,
+      );
+    }
     ctx.waitUntil(
       cache.put(key, result.response.clone()).catch(() => undefined),
     );

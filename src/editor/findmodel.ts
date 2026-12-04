@@ -17,17 +17,35 @@ export interface Edit {
   readonly size: number;
 }
 
+function escaped(char: string): string {
+  return char.replace(SPECIAL, "\\$&");
+}
+
+function queryBody(query: string): string {
+  let out = "";
+  for (const char of query.normalize("NFC")) {
+    const split = char.normalize("NFD");
+    out +=
+      split === char
+        ? escaped(char)
+        : "(?:" + escaped(char) + "|" + escaped(split) + ")";
+  }
+  return out;
+}
+
 export function findAll(
   text: string,
   query: string,
   whole = false,
   exact = false,
   limit = MATCH_LIMIT,
+  start = 0,
 ): Match[] {
   if (!query) return [];
-  const body = query.replace(SPECIAL, "\\$&");
+  const body = queryBody(query);
   const source = whole ? "(?<!" + EDGE + ")" + body + "(?!" + EDGE + ")" : body;
   const pattern = new RegExp(source, exact ? "gu" : "giu");
+  pattern.lastIndex = start;
   const out: Match[] = [];
   for (const match of text.matchAll(pattern)) {
     out.push({ from: match.index, to: match.index + match[0].length });
@@ -40,6 +58,26 @@ export function matchAfter(matches: readonly Match[], offset: number): number {
   if (!matches.length) return -1;
   const at = matches.findIndex((m) => m.from >= offset);
   return at === -1 ? 0 : at;
+}
+
+export interface FindSpec {
+  readonly text: string;
+  readonly query: string;
+  readonly whole: boolean;
+  readonly exact: boolean;
+}
+
+export function locate(
+  { text, query, whole, exact }: FindSpec,
+  from: number,
+  known?: Match[],
+): { matches: Match[]; current: number } {
+  let matches = known ?? findAll(text, query, whole, exact);
+  if (matches.length >= MATCH_LIMIT && matches.at(-1)!.from < from) {
+    const next = findAll(text, query, whole, exact, MATCH_LIMIT, from);
+    matches = next.length ? next : findAll(text, query, whole, exact);
+  }
+  return { matches, current: matchAfter(matches, from) };
 }
 
 export function matchAt(matches: readonly Match[], offset: number): number {

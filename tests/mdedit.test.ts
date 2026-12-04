@@ -700,3 +700,9 @@ test("insertTable: байгаа хүснэгт дотор шинэ хүснэг�
   assert.ok(e.text.startsWith(grid.slice(0, -6) + "\n\n::: {"));
   assert.ok(e.text.endsWith("\n:::\n\nДараа"));
 });
+
+test("setImageSize: хаалт агуулсан файлын нэрийг эвдэхгүй", () => {
+  const text = "![](figure(1).png)";
+  const e = setImageSize(text, 0, { rotate: 90 }, 0);
+  assert.equal(e?.text, "![](figure(1).png){rotate=90}");
+});

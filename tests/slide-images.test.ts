@@ -164,3 +164,23 @@ test("deckDoc: жагсаалт ба хүснэгт доторх зураг зу
     ["a.png", "b.png"],
   );
 });
+
+test("deckDoc: bullet доторх дугаарласан алхмыг дугаартай, доголтой үлдээнэ", () => {
+  const md = "## Алхам\n\n- Set up\n  1. Align\n  2. Tighten\n- Done\n";
+  const deck = deckDoc(splitSlides(parse(md)));
+  const part = deck.slides[0]!.parts[0]!;
+  assert.equal(part.kind, "text");
+  const lines = part.kind === "text" ? part.lines : [];
+  assert.deepEqual(
+    lines.map((line) => [line.kind, line.depth ?? 0, line.start ?? null]),
+    [
+      ["bullet", 0, null],
+      ["number", 1, 1],
+      ["number", 1, null],
+      ["bullet", 0, null],
+    ],
+  );
+  const html = deckPrintHtml(deck, new Map());
+  assert.match(html, /1\.<\/span>/);
+  assert.match(html, /2\.<\/span>/);
+});
