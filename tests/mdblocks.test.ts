@@ -1,8 +1,10 @@
+import { caretInTable } from "../src/mdbar/mdcontext.ts";
 import { cycleCase } from "../src/mdbar/mdcase.ts";
 import { strict as assert } from "node:assert";
 import { test } from "node:test";
 
 import {
+  enterInsert,
   toggleHeading,
   toggleList,
   toggleQuote,
@@ -270,4 +272,45 @@ test("томьёоны блокийн мөрүүдийг жагсаалт, га�
     toggleQuote(MATH, at, at).text,
     "Томьёо:\n\n> $$\n> x^2 + y^2\n> $$\n\nДараа.",
   );
+});
+
+test("alignment ignores div examples nested inside code fences", () => {
+  const example = ["```md", "::: {.center}", "Example", ":::", "```"].join(
+    "\n",
+  );
+  const at = example.indexOf("Example");
+  assert.equal(alignAt(example, at), null);
+  assert.equal(
+    toggleAlign(example, at, at, "right").text,
+    "::: {.right}\n" + example + "\n:::",
+  );
+});
+test("case cycling includes combining marks when finding a word at the caret", () => {
+  const word = "мо\u0301нгол";
+  assert.equal(cycleCase(word, 4, 4).text, word.toUpperCase());
+});
+test("Enter in a later row of a table without exterior pipes preserves the next row", () => {
+  const text = ["A | B", "--- | ---", "a | b", "c | d", "e | f"].join("\n");
+  const at = text.indexOf("d") + 1;
+  assert.equal(caretInTable(text, at), true);
+  assert.equal(enterInsert(text, at), "\n");
+});
+
+test("heading on a leading empty line preserves the number of lines", () => {
+  assert.equal(toggleHeading("\nBody", 0, 0, 1).text, "\nBody");
+});
+
+test("Italic preserves arithmetic inside literal code and surrounding prose", async () => {
+  const { parse, toHtml } = await import("../src/markdown.ts");
+  const source = "Area is `2 * 3 * 4`.";
+  const edit = toggleWrap(source, 0, source.length, "*");
+  assert.equal(edit.text, "*" + source + "*");
+  assert.match(
+    toHtml(parse(edit.text)),
+    /<em>Area is <code>2 \* 3 \* 4<\/code>\.<\/em>/,
+  );
+  const prose = "Area is 2 * 3 * 4.";
+  const proseEdit = toggleWrap(prose, 0, prose.length, "*");
+  assert.equal(proseEdit.text, "*" + prose + "*");
+  assert.ok(toHtml(parse(proseEdit.text)).includes("<em>" + prose + "</em>"));
 });

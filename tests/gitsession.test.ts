@@ -12,7 +12,14 @@ import {
 } from "../src/project/git/gitsession.ts";
 import { newState } from "../src/project/projectstate.ts";
 import { AuthError, ProjectError } from "../src/core/projecterror.ts";
-import type { RepoSpec } from "../src/project/git/githost.ts";
+import { FakeRepo } from "./helpers/fakerepo.ts";
+import { githubHost } from "../src/project/git/github.ts";
+import { loadRepo } from "../src/project/git/gitsync.ts";
+import {
+  parseRepo,
+  RemoteNotFound,
+  type RepoSpec,
+} from "../src/project/git/githost.ts";
 
 const HOST = "https://gitlab.com";
 const MAIN =
@@ -181,4 +188,36 @@ test("providerToken: зэрэг дуудахад GitLab token-ийг нэг л �
     else delete (navigator as { locks?: LockManager }).locks;
   }
   assert.equal(refreshes, 1);
+});
+
+test("repository URLs decode folder names and explicit multi-segment branches", () => {
+  const url = "https://github.com/a/b/tree/feature/one/my%20thesis";
+  const spec = parseRepo("github", url, { branch: "feature/one" });
+  assert.equal(spec.dir, "my thesis");
+  assert.equal(
+    parseRepo("github", url.replace("feature/one", "feature%2Fone")).branch,
+    "feature/one",
+  );
+});
+
+test("a pasted tree URL resolves a branch containing slashes", async () => {
+  const repo = await FakeRepo.create({ "my thesis/main.tex": MAIN });
+  const host = githubHost(repo);
+  const spec = parseRepo(
+    "github",
+    "https://github.com/fake/sample/tree/topic/issue/my%20thesis",
+  );
+  const result = await loadRepo(
+    {
+      ...host,
+      head: async (branch) => {
+        if (branch !== "topic/issue") throw new RemoteNotFound("missing");
+        return repo.head("main");
+      },
+    },
+    spec,
+  );
+  assert.equal(result.remote.branch, "topic/issue");
+  assert.equal(result.remote.dir, "my thesis");
+  assert.equal(result.files[0]?.[0], "main.tex");
 });
