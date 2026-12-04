@@ -290,9 +290,8 @@ export function initCollab(deps: CollabDeps): Collab {
     changed: () => paint(),
     notify: deps.notify,
     access: (room) => roomById(rooms, room)?.access ?? null,
-    granted(room, token) {
-      save(withAccess(rooms, room, { kind: "m", token }));
-    },
+    granted: (room, token) =>
+      save(withAccess(rooms, room, { kind: "m", token })),
     ended: (room, state) => {
       const entry = roomById(rooms, room);
       if (entry && !(WIPES.has(state) && deps.wipe(parseSlot(entry.slot))))
