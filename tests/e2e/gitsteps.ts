@@ -1,6 +1,3 @@
-import { mkdtempSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
 import type { Page } from "playwright";
 import { openFile } from "./harness.ts";
 
@@ -15,9 +12,11 @@ export const rows = (page: Page): Promise<string[]> =>
   );
 
 export const openPanel = async (page: Page): Promise<void> => {
-  const local = join(mkdtempSync(join(tmpdir(), "git-e2e-")), "local.tex");
-  writeFileSync(local, MAIN);
-  await openFile(page, local);
+  await openFile(page, {
+    name: "local.tex",
+    mimeType: "text/plain",
+    buffer: Buffer.from(MAIN),
+  });
   await page.evaluate(() => {
     const panel = document.querySelector<HTMLElement>(".project-panel");
     if (!panel || panel.hidden)

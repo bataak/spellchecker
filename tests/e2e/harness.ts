@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { strToU8, zipSync } from "fflate";
 import { chromium, firefox } from "playwright";
-import type { Browser, BrowserContext, Page } from "playwright";
+import type { Browser, BrowserContext, FileChooser, Page } from "playwright";
 import { createServer } from "vite";
 import type { ViteDevServer } from "vite";
 
@@ -275,13 +275,16 @@ export async function chooseProject(page: Page): Promise<void> {
   await page.waitForTimeout(1200);
 }
 
-export async function openFile(page: Page, path: string): Promise<void> {
+export async function openFile(
+  page: Page,
+  file: Parameters<FileChooser["setFiles"]>[0],
+): Promise<void> {
   await page.click("#openBtn");
   const [chooser] = await Promise.all([
     page.waitForEvent("filechooser"),
     page.click(".project-menu-item >> nth=0"),
   ]);
-  await chooser.setFiles(path);
+  await chooser.setFiles(file);
   await page.waitForTimeout(1500);
 }
 

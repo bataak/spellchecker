@@ -4,6 +4,7 @@ import type { Page } from "playwright";
 import {
   editor,
   errors,
+  openFile,
   openPage,
   projectFile,
   startApp,
@@ -53,6 +54,29 @@ async function invite(page: Page): Promise<string> {
   await page.keyboard.press("Escape");
   return link;
 }
+
+test("two open tabs keep independent room registrations across reload", async () => {
+  const context = await app.context();
+  try {
+    const first = await openPage(app, context);
+    const second = await openPage(app, context);
+    await openFile(first, app.files.a);
+    await openFile(second, app.files.b);
+    const linkA = await invite(first);
+    const linkB = await invite(second);
+    assert.notEqual(linkA, linkB);
+    await first.reload();
+    await first.locator('#collabBtn[aria-pressed="true"]').waitFor();
+    assert.equal(await editor(first), "Файл А\n");
+    assert.equal(
+      await second.getAttribute("#collabBtn", "aria-pressed"),
+      "true",
+    );
+    assert.equal(await editor(second), "Файл Б\n");
+  } finally {
+    await context.close();
+  }
+});
 
 test("git төслийг хуваалцахад хамтрагчийн засвар үүсгэгчийн commit-д орж, хамтрагч өөрөө commit хийхгүй", async () => {
   const github = new FakeGithub({
