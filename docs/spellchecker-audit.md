@@ -1,12 +1,12 @@
 # Spellchecker bug report and remediation
 
-**81 findings.** 16 high, 51 medium and 14 low. The first two audit passes examined version 1.134.1 (`287d828`). Remediation started from upstream version 1.134.2 (`7fcfc3a`). Numbers in this document are audit identifiers.
+**82 findings.** 16 high, 52 medium and 14 low. The first two audit passes examined version 1.134.1 (`287d828`). Remediation started from upstream version 1.134.2 (`7fcfc3a`). Numbers in this document are audit identifiers.
 
 [Pull request #388](https://github.com/bataak/spellchecker/pull/388)
 
 ## Verification
 
-The original baseline passed 2,325 unit tests. During remediation, 399 focused spelling and editor tests passed. Chromium and Firefox exercised the repaired file and editor flows, and WebKit independently verified Word restoration. Apple’s document reader and LibreOffice both opened corrected Office files. A separate 214-test check passed on Node 22, the version used by CI.
+All 2,399 unit tests passed on Node 22 and Node 24, and all 146 Chromium browser cases passed. TypeScript, ESLint, Prettier and the production build passed. Coverage was 89.81% of lines, 88.69% of branches and 82.47% of functions. Browser testing caught two regressions in the draft fixes. A changed file reopened in a duplicate slot, and the project sidebar blocked the Git dialog. Both were fixed before the final run. Targeted Firefox and WebKit checks covered file identity and Word restoration. Apple’s document reader and LibreOffice opened the corrected Office files. In the production build, Chromium kept one slot across three disk revisions and activated the offline worker at the deployment path.
 
 The audit used disposable documents, browser profiles, local filesystem doubles and a local collaboration worker. Live provider authorization, production TURN, physical mobile hardware and physical printing remain outside the tested scope.
 
@@ -244,7 +244,7 @@ The audit used disposable documents, browser profiles, local filesystem doubles 
 
 **High** · Open A/A.md and select A/logo.png. Open B/B.md, which references its own different logo.png, then export B to DOCX. No picker appeared for B. Its DOCX embedded the bytes of A’s logo. The shared memory store and IndexedDB both key images by relative source name alone.
 
-**Resolution.** The image cache and IndexedDB both use the Markdown document scope. A Chromium regression downloaded DOCX packages from two documents with identically named red and blue logos and compared their exact embedded PNG bytes, including after reload. Legacy image records contain no owner and require the user to select the image again. Existing images stored without document ownership require one new selection before scoped restoration can identify them.
+**Resolution.** The image cache and IndexedDB now use the Markdown document scope. A Chromium test exported two DOCX files with identically named red and blue logos and compared their embedded PNG bytes before and after reload. Older image records have no document owner, so users must select each legacy image once more.
 
 [src/files/images.ts:178](https://github.com/bataak/spellchecker/blob/287d8289bc85bfee1e3360de385e2b1d739efac3/src/files/images.ts#L178) · [src/files/images.ts:251](https://github.com/bataak/spellchecker/blob/287d8289bc85bfee1e3360de385e2b1d739efac3/src/files/images.ts#L251) · [src/files/imagestore.ts:16](https://github.com/bataak/spellchecker/blob/287d8289bc85bfee1e3360de385e2b1d739efac3/src/files/imagestore.ts#L16)
 
@@ -310,7 +310,7 @@ The audit used disposable documents, browser profiles, local filesystem doubles 
 
 **High** · On a disposable browser origin, create separate localStorage and sessionStorage draft keys and an unrelated IndexedDB database, then confirm the spellchecker’s Reset. After navigation both keys and the database were gone. The dialog describes spellchecker data. This affects deployments sharing an origin with another app, including separate subpaths.
 
-**Resolution.** Reset removes the spellchecker’s drafts and project database. New presentation settings use namespaced keys. Reset preserves ambiguous legacy names such as theme and layout and stops reading them afterward. Chromium verified theme synchronization between the editor and help before and after reset.
+**Resolution.** Reset removes the spellchecker’s drafts and project database. New presentation settings use app-specific keys. Reset preserves shared legacy keys such as theme and layout and records that the editor must ignore their values. Chromium verified theme changes and reset across the editor and help tabs.
 
 [src/ui/wipe.ts:16](https://github.com/bataak/spellchecker/blob/287d8289bc85bfee1e3360de385e2b1d739efac3/src/ui/wipe.ts#L16) · [src/ui/wipe.ts:23](https://github.com/bataak/spellchecker/blob/287d8289bc85bfee1e3360de385e2b1d739efac3/src/ui/wipe.ts#L23) · [src/ui/wipe.ts:38](https://github.com/bataak/spellchecker/blob/287d8289bc85bfee1e3360de385e2b1d739efac3/src/ui/wipe.ts#L38)
 
@@ -444,7 +444,7 @@ The audit used disposable documents, browser profiles, local filesystem doubles 
 
 **Medium** · With a clean `notes.txt` open, accept an embedded text link whose dialog promises a new file named `notes.txt`. Firefox replaced the contents of the only slot with `Visitor copy`. Selecting two distinct same-named text files together through the browser file input also left just one slot containing the second file. Without handles for both files, the open policy treats a matching basename as a candidate to reload. The tests checked slot IDs and counts.
 
-**Resolution.** Embedded links explicitly request a new file, and basename-only reloads require matching handles. The Firefox link and multi-file picker probes both retained two slots.
+**Resolution.** Embedded links and multi-file selections open independent slots. Browsers hide the path of files selected individually. When both files lack handles, picking one changed file reloads the sole same-named slot, with confirmation for unsaved edits. Multiple candidates or a handle on only one side open a new slot. Firefox verified the link and multi-file paths.
 
 [help/zaavar/file.md:23](https://github.com/bataak/spellchecker/blob/287d8289bc85bfee1e3360de385e2b1d739efac3/help/zaavar/file.md#L23) · [src/app/urlnav.ts:101](https://github.com/bataak/spellchecker/blob/287d8289bc85bfee1e3360de385e2b1d739efac3/src/app/urlnav.ts#L101) · [src/app/openpolicy.ts:49](https://github.com/bataak/spellchecker/blob/287d8289bc85bfee1e3360de385e2b1d739efac3/src/app/openpolicy.ts#L49) · [src/app/openpolicy.ts:69](https://github.com/bataak/spellchecker/blob/287d8289bc85bfee1e3360de385e2b1d739efac3/src/app/openpolicy.ts#L69) · [src/files/fileopen.ts:128](https://github.com/bataak/spellchecker/blob/287d8289bc85bfee1e3360de385e2b1d739efac3/src/files/fileopen.ts#L128)
 
@@ -674,6 +674,14 @@ The audit used disposable documents, browser profiles, local filesystem doubles 
 
 **Medium** · Generate the configured worker for /editor/ and activate it with an existing /editor/other/ Workbox precache on the same origin. Workbox 7.4.1 matched the parent scope as a substring of the nested cache name and deleted the entire nested cache, including its offline page. A separate file that dropped out of the parent manifest was correctly removed. This occurs during normal activation, independently of the boot-recovery timer in #38.
 
-**Resolution.** Disabled Workbox’s optional cross-cache cleanup. The generated worker retained the nested installation’s offline page and the parent’s current asset, and removed only the obsolete parent asset in tests/precacheactivation.test.ts.
+**Resolution.** The worker now skips Workbox’s optional cleanup of other cache containers. During activation it retained the nested installation’s offline page and the parent’s current asset, and removed the obsolete parent asset. Cache containers from older Workbox formats may remain. See tests/precacheactivation.test.ts.
 
 [vite.config.ts:145](https://github.com/bataak/spellchecker/blob/7fcfc3a8272aecaf64bcf40fc7cec2d5ed3c16cb/vite.config.ts#L145) · [package-lock.json:8885](https://github.com/bataak/spellchecker/blob/7fcfc3a8272aecaf64bcf40fc7cec2d5ed3c16cb/package-lock.json#L8885)
+
+### 82. Reopening a file restored to its original contents can leave the editor showing an older revision
+
+**Medium** · Open a text file containing “first”, change it on disk to “second”, and reopen it. Restore “first” on disk and reopen once more. The editor still showed “second” in the one existing slot. The original byte hash matched before the application compared the latest saved text. The baseline policy and slot functions reproduced this sequence, as did the Chromium file picker with Mongolian text.
+
+**Resolution.** Text files now match the latest saved text checksum. Byte hashes still identify binary packages and slots with no saved text checksum. The reopening regression checks that the same slot follows the file through two disk revisions and a return to its original contents.
+
+[src/core/fileslots.ts:61](https://github.com/bataak/spellchecker/blob/7fcfc3a8272aecaf64bcf40fc7cec2d5ed3c16cb/src/core/fileslots.ts#L61) · [src/app/filewiring.ts:95](https://github.com/bataak/spellchecker/blob/7fcfc3a8272aecaf64bcf40fc7cec2d5ed3c16cb/src/app/filewiring.ts#L95)
