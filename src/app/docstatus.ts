@@ -22,7 +22,7 @@ export interface DocStatusDeps {
 
 export interface DocStatus {
   readonly ready: () => boolean;
-  readonly markReady: () => void;
+  readonly markReady: (value?: boolean) => void;
   readonly update: (stats: DocStats) => void;
   readonly restore: () => void;
   readonly showDictsIfIdle: () => void;
@@ -70,8 +70,8 @@ export function createDocStatus(deps: DocStatusDeps): DocStatus {
 
   return {
     ready: () => ready,
-    markReady() {
-      ready = true;
+    markReady(value = true) {
+      ready = value;
     },
     update(next) {
       stats = next;
@@ -79,7 +79,8 @@ export function createDocStatus(deps: DocStatusDeps): DocStatus {
     },
     restore,
     showDictsIfIdle() {
-      if (blank() && !dicts.indicating()) status.set(dicts.base(), false);
+      if (ready && blank() && !dicts.indicating())
+        status.set(dicts.base(), false);
     },
     refreshLine(knownLine) {
       if (!ready || !narrow.matches) return;

@@ -234,11 +234,8 @@ export class MultiSpellChecker implements SpellChecker {
           this.loadedIds = this.loadedIds.concat(msg.loaded);
           this._restResolve!({ loaded: msg.loaded, failed: msg.failed });
         } else if (msg.type === "error") {
-          if (this.ready) {
-            this._fatalEvent.emit(String(msg.error));
-          } else {
-            reject(new Error(msg.error));
-          }
+          if (this.ready) this._fatal(msg.error);
+          else reject(new Error(msg.error));
         }
       };
       this.worker.postMessage({ type: "init", base });

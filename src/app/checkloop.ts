@@ -71,7 +71,7 @@ export function createCheckLoop(deps: CheckLoopDeps): CheckLoop {
 
     const tokens = tokenizeAll(text);
     await spell.ensureChecked(text, tokens);
-    if (seq !== renderSeq) return;
+    if (seq !== renderSeq || !docStatus.ready()) return;
     const checked = spell.computeBad(text, tokens);
     const total = checked.total;
     const bad = prefOn("mongolian")
