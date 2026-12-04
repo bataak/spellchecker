@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { unzipSync } from "fflate";
+import { strFromU8, strToU8, unzipSync, zipSync } from "fflate";
 
 import { parse } from "../src/markdown.ts";
 import { findTemplate } from "../src/doc/templates.ts";
@@ -126,4 +126,92 @@ test("odp: follows slide navigation order when editing grouped shapes and table 
       );
     else assert.deepEqual(after.pkg.entries[entry], pkg.entries[entry]);
   }
+});
+
+test("PPTX: дугааргүй нэртэй слайд болон илтгэгчийн тэмдэглэлийг уншиж засна", () => {
+  const md =
+    "## Нэгдүгээр слайд\n\nЗорилго\n\n## Хоёрдугаар слайд\n\nСанл\n\n::: notes\nТайлбр\n:::\n";
+  const files = unzipSync(buildPptx(deckDoc(splitSlides(parse(md)))));
+  const renames = [
+    ["ppt/slides/slide2.xml", "ppt/slides/conclusion.xml"],
+    [
+      "ppt/slides/_rels/slide2.xml.rels",
+      "ppt/slides/_rels/conclusion.xml.rels",
+    ],
+    ["ppt/notesSlides/notesSlide2.xml", "ppt/notesSlides/closing-notes.xml"],
+    [
+      "ppt/notesSlides/_rels/notesSlide2.xml.rels",
+      "ppt/notesSlides/_rels/closing-notes.xml.rels",
+    ],
+  ] as const;
+  for (const [oldName, newName] of renames) {
+    files[newName] = files[oldName]!;
+    delete files[oldName];
+  }
+  for (const name of [
+    "[Content_Types].xml",
+    "ppt/_rels/presentation.xml.rels",
+    renames[1][1],
+    renames[3][1],
+  ]) {
+    files[name] = strToU8(
+      strFromU8(files[name]!)
+        .replaceAll("slides/slide2.xml", "slides/conclusion.xml")
+        .replaceAll(
+          "notesSlides/notesSlide2.xml",
+          "notesSlides/closing-notes.xml",
+        ),
+    );
+  }
+  const presentation = "ppt/presentation.xml";
+  files[presentation] = strToU8(
+    strFromU8(files[presentation]!)
+      .replaceAll("xmlns:p=", "xmlns:deck=")
+      .replaceAll("<p:", "<deck:")
+      .replaceAll("</p:", "</deck:")
+      .replaceAll("xmlns:r=", "xmlns:rel=")
+      .replaceAll(" r:id=", " rel:id = "),
+  );
+  const before = openPptx(zipSync(files));
+  assert.equal(
+    before.text,
+    "Нэгдүгээр слайд\n\nЗорилго\n\nХоёрдугаар слайд\n\nСанл\n\nТайлбр",
+  );
+  const edits = [
+    ["Санл", "Санал"],
+    ["Тайлбр", "Тайлбар"],
+  ].map(([word, text]) => {
+    const start = before.text.indexOf(word!);
+    return { start, end: start + word!.length, text: text! };
+  });
+  const result = savePptx(before, edits);
+  assert.deepEqual(result.applied, edits);
+  assert.deepEqual(result.skipped, []);
+  assert.equal(
+    openPptx(result.bytes).text,
+    before.text.replace("Санл", "Санал").replace("Тайлбр", "Тайлбар"),
+  );
+  const updated = unzipSync(result.bytes);
+  for (const name of Object.keys(files)) {
+    if (name !== renames[0][1] && name !== renames[2][1])
+      assert.deepEqual(updated[name], files[name]);
+  }
+});
+
+test("PPTX: холбоосын жагсаалт дутуу үед дугаартай слайд болон тэмдэглэлийг уншина", () => {
+  const md =
+    "## Эхлэл\n\n::: notes\nНээлт\n:::\n\n## Төгсгөл\n\n::: notes\nАсуулт\n:::\n";
+  const files = unzipSync(buildPptx(deckDoc(splitSlides(parse(md)))));
+  const deckRels = "ppt/_rels/presentation.xml.rels";
+  files[deckRels] = strToU8(
+    strFromU8(files[deckRels]!).replace(
+      /<Relationship [^>]*Target="slides\/slide2\.xml"[^>]*\/>/,
+      "",
+    ),
+  );
+  delete files["ppt/slides/_rels/slide1.xml.rels"];
+  assert.equal(
+    openPptx(zipSync(files)).text,
+    "Эхлэл\n\nТөгсгөл\n\nНээлт\n\nАсуулт",
+  );
 });

@@ -6,6 +6,7 @@ export interface TagInfo {
   start: number;
   end: number;
   attrStart: number;
+  scope?: Scope;
 }
 
 export type TagHandler = (tag: TagInfo) => void;
@@ -97,6 +98,8 @@ const KNOWN_PREFIX: Readonly<Record<string, string>> = {
   [OOXML + "presentationml/2006/main"]: "p",
   "http://purl.oclc.org/ooxml/presentationml/main": "p",
   [OOXML + "officeDocument/2006/relationships"]: "r",
+  "http://purl.oclc.org/ooxml/officeDocument/relationships": "r",
+  [OOXML + "package/2006/relationships"]: "pkg",
   [OOXML + "officeDocument/2006/math"]: "m",
   [OOXML + "markup-compatibility/2006"]: "mc",
   [OOXML + "drawingml/2006/chart"]: "c",
@@ -171,7 +174,7 @@ export function scanXml(
     const scope = tag.kind === "close" ? outer : scopeOf(xml, tag, outer);
     if (tag.kind === "open") scopes.push(scope);
     else if (tag.kind === "close" && scopes.length > 1) scopes.pop();
-    onTag({ ...tag, name: canonical(tag.name, scope) });
+    onTag({ ...tag, name: canonical(tag.name, scope), scope });
     cursor = tag.end;
   }
 }
@@ -182,29 +185,14 @@ export function readAttr(
   name: string,
 ): string | null {
   const region = xml.slice(tag.attrStart, tag.end);
-  let from = 0;
-
-  for (;;) {
-    const found = region.indexOf(name, from);
-    if (found < 0) return null;
-
-    const before = found === 0 ? 32 : region.charCodeAt(found - 1);
-    const after = region.charCodeAt(found + name.length);
-    const boundary =
-      before === 32 || before === 9 || before === 10 || before === 13;
-
-    if (boundary && after === 61) {
-      const quote = region.charCodeAt(found + name.length + 1);
-      if (quote === 34 || quote === 39) {
-        const valueStart = found + name.length + 2;
-        const valueEnd = region.indexOf(String.fromCharCode(quote), valueStart);
-        if (valueEnd < 0) return null;
-        return decodeXmlText(region.slice(valueStart, valueEnd));
-      }
-    }
-
-    from = found + name.length;
+  const attributes = /\s+([^\s=/>]+)\s*=\s*(["'])([\s\S]*?)\2/g;
+  for (const match of region.matchAll(attributes)) {
+    const raw = match[1]!;
+    const key =
+      tag.scope && raw.includes(":") ? canonical(raw, tag.scope) : raw;
+    if (key === name) return decodeXmlText(match[3]!);
   }
+  return null;
 }
 
 const NAMED_ENTITIES: Record<string, string> = {
