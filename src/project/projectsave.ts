@@ -36,21 +36,23 @@ export async function downloadChanged(s: State): Promise<boolean> {
     ...s.fresh,
   ]);
   if (!paths.size) return false;
+  const names = [...paths].map(baseName);
+  const label = (path: string): string =>
+    names.filter((name) => name === baseName(path)).length > 1
+      ? path.replaceAll("/", "_")
+      : baseName(path);
   for (const path of paths) {
     const text = s.texts.get(path);
     if (text === undefined) {
       const bytes = s.binaries.get(path);
       if (bytes)
-        downloadBlob(
-          new Blob([bytes as Uint8Array<ArrayBuffer>]),
-          baseName(path),
-        );
+        downloadBlob(new Blob([bytes as Uint8Array<ArrayBuffer>]), label(path));
     } else {
       downloadBlob(
         new Blob([diskText(s, path, text)], {
           type: "text/plain;charset=utf-8",
         }),
-        baseName(path),
+        label(path),
       );
       s.saved.set(path, text);
       s.added.delete(path);

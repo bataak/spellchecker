@@ -60,6 +60,12 @@ function movedTexts(s: State, from: string, target: string): void {
 }
 
 export function moveEntries(s: State, from: string, target: string): void {
+  const moved =
+    s.kind === "folder"
+      ? [...s.texts.keys(), ...s.binaries.keys()]
+          .filter((path) => within(path, from))
+          .map((path) => movedPath(path, from, target) ?? path)
+      : [];
   movedTexts(s, from, target);
   s.crlf = new Set(
     [...s.crlf].map((path) => movedPath(path, from, target) ?? path),
@@ -68,9 +74,10 @@ export function moveEntries(s: State, from: string, target: string): void {
   s.added = new Set(
     [...s.added].map((path) => movedPath(path, from, target) ?? path),
   );
-  s.fresh = new Set(
-    [...s.fresh].map((path) => movedPath(path, from, target) ?? path),
-  );
+  s.fresh = new Set([
+    ...[...s.fresh].map((path) => movedPath(path, from, target) ?? path),
+    ...moved,
+  ]);
   s.dirs = new Set(
     [...s.dirs].map((dir) => movedPath(dir, from, target) ?? dir),
   );

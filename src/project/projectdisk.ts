@@ -52,7 +52,7 @@ export async function readDir(
   ): Promise<void> => {
     for await (const entry of (handle as IterableDir).values()) {
       const path = joinPath(prefix, entry.name);
-      if (skippedPath(path)) continue;
+      if (skippedPath(path, entry.kind === "directory")) continue;
       if (entry.kind === "directory") {
         dirs.push(path);
         await walk(entry as FileSystemDirectoryHandle, path);

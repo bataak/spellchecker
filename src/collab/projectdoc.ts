@@ -3,7 +3,12 @@ import * as Y from "yjs";
 import { randomId } from "./collabkey.ts";
 import { minimalDiff } from "../core/textdiff.ts";
 import { unsafeName } from "./safetext.ts";
-import { movedPath, skippedPath, within } from "../tex/texproject.ts";
+import {
+  hiddenPath,
+  movedPath,
+  skippedPath,
+  within,
+} from "../tex/texproject.ts";
 
 export interface BlobRef {
   readonly hash: string;
@@ -59,7 +64,7 @@ function safePath(path: unknown): path is string {
 }
 
 export function sharedDir(path: string): boolean {
-  return safePath(path) && !skippedPath(path);
+  return safePath(path) && !skippedPath(path, true) && !hiddenPath(path);
 }
 
 export function sharedMain(main: string | null): string | null {
@@ -67,7 +72,12 @@ export function sharedMain(main: string | null): string | null {
 }
 
 export function sharedPath(path: string, main: string | null): boolean {
-  return safePath(path) && !skippedPath(path) && path !== outputPdf(main);
+  return (
+    safePath(path) &&
+    !skippedPath(path) &&
+    !hiddenPath(path) &&
+    path !== outputPdf(main)
+  );
 }
 
 function mainOf(doc: Y.Doc): string | null {

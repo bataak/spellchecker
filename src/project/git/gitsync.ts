@@ -116,7 +116,7 @@ export function remoteFiles(
     const rel = within(spec, entry.path);
     if (rel === null) continue;
     const path = cleanPath(rel);
-    if (!path || skippedPath(path)) continue;
+    if (!path || skippedPath(path, entry.type === "tree")) continue;
     if (entry.type === "tree") dirs.add(path);
     else if (entry.type === "blob")
       files[path] = { sha: entry.sha, mode: entry.mode };

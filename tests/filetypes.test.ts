@@ -27,6 +27,7 @@ test("textName өргөтгөлгүй нэрт өргөтгөл нэмж, хоо
   assert.equal(textName("тайлан", "md", stamp), "тайлан.md");
   assert.equal(textName(" a.tex ", "md", stamp), "a.tex");
   assert.equal(textName("  ", "md", stamp), "огноо.txt");
+  assert.equal(textName("terms.csv", "md", stamp), "terms.csv");
 });
 
 test("textMime өргөтгөлөөр төрөл сонгоно", () => {
@@ -48,6 +49,10 @@ test("looksOffice болон isTextFile файлын төрлийг ялгана
   assert.equal(isTextFile(file("a.md")), true);
   assert.equal(isTextFile(file("a.bin", "text/csv")), true);
   assert.equal(isTextFile(file("a.png", "image/png")), false);
+  assert.equal(isTextFile(file("terms.json", "application/json")), true);
+  assert.equal(isTextFile(file("a.xml", "application/xml")), true);
+  assert.equal(isTextFile(file("a.yaml", "application/x-yaml")), true);
+  assert.equal(isTextFile(file("a.svg", "image/svg+xml")), false);
   assert.equal(isTextFile(null), false);
 });
 

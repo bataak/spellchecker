@@ -1,4 +1,3 @@
-import { escapeHtml } from "../core/htmlutil.ts";
 import { initDownloadHint } from "../ui/download.ts";
 import type { SaveChain } from "../ui/savechain.ts";
 import { restoredName } from "../core/filetypes.ts";
@@ -111,16 +110,16 @@ export function initFileIO(deps: FileIODeps): FileIOControl {
       current,
       dirty: deps.fileDirty ?? (() => false),
       reopen: (file, handle) => openAll([{ file, handle }]),
-      notify: (message) => status.hold(escapeHtml(message), 6000, false),
+      notify: (message) => status.hold(message, 6000, false),
       onReturn: deps.onReturn,
     });
 
   return {
     saveSource: (name, inProject) => save({ name, inProject }),
-    openText: (name, text) =>
-      openAll([
+    openText: async (name, text) =>
+      void (await openAll([
         { file: new File([text], name, { type: "text/plain" }), handle: null },
-      ]),
+      ])),
     forgetFile() {
       current.handle = null;
       current.name = null;

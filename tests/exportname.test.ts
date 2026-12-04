@@ -28,4 +28,6 @@ test("savedName: нэрийн хэсэг хоосон бол анхны нэри
   assert.equal(savedName("  ", "тайлан", "md"), "тайлан.md");
   assert.equal(savedName(" . txt", "тайлан", "txt"), " . txt".trim() + ".txt");
   assert.equal(savedName(" захидал ", "тайлан", "pdf"), "захидал.pdf");
+  assert.equal(savedName("audit-report.pdf", "т", "docx"), "audit-report.docx");
+  assert.equal(savedName("notes.mdown", "т", "md"), "notes.mdown");
 });

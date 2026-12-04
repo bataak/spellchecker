@@ -5,7 +5,10 @@ import type { CurrentFile } from "./fileports.ts";
 export interface FileWatchDeps {
   readonly current: CurrentFile;
   readonly dirty: () => boolean;
-  readonly reopen: (file: File, handle: FileSystemFileHandle) => Promise<void>;
+  readonly reopen: (
+    file: File,
+    handle: FileSystemFileHandle,
+  ) => Promise<boolean>;
   readonly notify: (markup: Html) => void;
   readonly onReturn: (listener: () => void) => void;
 }
@@ -20,8 +23,13 @@ export function watchFile(d: FileWatchDeps): () => Promise<void> {
       const file = await handle.getFile();
       if (file.lastModified === stamp || d.current.handle !== handle) return;
       const clean = !d.dirty();
+      const before = d.current.stamp;
       d.current.stamp = file.lastModified;
-      await d.reopen(file, handle);
+      if (!(await d.reopen(file, handle))) {
+        if (clean && d.current.stamp === file.lastModified)
+          d.current.stamp = before;
+        return;
+      }
       if (clean)
         d.notify(
           html`«${escapeHtml(file.name)}» дискэн дээр өөрчлөгдсөн тул шинэчиллээ`,

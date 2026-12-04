@@ -285,11 +285,19 @@ export function withExt(name: string, ext: string): string {
   return KNOWN_EXT.test(name) ? name : name + "." + ext;
 }
 
+const SAME_EXT: Readonly<Record<string, RegExp>> = {
+  md: /\.(?:md|markdown|mdown)$/i,
+  txt: /\.(?:txt|text)$/i,
+  tex: /\.(?:tex|ltx)$/i,
+};
+
 export function savedName(
   typed: string,
   fallback: string,
   ext: string,
 ): string {
   const name = typed.trim();
-  return withExt(stripExt(name).trim() ? name : fallback, ext);
+  const base = stripExt(name).trim() ? name : fallback;
+  const own = SAME_EXT[ext] ?? new RegExp("\\." + ext + "$", "i");
+  return own.test(base) ? base : stripExt(base) + "." + ext;
 }

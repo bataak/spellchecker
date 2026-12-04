@@ -42,3 +42,25 @@ test("PDF build хүсэлтийн үеийн бичвэрээр хийгдэн�
   assert.match(built.mainText, /Captured/);
   assert.notEqual(await digest(), await store.projectDigest()());
 });
+
+test("ZIP-ээр нээж дахин архивлахад тохиргооны далд файлыг хадгална", async () => {
+  const { zipSync } = await import("fflate");
+  const store = createProjectStore();
+  const zip = zipSync({
+    "p/main.tex": encode(
+      "\\documentclass{article}\n\\begin{document}\nx\n\\end{document}\n",
+    ),
+    "p/.latexmkrc": encode("$pdf_mode = 1;"),
+    "p/.editorconfig": encode("root = true"),
+    "p/.DS_Store": encode("x"),
+  });
+  await store.openZip(new File([zip as Uint8Array<ArrayBuffer>], "p.zip"));
+  const files = unzipSync(
+    new Uint8Array(await (await store.projectZip()).arrayBuffer()),
+  );
+  assert.deepEqual(Object.keys(files).sort(), [
+    ".editorconfig",
+    ".latexmkrc",
+    "main.tex",
+  ]);
+});

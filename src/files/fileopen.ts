@@ -66,15 +66,43 @@ function sizeOk(
   return true;
 }
 
-export type OpenEntries = (entries: readonly Entry[]) => Promise<void>;
+export type OpenEntries = (entries: readonly Entry[]) => Promise<boolean>;
 
 function binaryText(file: File, bytes: Uint8Array | null): boolean {
   return !!bytes && !TEXT_EXT.test(file.name) && looksBinary(bytes);
 }
 
+async function openEach(
+  entries: readonly Entry[],
+  openOne: (
+    file: File,
+    handle: FileSystemFileHandle | null,
+  ) => Promise<boolean>,
+  opened: (label: string) => void,
+): Promise<boolean> {
+  let failed = false;
+  for (const { file, handle } of entries) {
+    try {
+      if (!(await openOne(file, handle))) return false;
+    } catch (error) {
+      noteError(error);
+      opened("Боломжгүй");
+      failed = true;
+    }
+  }
+  return !failed;
+}
+
 export function initFileOpen(d: FileOpenDeps): OpenEntries {
   const { current, editor, buttons } = d;
   const opened = (label: string): void => flash(buttons.open, label);
+  let refused = false;
+  const refuse = (): boolean => {
+    refused = true;
+    d.status.set(html`Файлыг нээх боломжгүй`, true);
+    opened("Нээх боломжгүй");
+    return true;
+  };
 
   async function loadFileContent(
     content: string,
@@ -111,18 +139,13 @@ export function initFileOpen(d: FileOpenDeps): OpenEntries {
       return true;
     }
     const office = looksOffice(file);
-    if (!office && !isTextFile(file)) {
-      d.status.set(html`Файлыг нээх боломжгүй`, true);
-      opened("Нээх боломжгүй");
+    if (!office && !isTextFile(file)) return refuse();
+    if (!office && !sizeOk(file, d.status.set, opened)) {
+      refused = true;
       return true;
     }
-    if (!office && !sizeOk(file, d.status.set, opened)) return true;
     const bytes = office ? null : new Uint8Array(await file.arrayBuffer());
-    if (binaryText(file, bytes)) {
-      d.status.set(html`Файлыг нээх боломжгүй`, true);
-      opened("Нээх боломжгүй");
-      return true;
-    }
+    if (binaryText(file, bytes)) return refuse();
     const text = bytes ? decodeFileBytes(bytes) : "";
     if (!office && d.project.openExisting(file.name, text)) {
       opened("Нээлээ");
@@ -157,20 +180,14 @@ export function initFileOpen(d: FileOpenDeps): OpenEntries {
     return true;
   }
 
-  async function openAll(entries: readonly Entry[]): Promise<void> {
-    for (const { file, handle } of entries) {
-      try {
-        if (!(await openOne(file, handle))) return;
-      } catch (error) {
-        noteError(error);
-        opened("Боломжгүй");
-      }
-    }
+  async function openAll(entries: readonly Entry[]): Promise<boolean> {
+    refused = false;
+    return (await openEach(entries, openOne, opened)) && !refused;
   }
 
   bindPicker(buttons, openAll, opened);
   initFileDrop(editor.el, {
-    openFiles: openAll,
+    openFiles: async (entries) => void (await openAll(entries)),
     openDir: d.project.openDir,
   });
   return openAll;

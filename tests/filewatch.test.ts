@@ -13,7 +13,7 @@ function disk(name: string, modified: number) {
   return { state, handle };
 }
 
-function setup(dirty = false) {
+function setup(dirty = false, loads = () => true) {
   const { state, handle } = disk("a.txt", 100);
   const current: CurrentFile = { handle, name: "a.txt", stamp: 100 };
   const reopened: string[] = [];
@@ -22,7 +22,10 @@ function setup(dirty = false) {
   const check = watchFile({
     current,
     dirty: () => dirty,
-    reopen: async (file) => void reopened.push(await file.text()),
+    reopen: async (file) => {
+      reopened.push(await file.text());
+      return loads();
+    },
     notify: (message) => void notes.push(message),
     onReturn: (listener) => (returned = listener),
   });
@@ -74,7 +77,7 @@ test("watchFile: файлын нэр дэх HTML тэмдэгтийг мэдэг
   const check = watchFile({
     current,
     dirty: () => false,
-    reopen: async () => {},
+    reopen: async () => true,
     notify: (message) => void notes.push(message),
     onReturn: () => {},
   });
@@ -83,4 +86,18 @@ test("watchFile: файлын нэр дэх HTML тэмдэгтийг мэдэг
   assert.deepEqual(notes, [
     "«&lt;b&gt;.txt» дискэн дээр өөрчлөгдсөн тул шинэчиллээ",
   ]);
+});
+
+test("watchFile: дахин нээж чадаагүй бол амжилт мэдэгдэхгүй, дараа нь дахин оролдоно", async () => {
+  let ok = false;
+  const w = setup(false, () => ok);
+  w.state.modified = 500;
+  await w.check();
+  assert.deepEqual(w.notes, []);
+  assert.equal(w.current.stamp, 100);
+  ok = true;
+  await w.check();
+  assert.equal(w.reopened.length, 2);
+  assert.equal(w.current.stamp, 500);
+  assert.equal(w.notes.length, 1);
 });

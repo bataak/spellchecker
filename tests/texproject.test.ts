@@ -43,6 +43,14 @@ test("skippedPath: далд хавтас, build гаралтыг алгасна"
   assert.equal(skippedPath("out/main.synctex.gz"), true);
   assert.equal(skippedPath("main.tex"), false);
   assert.equal(skippedPath("img/fig.pdf"), false);
+  assert.equal(skippedPath(".latexmkrc"), false);
+  assert.equal(skippedPath("ch/.editorconfig"), false);
+  assert.equal(skippedPath(".DS_Store"), true);
+  assert.equal(skippedPath("__MACOSX/._main.tex"), true);
+  assert.equal(skippedPath(".vscode/settings.json"), true);
+  assert.equal(skippedPath(".vscode", true), true);
+  assert.equal(skippedPath("node_modules", true), true);
+  assert.equal(skippedPath("fig", true), false);
 });
 
 test("commonRoot: zip-ийн нийтлэг дээд хавтсыг олно", () => {
