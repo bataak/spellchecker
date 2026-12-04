@@ -1,4 +1,5 @@
 import { attempt } from "../core/attempt.ts";
+import { declareUtf8 } from "./declare.ts";
 
 const CP1252_HIGH =
   "\u20AC\uFFFF\u201A\u0192\u201E\u2026\u2020\u2021" +
@@ -61,9 +62,9 @@ export function decodeFileBytes(bytes: Uint8Array): string {
   if (bytes[0] === 0xef && bytes[1] === 0xbb && bytes[2] === 0xbf)
     return new TextDecoder("utf-8").decode(bytes.subarray(3));
   if (bytes[0] === 0xff && bytes[1] === 0xfe)
-    return new TextDecoder("utf-16le").decode(bytes.subarray(2));
+    return declareUtf8(new TextDecoder("utf-16le").decode(bytes.subarray(2)));
   if (bytes[0] === 0xfe && bytes[1] === 0xff)
-    return new TextDecoder("utf-16be").decode(bytes.subarray(2));
+    return declareUtf8(new TextDecoder("utf-16be").decode(bytes.subarray(2)));
   const utf8 = attempt(
     () => new TextDecoder("utf-8", { fatal: true }).decode(bytes),
     null,
@@ -73,7 +74,7 @@ export function decodeFileBytes(bytes: Uint8Array): string {
   let out = "";
   for (const byte of bytes)
     out += byte < 0x80 ? String.fromCharCode(byte) : table[byte - 0x80]!;
-  return out;
+  return declareUtf8(out);
 }
 
 function isCyrillic(ch: string): boolean {
