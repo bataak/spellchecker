@@ -17,6 +17,8 @@ import {
 } from "../src/collab/commentview.ts";
 import type { CommentThread } from "../src/collab/comments.ts";
 import { answer, asks } from "./helpers/ask.ts";
+import { localViews } from "../src/collab/talkparts.ts";
+import { bindText } from "../src/collab/textbind.ts";
 
 const dom = installDom("");
 test.after(() => dom.close());
@@ -247,6 +249,40 @@ test("шүүмжийн самбар бичих, хариулах, шийдэх, 
   assert.equal(view.el.querySelector(".talk-reply-input"), null);
   view.destroy();
   view.el.remove();
+});
+
+test("нээлттэй шүүмжийн ишлэл хамтрагчийн засварын дараах байршилд очно", () => {
+  const [a, b] = pair();
+  const text = a.getText("t");
+  text.insert(0, "One target remains.");
+  const comments = open(a, "owner");
+  const id = comments.add(draftOf(comments, a, "target"), "Check this word")!;
+  const editor = document.createElement("textarea");
+  const binding = bindText(editor, text);
+  binding.attach();
+  const views = localViews(comments, { editor, openPath: () => {} });
+  const view = views.views.comments;
+  view.shown(true);
+  const quote = () => view.el.querySelector<HTMLButtonElement>(".talk-quote")!;
+  const remote = b.getText("t");
+
+  remote.insert(0, "New draft. ");
+  const from = editor.value.indexOf("target");
+  assert.deepEqual(comments.spans(), [{ id, from, to: from + 6 }]);
+  quote().click();
+  assert.equal(
+    editor.value.slice(editor.selectionStart, editor.selectionEnd),
+    "target",
+  );
+
+  remote.delete(from, 6);
+  editor.setSelectionRange(0, 0);
+  quote().click();
+  assert.deepEqual([editor.selectionStart, editor.selectionEnd], [0, 0]);
+  assert.equal(quote().disabled, true);
+  binding.destroy();
+  views.destroy();
+  comments.destroy();
 });
 
 test("бүх нээлттэй шүүмжийг баталгаажуулсны дараа нэг дор шийднэ", async () => {

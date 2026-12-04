@@ -152,7 +152,13 @@ function quoteOf(thread: CommentThread, actions: RowActions): HTMLElement {
     quote.classList.add("is-gone");
   } else {
     quote.title = "Байрлал уруу очих";
-    quote.addEventListener("click", () => actions.reveal(thread));
+    quote.addEventListener("click", () => {
+      const current = actions.comments
+        .list()
+        .find((item) => item.id === thread.id);
+      if (!current || current.from === null) return actions.render();
+      actions.reveal(current);
+    });
   }
   return quote;
 }
