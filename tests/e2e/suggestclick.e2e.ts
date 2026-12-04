@@ -313,7 +313,7 @@ test("тохиргоо focus-ыг дотроо барьж, толь цонх м�
     .click();
   await page.keyboard.press("Escape");
   await page.click("#editor");
-  await page.keyboard.press("Control+Shift+KeyL");
+  await page.keyboard.press("ControlOrMeta+Shift+KeyL");
   const mn = page.locator(".dict-menu input.dict-mn-box");
   await mn.waitFor({ state: "visible" });
   assert.equal(await mn.isChecked(), false);
