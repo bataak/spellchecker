@@ -38,11 +38,16 @@ export interface FileOpenDeps {
     hash: string,
     text: string | null,
     handle?: FileSystemFileHandle | null,
+    fresh?: boolean,
   ) => Promise<OpenChoice>;
   readonly onLoaded: () => void;
 }
 
-type Entry = { file: File; handle: FileSystemFileHandle | null };
+type Entry = {
+  file: File;
+  handle: FileSystemFileHandle | null;
+  fresh?: boolean;
+};
 
 function sizeOk(
   file: File,
@@ -77,13 +82,17 @@ async function openEach(
   openOne: (
     file: File,
     handle: FileSystemFileHandle | null,
+    fresh?: boolean,
   ) => Promise<boolean>,
   opened: (label: string) => void,
 ): Promise<boolean> {
   let failed = false;
-  for (const { file, handle } of entries) {
+  const seen = new Set<string>();
+  for (const { file, handle, fresh } of entries) {
+    const repeat = seen.has(file.name);
+    seen.add(file.name);
     try {
-      if (!(await openOne(file, handle))) return false;
+      if (!(await openOne(file, handle, fresh || repeat))) return false;
     } catch (error) {
       noteError(error);
       opened("Боломжгүй");
@@ -133,6 +142,7 @@ export function initFileOpen(d: FileOpenDeps): OpenEntries {
   async function openOne(
     file: File,
     handle: FileSystemFileHandle | null,
+    fresh?: boolean,
   ): Promise<boolean> {
     if (isZip(file.name)) {
       await d.project.openZip(file);
@@ -156,6 +166,7 @@ export function initFileOpen(d: FileOpenDeps): OpenEntries {
       bytes ? bytesSum(bytes) : await fileSum(file),
       office ? null : text,
       handle,
+      fresh,
     );
     if (prepared === "reload") {
       await loadFileContent(text, file.name, handle, file.lastModified);

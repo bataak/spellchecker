@@ -57,7 +57,7 @@ export function createOpenPolicy({
   ask = askChoice,
   handleOf = () => null,
 }: OpenPolicyDeps): FileIODeps["prepareOpen"] {
-  return async (name, hash, text, handle = null) => {
+  return async (name, hash, text, handle = null, fresh = false) => {
     const bar = slots();
     const pick = async (ids: readonly string[]): Promise<string | null> => {
       for (const id of ids)
@@ -65,8 +65,11 @@ export function createOpenPolicy({
       return null;
     };
     const same = await pick(bar.findFiles(name, hash, text));
-    const open =
-      same ?? (text === null ? null : await pick(bar.findNames(name)));
+    const namesake =
+      same === null && text !== null && !fresh
+        ? await pick(bar.findNames(name))
+        : null;
+    const open = same ?? namesake;
     if (open !== null) {
       bar.showFile(open);
       if (text === null) return "open";

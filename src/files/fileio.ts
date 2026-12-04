@@ -31,6 +31,7 @@ export interface FileIODeps {
     hash: string,
     text: string | null,
     handle?: FileSystemFileHandle | null,
+    fresh?: boolean,
   ) => Promise<OpenChoice>;
   readonly onLoaded: () => void;
   readonly onSaved: (written: boolean, slot?: string, text?: string) => void;
@@ -118,7 +119,11 @@ export function initFileIO(deps: FileIODeps): FileIOControl {
     saveSource: (name, inProject) => save({ name, inProject }),
     openText: async (name, text) =>
       void (await openAll([
-        { file: new File([text], name, { type: "text/plain" }), handle: null },
+        {
+          file: new File([text], name, { type: "text/plain" }),
+          handle: null,
+          fresh: true,
+        },
       ])),
     forgetFile() {
       current.handle = null;

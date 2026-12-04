@@ -76,6 +76,9 @@ test("sameFile: нэр ба байтын hash, эсвэл хадгалсан б�
   assert.equal(sameFile(slot, "b.txt", hash, null), false);
   assert.equal(sameFile(slot, "a.txt", "x", "сайн\r\nбайна"), true);
   assert.equal(sameFile(slot, "a.txt", "x", "өөр"), false);
+  const reloaded = { ...slot, sum: textSum("second") };
+  assert.equal(sameFile(reloaded, "a.txt", hash, "сайн\r\nбайна"), false);
+  assert.equal(textSum("a\r\nb"), textSum("a\nb"));
   assert.notEqual(
     bytesSum(new Uint8Array([1, 2])),
     bytesSum(new Uint8Array([2, 1])),

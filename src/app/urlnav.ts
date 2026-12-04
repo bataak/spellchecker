@@ -57,8 +57,14 @@ function currentTarget(d: UrlNavDeps): SlotTarget | null {
     return exampleInHash(id)
       ? { kind: "template", id, example: chosenExample(id) }
       : { kind: "template", id };
-  const slot = d.fileSlots().find((file) => file.id === id);
-  return slot ? { kind: "file", name: slot.name } : null;
+  const slots = d.fileSlots();
+  const slot = slots.find((file) => file.id === id);
+  if (!slot) return null;
+  const same = slots.filter((file) => file.name === slot.name);
+  const nth = same.indexOf(slot) + 1;
+  return nth > 1
+    ? { kind: "file", name: slot.name, nth }
+    : { kind: "file", name: slot.name };
 }
 
 function linkName(d: UrlNavDeps): string {
@@ -82,7 +88,8 @@ function goProject(d: UrlNavDeps, path: string | null): void {
 function goTarget(d: UrlNavDeps, target: SlotTarget): void {
   if (target.kind === "template") return d.choose(target.id, target.example);
   if (target.kind === "project") return goProject(d, target.path);
-  const slot = d.fileSlots().find((file) => file.name === target.name);
+  const same = d.fileSlots().filter((file) => file.name === target.name);
+  const slot = same[(target.nth ?? 1) - 1] ?? same[0];
   if (slot) return d.showFile(slot.id);
   d.notify(
     html`«${escapeHtml(target.name)}» файл энэ төхөөрөмж дээр нээлттэй биш байна`,
