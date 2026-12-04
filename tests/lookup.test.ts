@@ -63,6 +63,13 @@ test("wordAt — дотоод таслах тэмдэг", () => {
   assert.equal(at("үгүй'ээ", 2), "үгүй'ээ");
 });
 
+test("word lookup keeps a final combining accent and trims quotation marks", () => {
+  const word = "café".normalize("NFD");
+  const span = wordAt("«" + word + "’", 4, true);
+  assert.deepEqual(span, { start: 1, end: 1 + word.length, word });
+  assert.equal(wordAt("\u0301", 0), null);
+});
+
 test("wordAt — кирилл биш тэмдэгт тасална", () => {
   assert.equal(at("40х60", 3), "х");
   assert.equal(at("тоо123", 2), "тоо");

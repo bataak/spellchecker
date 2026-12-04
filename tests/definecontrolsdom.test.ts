@@ -90,6 +90,23 @@ test("defineControls: F2 товч тайлбар харуулна", async () => 
   assert.deepEqual(calls, ["show:сайн"]);
 });
 
+test("F2 looks up the whole word around a combining mark or selection", async () => {
+  calls.length = 0;
+  const words = ["Сайн".normalize("NFD"), "мо\u0301нгол"];
+  for (const word of words) {
+    caret(word, word.length);
+    editor.dispatchEvent(new KeyboardEvent("keydown", { code: "F2" }));
+    await wait();
+    editor.setSelectionRange(0, word.length);
+    editor.dispatchEvent(new KeyboardEvent("keydown", { code: "F2" }));
+    await wait();
+  }
+  assert.deepEqual(
+    calls,
+    words.flatMap((word) => ["show:" + word, "show:" + word]),
+  );
+});
+
 test("isHoverDefineKey: зөвхөн Ctrl+Shift (эсвэл ⌘⇧) дарсан үед тайлбар харуулна", () => {
   const keys = (ctrl: boolean, meta: boolean, shift: boolean, alt = false) =>
     isHoverDefineKey({

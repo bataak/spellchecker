@@ -56,6 +56,17 @@ function uncheckedWords(
   return need;
 }
 
+function markAbbreviation(bad: Token[], span: Token): boolean {
+  const last = bad.at(-1);
+  if (isIgnored(span.word)) {
+    if (last?.start === span.start) bad.pop();
+    return true;
+  }
+  if (last && last.end > span.start) return false;
+  bad.push(span);
+  return true;
+}
+
 export function createSpellSession(deps: SpellSessionDeps): SpellSession {
   let cache = new Map<string, boolean>();
   const isCorrect = (word: string): boolean => cache.get(word) ?? true;
@@ -122,28 +133,16 @@ export function createSpellSession(deps: SpellSessionDeps): SpellSession {
           left &&
           !inRanges(skip, left.index) &&
           dashCompound(text, left, token);
-        if (
-          compound &&
-          !isCorrect(compound.word) &&
-          !isIgnored(compound.word)
-        ) {
+        if (compound && !isCorrect(compound.word)) {
           if (bad[bad.length - 1]?.start === compound.start) bad.pop();
-          bad.push(compound);
+          if (!isIgnored(compound.word)) bad.push(compound);
           prev = null;
           continue;
         }
         if (!checkable(word) || isCorrect(joined ?? word) || isIgnored(word))
           continue;
         const span = dashSpan(text, { word, start: index });
-        const last = bad[bad.length - 1];
-        if (
-          span &&
-          !isIgnored(span.word) &&
-          (!last || last.end <= span.start)
-        ) {
-          bad.push(span);
-          continue;
-        }
+        if (span && markAbbreviation(bad, span)) continue;
         bad.push({ word, start: index, end: index + word.length, joined });
       }
       return { bad, total };

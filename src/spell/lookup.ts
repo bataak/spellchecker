@@ -6,6 +6,7 @@ export interface WordSpan {
 
 const CYRILLIC = /\p{Script=Cyrillic}/u;
 const CYRILLIC_OR_LATIN = /[\p{Script=Cyrillic}\p{Script=Latin}]/u;
+const MARK = /\p{M}/u;
 const CONNECTOR = "-\u2010\u2011\u2019'";
 
 export function wordAt(
@@ -18,7 +19,7 @@ export function wordAt(
   const letter = latin ? CYRILLIC_OR_LATIN : CYRILLIC;
   const isLetter = (ch: string): boolean => letter.test(ch);
   const isWordChar = (ch: string): boolean =>
-    isLetter(ch) || CONNECTOR.includes(ch);
+    isLetter(ch) || MARK.test(ch) || CONNECTOR.includes(ch);
 
   let at = offset;
   const before = at > 0 ? text[at - 1]! : "";
@@ -33,7 +34,7 @@ export function wordAt(
   while (e < text.length && isWordChar(text[e]!)) e += 1;
 
   while (s < e && !isLetter(text[s]!)) s += 1;
-  while (e > s && !isLetter(text[e - 1]!)) e -= 1;
+  while (e > s && CONNECTOR.includes(text[e - 1]!)) e -= 1;
   if (s >= e) return null;
   return { start: s, end: e, word: text.slice(s, e) };
 }

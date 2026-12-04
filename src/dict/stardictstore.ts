@@ -44,7 +44,9 @@ const latinDicts = new WeakMap<StarDict, boolean>();
 export function isLatinDict(dict: StarDict): boolean {
   let latin = latinDicts.get(dict);
   if (latin === undefined) {
-    latin = hasLatinHeadwords(dict.index);
+    latin =
+      hasLatinHeadwords(dict.index) ||
+      (dict.syn !== null && hasLatinHeadwords(dict.syn));
     latinDicts.set(dict, latin);
   }
   return latin;

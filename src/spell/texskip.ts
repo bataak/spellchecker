@@ -8,12 +8,17 @@ import {
   collect,
 } from "./skipranges.ts";
 
-const TEX_COMMENT = /(?<=(?:^|[^\\])(?:\\\\)*)%[^\n]*/g;
-
 const TEX_VERBATIM =
-  /\\begin\{((?:verbatim|Verbatim|lstlisting|minted|comment|tikzpicture|pspicture|filecontents|alltt)\*?)\}[\s\S]*?\\end\{\1\}/g;
-
-const TEX_VERB = /\\verb\*?([^A-Za-z\s*])[^\n]*?\1/g;
+  /\\begin\{(?<env>(?:verbatim|Verbatim|lstlisting|minted|comment|tikzpicture|pspicture|filecontents|alltt)\*?)\}[\s\S]*?\\end\{\k<env>\}/;
+const TEX_VERB = /\\verb\*?(?<delimiter>[^A-Za-z\s*])[^\n]*?\k<delimiter>/;
+const TEX_LITERAL = new RegExp(
+  String.raw`(?<=(?:^|[^\\])(?:\\\\)*)(?:%[^\n]*|` +
+    TEX_VERBATIM.source +
+    "|" +
+    TEX_VERB.source +
+    ")",
+  "g",
+);
 
 const TEX_ARG = String.raw`\{(?:[^{}]|\{[^{}]*\})*\}`;
 
@@ -77,11 +82,7 @@ export function latexRanges(text: string): SkipRange[] {
     return [];
 
   const ranges: SkipRange[] = [];
-  const literals = mergeRanges([
-    ...collect(text, TEX_COMMENT),
-    ...collect(text, TEX_VERBATIM),
-    ...collect(text, TEX_VERB),
-  ]);
+  const literals = collect(text, TEX_LITERAL);
   const marker = (pattern: RegExp) =>
     [...text.matchAll(pattern)].find(
       (match) =>

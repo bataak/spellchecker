@@ -5,6 +5,16 @@ import { fencedCode, inRanges, skipRanges } from "../src/spell/codeskip.ts";
 import { hasTexSyntax, looksLatex } from "../src/spell/texskip.ts";
 import { codeRanges, mergeRanges } from "../src/spell/skipranges.ts";
 
+test("a percent sign inside inline TeX verbatim leaves following prose checkable", () => {
+  const text = String.raw`\begin{document}
+Type \verb|10%| then correct this sentense. % actual comment
+\end{document}`;
+  const ranges = skipRanges(text, { latex: true });
+  assert.ok(inRanges(ranges, text.indexOf("10%")));
+  assert.ok(inRanges(ranges, text.indexOf("actual comment")));
+  assert.equal(inRanges(ranges, text.indexOf("sentense")), false);
+});
+
 function skipped(text: string, word: string): boolean {
   return inRanges(codeRanges(text), text.indexOf(word));
 }

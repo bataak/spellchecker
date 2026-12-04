@@ -10,6 +10,8 @@ import {
   findTaggedHeadword,
 } from "../src/dict/stardict.ts";
 import { parseDefinition, stripMarkup } from "../src/dict/stardictmarkup.ts";
+import { isLatinDict } from "../src/dict/stardictstore.ts";
+import { wordAt } from "../src/spell/lookup.ts";
 import {
   hasLatinHeadwords,
   openStarDict,
@@ -242,6 +244,14 @@ test("syn файлаар холбогдсон язгуураар оруулгы�
   });
   assert.equal(hasEntry(dict, "ор"), true);
   assert.equal(dict.info.synwordcount, 1);
+});
+
+test("a Latin synonym in a bilingual glossary can be looked up from the editor", async () => {
+  const dict = buildDict([["ном", "бичиг, судар"]], {
+    synonyms: [["book", "ном"]],
+  });
+  assert.equal((await defineWord(dict, "book"))[0]?.headword, "ном");
+  assert.equal(wordAt("a book", 4, isLatinDict(dict))?.word, "book");
 });
 
 function taggedDict() {

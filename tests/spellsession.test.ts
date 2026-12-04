@@ -54,6 +54,20 @@ test("computeBad: алгасах жагсаалтын үгийг тооцохг�
   assert.deepEqual(spell.computeBad("алдаа").bad, []);
 });
 
+test("ignoring a marked dash abbreviation keeps its free-standing suffix checkable", async () => {
+  const text = "МУИС–ых ых";
+  const { spell } = session(["ых"]);
+  await spell.ensureChecked(text);
+  const marks = () =>
+    spell.computeBad(text).bad.map(({ word, start }) => [word, start]);
+  assert.deepEqual(marks(), [
+    ["МУИС–ых", 0],
+    ["ых", 8],
+  ]);
+  assert.equal(addIgnored("МУИС–ых"), true);
+  assert.deepEqual(marks(), [["ых", 8]]);
+});
+
 test("ensureChecked: нэг үгийг дахин асуухгүй, clear дараа дахин асууна", async () => {
   const { spell, asked } = session([]);
   await spell.ensureChecked("үг үг");
