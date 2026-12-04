@@ -307,7 +307,7 @@ test("Ctrl+Shift+Backspace бичвэртэй хамт шүүмж ба Шүүм�
   const trigger = page.locator(".talk-trigger");
   await trigger.waitFor({ state: "visible" });
   await page.click("#editor");
-  await page.keyboard.press("Control+Shift+Backspace");
+  await page.keyboard.press("ControlOrMeta+Shift+Backspace");
   await trigger.waitFor({ state: "hidden" });
   await page.locator(".collab-comment-mark").first().waitFor({
     state: "detached",
@@ -331,7 +331,7 @@ test("хамтарч байхдаа цэвэрлэхэд шүүмж локалд
   await owner.keyboard.press("Enter");
   await owner.locator(".talk-thread", { hasText: "Хамтын шүүмж" }).waitFor();
   await owner.click("#editor");
-  await owner.keyboard.press("Control+Shift+Backspace");
+  await owner.keyboard.press("ControlOrMeta+Shift+Backspace");
   await owner.locator(".talk-trigger").waitFor({ state: "hidden" });
   assert.equal(await owner.locator(".collab-comment-mark").count(), 0);
   assert.deepEqual(errors(owner), []);
@@ -359,14 +359,14 @@ test("эзэн хуваалцсан бичвэрийг цэвэрлэхэд ас
     hasText: "Хуваалцсан бичвэрийг цэвэрлэх",
   });
   await owner.click("#editor");
-  await owner.keyboard.press("Control+Shift+Backspace");
+  await owner.keyboard.press("ControlOrMeta+Shift+Backspace");
   await dialog.waitFor({ timeout: 15000 });
   await dialog.getByRole("button", { name: "Болих" }).click();
   await dialog.waitFor({ state: "detached" });
   assert.match(await editor(owner), /нууц бичвэр/);
 
   await owner.click("#editor");
-  await owner.keyboard.press("Control+Shift+Backspace");
+  await owner.keyboard.press("ControlOrMeta+Shift+Backspace");
   await dialog.getByRole("button", { name: "Бүрмөсөн устгах" }).click();
   await until(
     () => editor(owner),

@@ -122,7 +122,12 @@ export async function startApp(): Promise<App> {
   await server.listen();
   await server.warmupRequest("/src/main.ts");
   const url = server.resolvedUrls!.local[0]!;
-  const browser = await launch();
+  const browser = await launch().catch(async (error: unknown) => {
+    await server.close();
+    rmSync(cacheDir, { recursive: true, force: true });
+    rmSync(fixtureDir, { recursive: true, force: true });
+    throw error;
+  });
   const contexts: BrowserContext[] = [];
   return {
     url,
@@ -306,3 +311,8 @@ export async function answer(page: Page, label: string): Promise<void> {
     .getByRole("button", { name: label, exact: true })
     .click();
 }
+
+const MAC = process.platform === "darwin";
+export const LINE_END = MAC ? "Meta+ArrowRight" : "End";
+export const DOC_START = MAC ? "Meta+ArrowUp" : "Control+Home";
+export const DOC_END = MAC ? "Meta+ArrowDown" : "Control+End";

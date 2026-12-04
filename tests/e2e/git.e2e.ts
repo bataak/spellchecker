@@ -10,6 +10,7 @@ import {
   startApp,
   until,
   type App,
+  LINE_END,
 } from "./harness.ts";
 import { FakeGithub } from "../helpers/fakegithub.ts";
 import { MAIN, commit, openMore, openPanel, rows } from "./gitsteps.ts";
@@ -431,7 +432,7 @@ test("татаж нэгтгэсний дараа commit бүтэлгүйдвэл
     (text) => text.includes("шинэ өөрчлөлт"),
     15000,
   );
-  await page.keyboard.press("End");
+  await page.keyboard.press(LINE_END);
   await page.keyboard.type("!");
   await commit(page, "Дахин");
   await until(

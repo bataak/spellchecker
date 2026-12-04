@@ -10,8 +10,10 @@ test("normalizeImport: кирилл үгийг зөвшөөрнө", () => {
   assert.equal(normalizeImport("ТЕГ-аас"), "ТЕГ-аас");
 });
 
-test("normalizeImport: кирилл үгт орсон хашилт хасагдана", () => {
-  assert.equal(normalizeImport("тэ'ст"), "тэст");
+test("normalizeImport: экспортолсон үгийг өөрчлөхгүй буцааж уншина", () => {
+  for (const word of ["Бат'Уул", "ACME123", "мон123", "COVID-19"])
+    assert.equal(normalizeImport(word), word);
+  assert.equal(normalizeImport("«Улаанбаатар»"), "Улаанбаатар");
 });
 
 test("normalizeImport: латин үгт хашилт хасагдахгүй", () => {
@@ -20,7 +22,7 @@ test("normalizeImport: латин үгт хашилт хасагдахгүй", (
 });
 
 test("normalizeImport: буруу оролтод null", () => {
-  for (const w of ["", "  ", "а", "x", "мон123", "test123", "юм?"]) {
+  for (const w of ["", "  ", "а", "x", "123", "юм?", "a<b", "-аас"]) {
     assert.equal(normalizeImport(w), null, JSON.stringify(w));
   }
 });
@@ -62,12 +64,11 @@ test("normalizeImport: латин үндэс ба кирилл нөхцөлтэ�
   assert.equal(normalizeImport("iPhone-ийн"), "iPhone");
   assert.equal(normalizeImport("Facebook-ээр"), "Facebook");
   assert.equal(normalizeImport("iPhoneийн"), null);
-  assert.equal(normalizeImport("COVID-19"), null);
 });
 
 test("normalizeImport: овгийн эхний үсэгтэй нэрийг хүлээн авна", () => {
-  for (const word of ["Ш.Нацагдорж", "Ж.Ш.Бат", "Д.Нацагдоржийн", "т.г"])
+  for (const word of ["Ш.Нацагдорж", "Ж.Ш.Бат", "Д.Нацагдоржийн"])
     assert.equal(normalizeImport(word), word);
-  for (const word of ["Нацагдорж.", ".Бат", "Ш..Бат"])
+  for (const word of ["Нацагдорж.", ".Бат", "Ш..Бат", "т.г"])
     assert.equal(normalizeImport(word), null, word);
 });
