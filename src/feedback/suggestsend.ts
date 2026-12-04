@@ -71,6 +71,12 @@ export function sendBlock(
   return null;
 }
 
+export function sendFailure(status: number | null): string {
+  if (status === null) return "Сүлжээний алдаа — дахин оролдоно уу";
+  if (status === 429) return "Цагийн хязгаарт хүрлээ — дараа дахин оролдоно уу";
+  return "Илгээхэд алдаа гарлаа — дахин оролдоно уу";
+}
+
 export async function postSuggestion(
   payload: SuggestPayload,
   send: typeof fetch = fetch,
