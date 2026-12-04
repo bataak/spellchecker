@@ -15,6 +15,7 @@ import type { DraftFile, TextFormat } from "../core/storage.ts";
 import { flash } from "../ui/clipboard.ts";
 import type { EditorPort, StatusPort } from "../core/ports.ts";
 
+type OpenIntent = "open" | "new" | "single-pick";
 export type OpenChoice = "new" | "open" | "keep" | "reload" | false;
 import type {
   CurrentFile,
@@ -36,7 +37,7 @@ export interface FileOpenDeps {
     hash: string,
     text: string | null,
     handle?: FileSystemFileHandle | null,
-    forceNew?: boolean,
+    intent?: OpenIntent,
   ) => Promise<OpenChoice>;
   readonly onLoaded: () => void;
 }
@@ -44,7 +45,7 @@ export interface FileOpenDeps {
 type Entry = {
   file: File;
   handle: FileSystemFileHandle | null;
-  forceNew?: boolean;
+  intent?: OpenIntent;
 };
 
 function sizeOk(
@@ -116,7 +117,7 @@ export function initFileOpen(d: FileOpenDeps): OpenEntries {
   async function openOne(
     file: File,
     handle: FileSystemFileHandle | null,
-    forceNew: boolean,
+    intent: OpenIntent,
   ): Promise<boolean> {
     if (isZip(file.name)) {
       await d.project.openZip(file);
@@ -130,11 +131,21 @@ export function initFileOpen(d: FileOpenDeps): OpenEntries {
       return true;
     }
     const { text, hash, format } = source;
-    if (!forceNew && text !== null && d.project.openExisting(file.name, text)) {
+    if (
+      intent !== "new" &&
+      text !== null &&
+      d.project.openExisting(file.name, text)
+    ) {
       opened("Нээлээ");
       return true;
     }
-    const choice = await d.prepareOpen(file.name, hash, text, handle, forceNew);
+    const choice = await d.prepareOpen(
+      file.name,
+      hash,
+      text,
+      source.handle,
+      intent,
+    );
     if (!choice) return false;
     if (choice === "open" || choice === "keep") {
       if (choice === "open" && source.handle) attachFile(current, file, source);
@@ -157,9 +168,9 @@ export function initFileOpen(d: FileOpenDeps): OpenEntries {
   }
 
   async function openAll(entries: readonly Entry[]): Promise<void> {
-    for (const { file, handle, forceNew } of entries) {
+    for (const { file, handle, intent } of entries) {
       try {
-        if (!(await openOne(file, handle, forceNew ?? false))) return;
+        if (!(await openOne(file, handle, intent ?? "open"))) return;
       } catch (error) {
         noteError(error);
         opened("Боломжгүй");
@@ -206,7 +217,11 @@ function bindPicker(
     const files = [...(openFileEl.files ?? [])];
     openFileEl.value = "";
     await openAll(
-      files.map((file) => ({ file, handle: null, forceNew: files.length > 1 })),
+      files.map((file) => ({
+        file,
+        handle: null,
+        intent: files.length === 1 ? "single-pick" : "new",
+      })),
     );
   });
 }

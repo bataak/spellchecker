@@ -45,9 +45,9 @@ export interface OpenPolicyDeps {
 async function sameEntry(
   known: FileSystemFileHandle | null,
   handle: FileSystemFileHandle | null,
-  exact: boolean,
+  handlelessMatch: boolean,
 ): Promise<boolean> {
-  if (!known || !handle) return exact;
+  if (!known || !handle) return !known && !handle && handlelessMatch;
   return known === handle || known.isSameEntry(handle).catch(() => false);
 }
 
@@ -58,22 +58,25 @@ export function createOpenPolicy({
   ask = askChoice,
   handleOf = () => null,
 }: OpenPolicyDeps): FileIODeps["prepareOpen"] {
-  return async (name, hash, text, handle = null, forceNew = false) => {
+  return async (name, hash, text, handle = null, intent = "open") => {
     const bar = slots();
     const pick = async (
       ids: readonly string[],
       exact: boolean,
     ): Promise<string | null> => {
+      const handlelessMatch =
+        exact || (intent === "single-pick" && ids.length === 1);
       for (const id of ids)
-        if (await sameEntry(handleOf(id), handle, exact)) return id;
+        if (await sameEntry(handleOf(id), handle, handlelessMatch)) return id;
       return null;
     };
-    const same = forceNew
-      ? null
-      : await pick(bar.findFiles(name, hash, text), true);
+    const same =
+      intent === "new"
+        ? null
+        : await pick(bar.findFiles(name, hash, text), true);
     const open =
       same ??
-      (forceNew || text === null
+      (intent === "new" || text === null
         ? null
         : await pick(bar.findNames(name), false));
     if (open !== null) {

@@ -13,7 +13,7 @@ import type {
   ProjectFiles,
 } from "./fileports.ts";
 import { createFileSave } from "./filesave.ts";
-import { initFileOpen, type OpenChoice } from "./fileopen.ts";
+import { initFileOpen, type FileOpenDeps } from "./fileopen.ts";
 import { watchFile } from "./filewatch.ts";
 
 export type { OfficeFiles, PdfSave, ProjectFiles } from "./fileports.ts";
@@ -27,13 +27,7 @@ export interface FileIODeps {
   readonly pdf: PdfSave;
   readonly defaultExt: () => string;
   readonly onFileOpened: (file: DraftFile | null) => void;
-  readonly prepareOpen: (
-    name: string,
-    hash: string,
-    text: string | null,
-    handle?: FileSystemFileHandle | null,
-    forceNew?: boolean,
-  ) => Promise<OpenChoice>;
+  readonly prepareOpen: FileOpenDeps["prepareOpen"];
   readonly onLoaded: () => void;
   readonly slot?: () => string;
   readonly ready?: () => Promise<boolean>;
@@ -131,7 +125,7 @@ export function initFileIO(deps: FileIODeps): FileIOControl {
         {
           file: new File([text], name, { type: "text/plain" }),
           handle: null,
-          forceNew: true,
+          intent: "new",
         },
       ]),
     forgetFile() {

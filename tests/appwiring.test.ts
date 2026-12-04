@@ -242,6 +242,32 @@ test("openPolicy: өөр хавтасны ижил нэртэй файлыг ш�
   assert.equal(await policy(same)("a.txt", "h", "t", null), "new");
 });
 
+test("only a single file picker selection can reload one handle-free namesake", async () => {
+  const bar = slots({ found: null, named: "file-1" });
+  const policy = createOpenPolicy({ slots: () => bar, hold: () => {} });
+  const open = (intent: "single-pick" | "new" | undefined) =>
+    policy("a.txt", "new", "changed", null, intent);
+  assert.equal(await open("single-pick"), "reload");
+  assert.equal(await open("new"), "new");
+  assert.equal(await open(undefined), "new");
+  const known = {} as FileSystemFileHandle;
+  assert.equal(
+    await policy("a.txt", "new", "changed", known, "single-pick"),
+    "new",
+  );
+  const withHandle = createOpenPolicy({
+    slots: () => bar,
+    hold: () => {},
+    handleOf: () => known,
+  });
+  assert.equal(
+    await withHandle("a.txt", "new", "changed", null, "single-pick"),
+    "new",
+  );
+  bar.findNames = () => ["file-1", "file-2"];
+  assert.equal(await open("single-pick"), "new");
+});
+
 test("openPolicy: хязгаарт хүрвэл мэдэгдэж false буцаана", async () => {
   globals.document = { querySelector: () => null };
   const held: string[] = [];
