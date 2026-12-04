@@ -59,3 +59,20 @@ test("хоёр таб зэрэг хадгалахад бие биеийн зас
     { "a.tex": "A", "b.tex": "B" },
   );
 });
+
+test("дахин ачаалахад нэмсэн файлын хадгалаагүй төлөв хэвээр үлдэнэ", async () => {
+  const { applyEdits } = await import("../src/project/projectedit.ts");
+  const { metaOf } = await import("../src/project/projectstate.ts");
+  const png = new Uint8Array([137, 80]);
+  const files: [string, Uint8Array][] = [
+    ["main.tex", new TextEncoder().encode("x")],
+    ["figure.png", png],
+  ];
+  const before = newState(1, "folder", "p", null, files, []);
+  before.fresh.add("figure.png");
+  before.unsynced = true;
+  const after = newState(2, "folder", "p", null, files, []);
+  applyEdits(after, metaOf(before), {});
+  assert.deepEqual([...after.fresh], ["figure.png"]);
+  assert.equal(after.unsynced, true);
+});

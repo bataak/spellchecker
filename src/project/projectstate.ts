@@ -22,6 +22,8 @@ export interface Meta {
   readonly twin?: boolean;
   readonly uid?: string;
   readonly remote?: GitRemote | null;
+  readonly fresh?: readonly string[];
+  readonly unsynced?: boolean;
 }
 
 export interface State {
@@ -73,6 +75,8 @@ export function metaOf(s: State): Meta {
     twin: s.twin,
     uid: s.uid,
     remote: s.remote,
+    fresh: [...s.fresh],
+    unsynced: s.unsynced,
   };
 }
 

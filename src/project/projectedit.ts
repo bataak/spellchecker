@@ -28,8 +28,10 @@ export function putFile(s: State, path: string, bytes: Uint8Array): void {
     const { text, crlf } = readText(bytes);
     noteEol(s, path, crlf);
     s.texts.set(path, text);
-    s.saved.set(path, text);
-    s.added.delete(path);
+    if (s.kind !== "git") {
+      s.saved.set(path, text);
+      s.added.delete(path);
+    }
   } else s.binaries.set(path, bytes);
   if (s.kind === "folder") s.fresh.add(path);
   for (const dir of parentDirs(path)) s.dirs.add(dir);
@@ -162,6 +164,10 @@ export function applyEdits(
   next.twin = meta.twin ?? false;
   next.uid = meta.uid ?? next.uid;
   next.persisted = pathRecord(edits);
+  const known = (path: string): boolean =>
+    next.texts.has(path) || next.binaries.has(path);
+  next.fresh = new Set((meta.fresh ?? []).filter(known));
+  next.unsynced = meta.unsynced ?? next.unsynced;
   next.active =
     meta.active && next.texts.has(meta.active) ? meta.active : next.main;
   recountDirty(next);

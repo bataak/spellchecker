@@ -11,6 +11,7 @@ import {
   savedToken,
 } from "../src/project/git/gitsession.ts";
 import { newState } from "../src/project/projectstate.ts";
+import { putFile } from "../src/project/projectedit.ts";
 import { AuthError, ProjectError } from "../src/core/projecterror.ts";
 import type { RepoSpec } from "../src/project/git/githost.ts";
 
@@ -78,6 +79,22 @@ test("commitState: хадгалсан token-оор commit хийж, repo-гүй 
   assert.match(repo.text("main.tex") ?? "", /Сайхан/);
   const bare = newState(2, "git", "x", null, new Map(), new Set());
   await assert.rejects(commitState(bare, "x"), ProjectError);
+});
+
+test("commitState: дусааж сольсон текст файлыг commit-д оруулна", async () => {
+  resetStorage();
+  const repo = new FakeGitlab({ "main.tex": MAIN }, HOST);
+  serve(repo, "tok");
+  const loaded = await openRepo(spec, "tok");
+  const s = newState(1, "git", loaded.name, null, loaded.files, loaded.dirs);
+  s.remote = loaded.remote;
+  putFile(
+    s,
+    "main.tex",
+    new TextEncoder().encode(MAIN.replace("Сайн", "Шинэ")),
+  );
+  assert.equal(await commitState(s, "Солив"), true);
+  assert.match(repo.text("main.tex") ?? "", /Шинэ/);
 });
 
 test("hostFor: зөвшөөрөгдөөгүй серверийг татгалзана", () => {

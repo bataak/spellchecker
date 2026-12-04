@@ -46,13 +46,16 @@ function rebaseTyped(
   for (const [path, current] of before) {
     const base = seen.get(path);
     const incoming = s.texts.get(path);
-    if (
-      current !== undefined &&
-      base !== undefined &&
-      incoming !== undefined &&
-      current !== base
-    )
+    if (current === undefined || base === undefined || current === base)
+      continue;
+    if (incoming !== undefined) {
       s.texts.set(path, rebase(base, current, incoming));
+      continue;
+    }
+    s.texts.set(path, current);
+    s.saved.delete(path);
+    s.added.add(path);
+    for (const dir of parentDirs(path)) s.dirs.add(dir);
   }
 }
 

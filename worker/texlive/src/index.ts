@@ -92,16 +92,16 @@ async function fromUpstream(
         signal: controller.signal,
       });
     } catch {
-      continue;
-    } finally {
       clearTimeout(timer);
+      continue;
     }
     if (upstream.status === 404) {
+      clearTimeout(timer);
       status = 404;
       continue;
     }
-    if (!upstream.ok) continue;
-    const checked = await asXz(upstream).catch(() => null);
+    const checked = upstream.ok ? await asXz(upstream).catch(() => null) : null;
+    clearTimeout(timer);
     if (!checked) continue;
     const length = Number(upstream.headers.get("Content-Length") ?? 0);
     const headers = new Headers({

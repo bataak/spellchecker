@@ -248,8 +248,10 @@ export function initCollab(deps: CollabDeps): Collab {
   let active: string | null = null;
   let started = false;
 
-  const save = (next: RoomEntry[]): void => {
-    rooms = next;
+  const current = (): RoomEntry[] =>
+    (rooms = parseRooms(readJson(KEYS.collabRooms)));
+  const save = (update: (list: RoomEntry[]) => RoomEntry[]): void => {
+    rooms = update(current());
     writeJson(KEYS.collabRooms, rooms);
   };
 
@@ -263,7 +265,7 @@ export function initCollab(deps: CollabDeps): Collab {
     notify: deps.notify,
     access: (room) => roomById(rooms, room)?.access ?? null,
     granted(room, token) {
-      save(withAccess(rooms, room, { kind: "m", token }));
+      save((list) => withAccess(list, room, { kind: "m", token }));
     },
     ended: (room, state) => {
       const entry = roomById(rooms, room);
@@ -289,23 +291,23 @@ export function initCollab(deps: CollabDeps): Collab {
       });
     }
     openProjectRoom(registry, projectRoom(rooms, deps));
-    const next = arrived(rooms, deps.project?.uid() ?? null);
-    if (next) save(next);
+    const uid = deps.project?.uid() ?? null;
+    if (arrived(rooms, uid)) save((list) => arrived(list, uid) ?? list);
     paint();
   };
 
   const stop = (entry: RoomEntry): void => {
     if (active === entry.room) detach();
-    save(withoutRoom(rooms, entry.room));
+    save((list) => withoutRoom(list, entry.room));
     registry.close(entry.room);
     paint();
   };
 
   const ended = endedSet(stop);
   const joinLink = async (link: InviteLink): Promise<void> => {
-    const next = await joinRoom(() => rooms, link, deps);
+    const next = await joinRoom(current, link, deps);
     if (!next) return;
-    save(next);
+    save(() => next);
     sync();
     openProjectRoom(registry, roomById(rooms, link.room));
   };
@@ -313,7 +315,7 @@ export function initCollab(deps: CollabDeps): Collab {
 
   const share = (): void =>
     openShare(rooms, deps, registry, stop, (draft) => {
-      save(withRoom(rooms, draft));
+      save((list) => withRoom(list, draft));
       sync(true);
     });
 
