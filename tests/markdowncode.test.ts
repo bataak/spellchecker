@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 
-import { parse, toHtml } from "../src/markdown.ts";
+import { parse, print, toHtml } from "../src/markdown.ts";
 
 test("кодын блок — info string-тэй мөр блокийг хаахгүй", () => {
   const blocks = parse("```python\nа\n```python\nб\n```\n\nдогол\n");
@@ -29,4 +29,40 @@ test("inline код — дотор нь backslash escape ажиллахгүй, �
   assert.equal(html("`a\\*b`"), "<code>a\\*b</code>");
   assert.equal(html("\\`энгийн\\`"), "`энгийн`");
   assert.equal(html("`нэг` ба \\*од\\*"), "<code>нэг</code> ба *од*");
+});
+
+test("кодын тайлбар хэд хэдэн үгтэй байхад дараагийн гарчгийг хадгална", () => {
+  for (const marker of ["```", "~~~"]) {
+    const info = 'js title="Жишээ код"';
+    const src = [marker + info, "**жишээ**", marker, "", "# Дүгнэлт"].join(
+      "\n",
+    );
+    const blocks = parse(src);
+    assert.deepEqual(blocks[0], {
+      type: "codeblock",
+      lang: info,
+      value: "**жишээ**",
+      line: 0,
+    });
+    assert.equal(blocks[1]?.type, "heading");
+    assert.match(toHtml(blocks), /<code>\*\*жишээ\*\*<\/code>/);
+    assert.equal(
+      toHtml(parse(print(blocks))).replace(/ data-line="\d+"/g, ""),
+      toHtml(blocks).replace(/ data-line="\d+"/g, ""),
+    );
+  }
+});
+
+test("мөрийн эхэнд гурван backtick-ээр хүрээлсэн үгийг мөр доторх кодоор харуулна", () => {
+  const blocks = parse("```жишээ```\n\n# Дүгнэлт");
+  assert.deepEqual(
+    blocks.map((block) => block.type),
+    ["paragraph", "heading"],
+  );
+  assert.match(toHtml(blocks), /<code>жишээ<\/code>/);
+});
+
+test("тильдатай кодын блокийг форматлахад тайлбар дахь backtick хадгалагдана", () => {
+  const blocks = parse("~~~ ~`жишээ`\n~~~~\n");
+  assert.deepEqual(parse(print(blocks)), blocks);
 });

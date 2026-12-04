@@ -75,12 +75,11 @@ function inlineMd(
   return out;
 }
 
-function fenceFor(value: string): string {
-  const longest =
-    value
-      .match(/`{3,}/g)
-      ?.reduce((a, b) => (b.length > a.length ? b : a), "```") ?? "```";
-  return "`".repeat(Math.max(3, longest.length + 1));
+function fenceFor(value: string, info: string): string {
+  const marker = info.includes("`") ? "~" : "`";
+  const runs = value.match(marker === "~" ? /~{3,}/g : /`{3,}/g) ?? [];
+  const longest = runs.reduce((max, run) => Math.max(max, run.length), 3);
+  return marker.repeat(longest + 1);
 }
 
 function listMd(tree: ListTree, indent: string, full: boolean): string {
@@ -183,8 +182,9 @@ function blockMd(b: Block, full: boolean, ratio = false): string {
     case "pagebreak":
       return "\\newpage";
     case "codeblock": {
-      const f = fenceFor(b.value);
-      return f + b.lang + "\n" + b.value + "\n" + f;
+      const f = fenceFor(b.value, b.lang);
+      const gap = b.lang.startsWith(f[0]!) ? " " : "";
+      return f + gap + b.lang + "\n" + b.value + "\n" + f;
     }
     case "latex":
       return b.value;
