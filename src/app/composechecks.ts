@@ -175,6 +175,7 @@ export function composeEditing(app: Scope<EditingReads, EditingGives>): void {
     editor: els.editor,
     host: els.editorWrap,
     tools: () => els.editorWrap.querySelector<HTMLElement>(".editor-tools"),
+    syncScroll: view.syncScroll,
     rangeRects: app.backdrop.rangeRects,
     offsetAtY: app.backdrop.offsetAtY,
     onRender: app.backdrop.onRender,
