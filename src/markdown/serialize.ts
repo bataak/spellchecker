@@ -85,12 +85,14 @@ function fenceFor(value: string): string {
 
 function listMd(tree: ListTree, indent: string, full: boolean): string {
   return tree.entries
-    .map(({ item, sub }, i) => {
+    .map(({ item, children }, i) => {
       const marker = tree.ordered ? `${tree.start + i}.` : "-";
       const line = indent + marker + " " + inlineOut(item, false, full);
-      if (!sub) return line;
       const inner = indent + " ".repeat(marker.length + 1);
-      return line + "\n" + listMd(sub, inner, full);
+      return [
+        line,
+        ...children.map((child) => listMd(child, inner, full)),
+      ].join("\n");
     })
     .join("\n");
 }

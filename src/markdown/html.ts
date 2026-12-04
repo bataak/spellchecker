@@ -78,8 +78,8 @@ function listHtml(tree: ListTree, at = ""): string {
     `<${tag}${startAttr}${at}>` +
     tree.entries
       .map(
-        ({ item, sub }) =>
-          `<li>${inlineHtml(item)}${sub ? listHtml(sub) : ""}</li>`,
+        ({ item, children }) =>
+          `<li>${inlineHtml(item)}${children.map((child) => listHtml(child)).join("")}</li>`,
       )
       .join("") +
     `</${tag}>`

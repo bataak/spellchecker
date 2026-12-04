@@ -23,26 +23,16 @@ interface ListNest {
   readonly total: number;
 }
 
-type ListEntry = ListTree["entries"][number];
-
 function listFits(tree: ListTree, nest: ListNest): boolean {
   const used = tree.ordered ? nest.enums : nest.bullets;
   return used < nest.perType && nest.depth < nest.total;
 }
 
-function flatEntries(tree: ListTree): ListEntry[] {
-  return tree.entries.flatMap(({ item, sub }) => [
-    { item, sub: null },
-    ...(sub ? flatEntries(sub) : []),
+function flatItems(tree: ListTree): Inline[][] {
+  return tree.entries.flatMap(({ item, children }) => [
+    item,
+    ...children.flatMap(flatItems),
   ]);
-}
-
-function fittingEntries(tree: ListTree, inner: ListNest): ListEntry[] {
-  return tree.entries.flatMap((entry) =>
-    !entry.sub || listFits(entry.sub, inner)
-      ? [entry]
-      : [{ item: entry.item, sub: null }, ...flatEntries(entry.sub)],
-  );
 }
 
 function nestedList(
@@ -63,17 +53,19 @@ function nestedList(
     bullets: nest.bullets + (tree.ordered ? 0 : 1),
     enums: nest.enums + (tree.ordered ? 1 : 0),
   };
-  const items = fittingEntries(tree, inner).map(({ item, sub }) => {
+  const renderItem = (item: Inline[]): string => {
     const text = inline(item);
     const guard = text.startsWith("[") ? "{}" : "";
-    return (
-      pad +
-      "  \\item " +
-      guard +
-      text +
-      (sub ? "\n" + nestedList(sub, inner, inline) : "")
-    );
-  });
+    return pad + "  \\item " + guard + text;
+  };
+  const items = tree.entries.flatMap(({ item, children }) => [
+    renderItem(item),
+    ...children.flatMap((child) =>
+      listFits(child, inner)
+        ? [nestedList(child, inner, inline)]
+        : flatItems(child).map(renderItem),
+    ),
+  ]);
   return (
     pad +
     "\\begin{" +

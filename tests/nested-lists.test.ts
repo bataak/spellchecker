@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { strFromU8, unzipSync } from "fflate";
 
-import { parse } from "../src/markdown.ts";
+import { parse, print, toHtml } from "../src/markdown.ts";
 import { findTemplate } from "../src/doc/templates.ts";
 import { applyTemplate } from "../src/office/apply.ts";
 import { buildDocx } from "../src/office/docx/create.ts";
@@ -82,4 +82,35 @@ test("buildOdt: дугаарласан жагсаалтын эхлэх дуга�
   )["content.xml"]!;
   assert.match(content, /<text:list-item text:start-value="3">/);
   assert.equal(content.match(/text:start-value/g)?.length, 1);
+});
+
+const MIXED = "1. Root\n   1. Required\n   - Optional\n   4. Resume\n2. End\n";
+
+test("a parent item can contain consecutive numbered and bulleted sublists", () => {
+  const blocks = parse(MIXED);
+  assert.equal(
+    toHtml(blocks),
+    '<ol data-line="0"><li>Root<ol><li>Required</li></ol><ul><li>Optional</li></ul><ol start="4"><li>Resume</li></ol></li><li>End</li></ol>',
+  );
+  assert.equal(print(blocks), MIXED);
+});
+
+test("Word preserves the bullet and the restarted numbering under one parent", () => {
+  const out = unzip(
+    buildDocx(applyTemplate(parse(MIXED), findTemplate("report")!)),
+  );
+  const document = out["word/document.xml"]!;
+  const numbering = out["word/numbering.xml"]!;
+  const ids = [...document.matchAll(/<w:numId w:val="(\d+)"\/>/g)].map(
+    (m) => m[1],
+  );
+  assert.deepEqual(ids, ["1", "2", "3", "4", "1"]);
+  assert.match(
+    numbering,
+    /<w:num w:numId="3"><w:abstractNumId w:val="1"\/><\/w:num>/,
+  );
+  assert.match(
+    numbering,
+    /<w:num w:numId="4"><w:abstractNumId w:val="2"\/><w:lvlOverride w:ilvl="1"><w:startOverride w:val="4"\/>/,
+  );
 });

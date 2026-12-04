@@ -30,7 +30,7 @@ function listXml(
     '">' +
     tree.entries
       .map(
-        ({ item, sub }, i) =>
+        ({ item, children }, i) =>
           "<text:list-item" +
           (i === 0 && tree.ordered && tree.start !== 1
             ? ' text:start-value="' + String(tree.start) + '"'
@@ -40,7 +40,7 @@ function listXml(
           '">' +
           runsXml(item, media) +
           "</text:p>" +
-          (sub ? render(sub) : "") +
+          children.map(render).join("") +
           "</text:list-item>",
       )
       .join("") +
