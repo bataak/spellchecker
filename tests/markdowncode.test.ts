@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 
-import { parse, toHtml } from "../src/markdown.ts";
+import { format, parse, parseInline, print, toHtml } from "../src/markdown.ts";
 
 test("кодын блок — info string-тэй мөр блокийг хаахгүй", () => {
   const blocks = parse("```python\nа\n```python\nб\n```\n\nдогол\n");
@@ -10,6 +10,22 @@ test("кодын блок — info string-тэй мөр блокийг хаах�
     ["codeblock", "paragraph"],
   );
   assert.equal((blocks[0] as { value: string }).value, "а\n```python\nб");
+});
+
+test("inline code preserves a literal indentation token and significant edge spaces", () => {
+  for (const [source, value] of [
+    ["`    `", "    "],
+    ["` x`", " x"],
+    ["`x `", "x "],
+    ["`  x  `", " x "],
+    ["`\tx\t`", "\tx\t"],
+  ] as const) {
+    const md = "| Token |\n| --- |\n| " + source + " |";
+    assert.deepEqual(parseInline(source), [{ type: "code", value }]);
+    const blocks = parse(md);
+    for (const out of [md, format(md), print(blocks)])
+      assert.ok(toHtml(parse(out)).includes("<code>" + value + "</code>"), out);
+  }
 });
 
 test("кодын блок — урт fence-ийг богино fence хаахгүй", () => {

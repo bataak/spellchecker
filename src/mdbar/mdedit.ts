@@ -1,6 +1,7 @@
 import { replaceRange } from "../editor/editortext.ts";
 import { minimalDiff } from "../core/textdiff.ts";
-import { lineEndAt, lineStartAt } from "../core/text.ts";
+import { splitPipes } from "../markdown/inline.ts";
+import { lineEndAt, lineStartAt, trimSpan } from "../core/text.ts";
 import { inRanges } from "../spell/codeskip.ts";
 import {
   cutsInlineCode,
@@ -178,14 +179,6 @@ function wrapped(run: number, marker: string): boolean {
 const LINE_PREFIX =
   /^[ \t]*(?:>[ \t]?)*[ \t]*(?:#{1,6}[ \t]+|[-*+][ \t]+(?:\[[ xX]\][ \t]+)?|\d+[.)][ \t]+)?/;
 
-function trimSpan(text: string, start: number, end: number): [number, number] {
-  let s = start;
-  let e = end;
-  while (s < e && /\s/.test(text[s]!)) s += 1;
-  while (e > s && /\s/.test(text[e - 1]!)) e -= 1;
-  return [s, e];
-}
-
 function spanWrapped(
   text: string,
   s: number,
@@ -231,10 +224,9 @@ function lineSpans(
   const bare = unquote(line);
   if (DIVIDER.test(bare)) return out;
   let cell = to - bare.length;
-  for (let i = cell; i <= to; i += 1) {
-    if (i < to && (text[i] !== "|" || text[i - 1] === "\\")) continue;
-    add(cell, i);
-    cell = i + 1;
+  for (const content of splitPipes(bare)) {
+    add(cell, cell + content.length);
+    cell += content.length + 1;
   }
   return out;
 }
@@ -260,7 +252,7 @@ function toggleWrapLines(
   for (let i = spans.length - 1; i >= 0; i -= 1) {
     const [a, b] = spans[i]!;
     if (!all && spanWrapped(out, a, b, marker)) continue;
-    const edit = toggleWrap(out, a, b, marker);
+    const edit = toggleSpan(out, a, b, marker);
     out = edit.text;
     first = edit.start;
     if (i === spans.length - 1) {
@@ -277,9 +269,6 @@ export function toggleWrap(
   end: number,
   marker: string,
 ): Edit {
-  const m = marker.length;
-  const ch = marker[0]!;
-
   const [s, e] = trimSpan(text, start, end);
   const picked = text.slice(s, e);
   if (
@@ -287,7 +276,19 @@ export function toggleWrap(
     (picked.includes("|") && tableRow(text, lineStartAt(text, s)))
   )
     return toggleWrapLines(text, s, e, marker);
+  return toggleSpan(text, start, end, marker);
+}
 
+function toggleSpan(
+  text: string,
+  start: number,
+  end: number,
+  marker: string,
+): Edit {
+  const m = marker.length;
+  const ch = marker[0]!;
+  const [s, e] = trimSpan(text, start, end);
+  const picked = text.slice(s, e);
   if (marker !== "`" && cutsInlineCode(text, s, e)) return { text, start, end };
   if (s === e) {
     const run = Math.min(runBefore(text, start, ch), runAfter(text, start, ch));

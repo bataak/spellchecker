@@ -314,3 +314,22 @@ test("Italic preserves arithmetic inside literal code and surrounding prose", as
   assert.equal(proseEdit.text, "*" + prose + "*");
   assert.ok(toHtml(parse(proseEdit.text)).includes("<em>" + prose + "</em>"));
 });
+
+test("formatting text with a literal pipe only affects its selected table cells", () => {
+  const cell = String.raw`east\|west`;
+  const row = "| " + cell + " | next |";
+  const start = row.indexOf(cell);
+  const bold = toggleWrap(row, start, start + cell.length, "**");
+  assert.equal(bold.text, "| **" + cell + "** | next |");
+  assert.equal(toggleWrap(bold.text, bold.start, bold.end, "**").text, row);
+
+  const code = "| `x|y` | next |";
+  assert.equal(
+    toggleWrap(code, 0, code.length, "**").text,
+    "| **`x|y`** | **next** |",
+  );
+  assert.equal(
+    toggleWrap(row, 0, row.length, "*").text,
+    "| *" + cell + "* | *next* |",
+  );
+});

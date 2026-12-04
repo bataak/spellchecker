@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { strFromU8, unzipSync } from "fflate";
 
-import { parse, toHtml } from "../src/markdown.ts";
+import { format, parse, toHtml } from "../src/markdown.ts";
 import { findTemplate } from "../src/doc/templates.ts";
 import { applyTemplate } from "../src/office/apply.ts";
 import { buildDocx } from "../src/office/docx/create.ts";
@@ -30,6 +30,29 @@ const doc = (md: string) => applyTemplate(parse(md), findTemplate("report")!);
 
 const zipped = (bytes: Uint8Array, part: string): string =>
   strFromU8(unzipSync(bytes)[part]!);
+
+test("a directory's email autolink keeps its address label and mail destination", () => {
+  const md = "| Name | Contact |\n| --- | --- |\n| Alex | <alex@example.com> |";
+  const blocks = parse(md);
+  const html = toHtml(blocks);
+  assert.match(
+    html,
+    /href="mailto:alex@example\.com"[^>]*>alex@example\.com<\/a>/,
+  );
+  assert.match(format(md), /<alex@example\.com>/);
+  assert.match(
+    toLatexBody(blocks),
+    /\\href\{mailto:alex@example\.com\}\{alex@example\.com\}/,
+  );
+  assert.match(
+    zipped(buildDocx(doc(md)), "word/_rels/document.xml.rels"),
+    /Target="mailto:alex@example\.com"/,
+  );
+  assert.match(
+    zipped(buildOdt(doc(md)), "content.xml"),
+    /xlink:href="mailto:alex@example\.com"/,
+  );
+});
 
 test("tableLook ба tableRow: .lines, .grid ба row-ийг уншина", () => {
   assert.deepEqual(tableLook(["lines"], { width: "100%", row: "1cm" }), {

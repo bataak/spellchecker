@@ -1,7 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 
-import { format, parse } from "../src/markdown.ts";
+import { format, parse, toHtml } from "../src/markdown.ts";
+import { caretInTable } from "../src/mdbar/mdcontext.ts";
 
 test("parse: ишлэлийн мөр U+2028-аар төгсвөл гацахгүй", () => {
   for (const text of [">  ", "> а ", "> а \n> б", "# г\n\n> "]) {
@@ -50,4 +51,37 @@ test("parse: код, томьёо доторх | хүснэгтийн нүдий
   }
   const [open] = parse("| `a | b |\n|---|---|\n| 1 | 2 |");
   assert.equal(open?.type === "table" && open.rows[0]?.length, 2);
+});
+
+test("a table directly following its introductory paragraph keeps its columns", () => {
+  const md = "Totals for May.\nName | Amount\n--- | ---:\nAna | 120";
+  const blocks = parse(md);
+  assert.deepEqual(
+    blocks.map((block) => block.type),
+    ["paragraph", "table"],
+  );
+  assert.match(toHtml(blocks), /<td[^>]*>120<\/td>/);
+  assert.deepEqual(
+    parse("Totals.\nA | B\n---").map((b) => b.type),
+    ["paragraph", "rule"],
+  );
+});
+
+test("a block starting after a table keeps its own pipe-bearing text", () => {
+  const table = "| Name | Count |\n| --- | --- |\n| A | 1 |\n";
+  for (const [marker, type] of [
+    ["# ", "heading"],
+    ["> ", "quote"],
+    ["- ", "list"],
+  ]) {
+    const md = table + marker + "East | West";
+    const blocks = parse(md);
+    assert.deepEqual(
+      blocks.map((b) => b.type),
+      ["table", type],
+    );
+    assert.equal(blocks[0]?.type === "table" && blocks[0].rows.length, 2);
+    assert.equal(caretInTable(md, md.length), false);
+    assert.equal(caretInTable(md, table.indexOf("A | 1")), true);
+  }
 });

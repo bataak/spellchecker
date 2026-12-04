@@ -383,11 +383,16 @@ function tokenNode(
   lifted: readonly Inline[],
 ): Inline | null {
   const inner = (src: string): Inline[] => parseInlineMasked(src, held, lifted);
-  if (m[2] !== undefined)
+  if (m[2] !== undefined) {
+    const value = unmask(m[2], held, true).replace(/\n/g, " ");
     return {
       type: "code",
-      value: unmask(m[2], held, true).replace(/\n/g, " ").trim(),
+      value:
+        value.startsWith(" ") && value.endsWith(" ") && /[^ ]/.test(value)
+          ? value.slice(1, -1)
+          : value,
     };
+  }
   const emphasis = emphasisNode(m, inner);
   if (emphasis) return emphasis;
   if (m[15] !== undefined)
@@ -398,11 +403,12 @@ function tokenNode(
     );
   if (m[13] !== undefined) return lifted[Number(m[13])] ?? null;
   if (m[12] !== undefined) {
-    const url = unmask(m[12], held);
+    const label = unmask(m[12], held);
+    const url = /^[a-z][a-z\d+.-]*:/i.test(label) ? label : "mailto:" + label;
     return {
       type: "link",
       url,
-      children: [{ type: "text", value: url }],
+      children: [{ type: "text", value: label }],
       auto: true,
     };
   }

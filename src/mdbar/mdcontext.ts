@@ -1,4 +1,4 @@
-import { isDivider, splitCells } from "../markdown/blocks.ts";
+import { tableBodyLine, tableHeader } from "../markdown/blocks.ts";
 import { escapedAt, lineStartAt, lineEndAt } from "../core/text.ts";
 import { inRanges, fencedCode } from "../spell/codeskip.ts";
 import { inlineRanges, codeRanges, mergeRanges } from "../spell/skipranges.ts";
@@ -20,18 +20,24 @@ let tableLines = new Set<number>();
 function tableLineStarts(text: string): Set<number> {
   if (text === lastTableText) return tableLines;
   const rows = new Set<number>();
-  const lines = text.split("\n").map(unquote);
+  const lines = text.split("\n").map((raw) => {
+    const prefix = QUOTED.exec(raw)?.[0] ?? "";
+    return {
+      body: raw.slice(prefix.length),
+      depth: prefix.split(">").length - 1,
+    };
+  });
   let inside = false;
   let offset = 0;
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i]!;
     const next = lines[i + 1];
     inside =
-      line.includes("|") &&
-      (inside ||
-        (next !== undefined &&
-          isDivider(next) &&
-          splitCells(next).length === splitCells(line).length));
+      (inside &&
+        line.depth === lines[i - 1]?.depth &&
+        tableBodyLine(line.body)) ||
+      (next?.depth === line.depth &&
+        tableHeader(line.body, next.body) !== null);
     if (inside) rows.add(offset);
     offset = lineEndAt(text, offset) + 1;
   }

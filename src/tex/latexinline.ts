@@ -67,7 +67,12 @@ function inlineNode(n: Inline): string {
       );
     default:
       if (!safeHref(n.url)) return inline(n.children);
-      if (n.auto) return "\\url{" + escapeUrl(n.url) + "}";
+      if (
+        n.auto &&
+        n.children[0]?.type === "text" &&
+        n.children[0].value === n.url
+      )
+        return "\\url{" + escapeUrl(n.url) + "}";
       return "\\href{" + escapeUrl(n.url) + "}{" + inline(n.children) + "}";
   }
 }

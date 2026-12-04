@@ -24,6 +24,18 @@ export function lineAt(text: string, index: number): string {
   return text.slice(lineStartAt(text, index), lineEndAt(text, index));
 }
 
+export function trimSpan(
+  text: string,
+  start: number,
+  end: number,
+): [number, number] {
+  let s = start;
+  let e = end;
+  while (s < e && /\s/.test(text[s]!)) s += 1;
+  while (e > s && /\s/.test(text[e - 1]!)) e -= 1;
+  return [s, e];
+}
+
 export function isAsciiLetter(code: number): boolean {
   return (code >= 65 && code <= 90) || (code >= 97 && code <= 122);
 }

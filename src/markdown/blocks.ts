@@ -47,12 +47,25 @@ function headingContinues(line: string | undefined): boolean {
   );
 }
 
-export function isDivider(line: string | undefined): boolean {
-  if (line === undefined || !line.includes("-")) return false;
-  const cells = splitCells(line);
+export function tableHeader(line: string, divider: string | undefined) {
+  if (!line.includes("|") || !divider?.includes("-")) return null;
+  const dividers = splitCells(divider);
+  if (
+    !dividers.length ||
+    !dividers.every((c) => /^:?-+:?$/.test(c.replace(/\s/g, "")))
+  )
+    return null;
+  const header = splitCells(line);
+  return header.length === dividers.length ? { header, dividers } : null;
+}
+
+export function tableBodyLine(line: string): boolean {
   return (
-    cells.length > 0 &&
-    cells.every((c) => /^:?-+:?$/.test(c.replace(/\s/g, "")))
+    line.includes("|") &&
+    !HEADING_RE.test(line) &&
+    !QUOTE_RE.test(line) &&
+    !BULLET_RE.test(line) &&
+    !ORDERED_RE.test(line)
   );
 }
 
@@ -111,16 +124,14 @@ function readMath(lines: readonly string[], i: number): Read | null {
 }
 
 function readTable(lines: readonly string[], start: number): Read | null {
-  const line = lines[start]!.trimEnd();
-  if (!line.includes("|") || !isDivider(lines[start + 1])) return null;
-  const header = splitCells(line);
-  const dividers = splitCells(lines[start + 1]!);
-  if (dividers.length !== header.length) return null;
+  const head = tableHeader(lines[start]!, lines[start + 1]);
+  if (!head) return null;
+  const { header, dividers } = head;
   const align = dividers.map(alignOf);
   const rule = dividers.map((cell) => cell.replace(/[^-]/g, "").length);
   const rows: Inline[][][] = [header.map(parseInline)];
   let i = start + 2;
-  while (i < lines.length && lines[i]!.includes("|")) {
+  while (i < lines.length && tableBodyLine(lines[i]!)) {
     rows.push(splitCells(lines[i]!).map(parseInline));
     i += 1;
   }
@@ -233,6 +244,7 @@ function endsParagraph(
     ORDERED_RE.test(line) ||
     QUOTE_RE.test(line) ||
     FENCE_RE.test(line) ||
+    (i > start && tableHeader(line, lines[i + 1]) !== null) ||
     (i > start && MATH_RE.test(line) && displayMath(lines, i) !== null) ||
     (DIV_OPEN.test(line) && divEnd(lines, i) >= 0)
   );

@@ -40,6 +40,17 @@ function inlineOut(
   return inlineMd(nodes, cell, true);
 }
 
+function codeSpan(value: string): string {
+  const ticks = "`".repeat((value.match(/`+/g)?.[0]?.length ?? 0) + 1);
+  const pad =
+    value.startsWith("`") ||
+    value.endsWith("`") ||
+    (value.startsWith(" ") && value.endsWith(" ") && /[^ ]/.test(value))
+      ? " "
+      : "";
+  return ticks + pad + value + pad + ticks;
+}
+
 function inlineMd(
   nodes: readonly Inline[],
   cell: boolean,
@@ -48,11 +59,8 @@ function inlineMd(
   let out = "";
   for (const n of nodes) {
     if (n.type === "text") out += escapeText(n.value, cell, full);
-    else if (n.type === "code") {
-      const ticks = "`".repeat((n.value.match(/`+/g)?.[0]?.length ?? 0) + 1);
-      const pad = n.value.startsWith("`") || n.value.endsWith("`") ? " " : "";
-      out += ticks + pad + n.value + pad + ticks;
-    } else if (n.type === "math") out += mathSource(n.open, n.value);
+    else if (n.type === "code") out += codeSpan(n.value);
+    else if (n.type === "math") out += mathSource(n.open, n.value);
     else if (n.type === "blank") out += "_".repeat(n.width);
     else if (n.type === "softbreak") out += "\n";
     else if (n.type === "break") out += "\\\n";
@@ -62,7 +70,8 @@ function inlineMd(
     else if (n.type === "del") out += `~~${inlineMd(n.children, cell, full)}~~`;
     else if (n.type === "image")
       out += `![${escapeText(n.alt, cell, full)}](${n.src})${imageAttrs(n)}`;
-    else if (n.auto) out += `<${n.url}>`;
+    else if (n.auto)
+      out += `<${n.children[0]?.type === "text" ? n.children[0].value : n.url}>`;
     else out += `[${inlineMd(n.children, cell, full)}](${n.url})`;
   }
   return out;
