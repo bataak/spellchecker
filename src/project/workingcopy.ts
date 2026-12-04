@@ -18,6 +18,7 @@ function placeRemoteFile(s: State, path: string, bytes: Uint8Array): void {
     noteFormat(s, path, read);
     s.texts.set(path, text);
     s.saved.set(path, text);
+    s.added.delete(path);
   } else s.binaries.set(path, bytes);
   for (const dir of parentDirs(path)) s.dirs.add(dir);
 }
@@ -34,7 +35,9 @@ function applyPulled(
   s: State,
   pulled: ReadonlyMap<string, Uint8Array | null>,
 ): void {
-  for (const [path, bytes] of pulled) if (bytes === null) dropEntries(s, path);
+  for (const [path, bytes] of pulled)
+    if (bytes === null && (s.texts.has(path) || s.binaries.has(path)))
+      dropEntries(s, path);
   for (const [path, bytes] of pulled)
     if (bytes !== null) placeRemoteFile(s, path, bytes);
 }

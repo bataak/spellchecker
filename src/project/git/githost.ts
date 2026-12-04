@@ -157,10 +157,7 @@ export function cleanHost(host: string, provider: Provider): string {
 }
 
 function splitUrl(input: string): { origin: string | null; rest: string } {
-  const text = input
-    .trim()
-    .replace(/\.git$/, "")
-    .replace(/\/+$/, "");
+  const text = input.trim();
   const url = /^(https?:\/\/[^/\s]+)\/(.+)$/.exec(text);
   if (url) return { origin: url[1]!, rest: url[2]! };
   const bare = /^((?:www\.)?(?:github|gitlab)\.com)\/(.+)$/.exec(text);
@@ -203,23 +200,29 @@ export function parseRepo(
   options: { branch?: string; dir?: string } = {},
 ): RepoSpec {
   const { origin, rest } = splitUrl(input);
-  const marker = provider === "gitlab" ? "/-/tree/" : "/tree/";
-  const at = rest.indexOf(marker);
-  const path = at === -1 ? rest : rest.slice(0, at);
+  const path = rest.split(/[?#]/, 1)[0]!.split("/").filter(Boolean);
+  const treeAt =
+    provider === "github"
+      ? path[2] === "tree"
+        ? 2
+        : -1
+      : path.findIndex(
+          (part, i) => i >= 2 && part === "-" && path[i + 1] === "tree",
+        );
+  const parts = treeAt < 0 ? path : path.slice(0, treeAt);
+  if (treeAt < 0 && parts.length)
+    parts[parts.length - 1] = parts[parts.length - 1]!.replace(/\.git$/, "");
   let tail: string[];
   try {
     tail =
-      at === -1
+      treeAt < 0
         ? []
-        : rest
-            .slice(at + marker.length)
-            .split(/[?#]/, 1)[0]!
-            .split("/")
+        : path
+            .slice(treeAt + (provider === "github" ? 1 : 2))
             .map(decodeURIComponent);
   } catch {
     throw new ProjectError("Repo холбоос буруу байна");
   }
-  const parts = path.split("/").filter(Boolean);
   const valid =
     parts.every((part) => SEGMENT.test(part)) &&
     (provider === "gitlab" ? parts.length >= 2 : parts.length === 2);

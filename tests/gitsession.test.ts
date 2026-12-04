@@ -221,3 +221,23 @@ test("a pasted tree URL resolves a branch containing slashes", async () => {
   assert.equal(result.remote.dir, "my thesis");
   assert.equal(result.files[0]?.[0], "main.tex");
 });
+
+test("the remembered repository reopens an inferred multi-segment branch", async () => {
+  resetStorage();
+  const repo = new FakeGitlab({ "paper/main.tex": MAIN }, HOST);
+  repo.branches.set("topic/layout", repo.branches.get("main")!);
+  serve(repo, "tok");
+  const first = await openRepo(
+    parseRepo(
+      "gitlab",
+      HOST + "/" + GITLAB_PROJECT + "/-/tree/topic/layout/paper",
+    ),
+    "tok",
+  );
+  const remembered = lastRepo();
+  const second = await openRepo(
+    parseRepo(remembered.provider, remembered.repo, remembered),
+    "tok",
+  );
+  assert.deepEqual(second.remote, first.remote);
+});

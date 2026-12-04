@@ -67,6 +67,14 @@ export function moveEntries(s: State, from: string, target: string): void {
   );
   for (const dir of parentDirs(target)) s.dirs.add(dir);
   retype(s, target);
+  if (s.remote) {
+    for (const path of s.texts.keys()) {
+      if (within(path, target) && Object.hasOwn(s.remote.files, path)) {
+        s.saved.delete(path);
+        s.added.add(path);
+      }
+    }
+  }
   if (s.main) s.main = movedPath(s.main, from, target) ?? s.main;
   if (s.active) s.active = movedPath(s.active, from, target) ?? s.active;
   if (s.main && !s.texts.has(s.main)) s.main = findMain(s.texts);

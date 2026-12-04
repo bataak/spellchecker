@@ -208,13 +208,13 @@ export async function planChanges(
   const writes: [string, Uint8Array][] = [];
   const texts = new Map<string, string>();
   for (const [path, text] of copy.texts) {
-    const unchanged =
-      ownValue(remote.files, path) !== undefined &&
-      !copy.added(path) &&
-      copy.saved(path) === text;
-    if (unchanged) continue;
-    writes.push([path, copy.encode(path, text)]);
+    const known = ownValue(remote.files, path);
+    if (known && !copy.added(path) && copy.saved(path) === text) continue;
+    const bytes = copy.encode(path, text);
     texts.set(path, text);
+    if (known && copy.added(path) && (await gitBlobSha(bytes)) === known.sha)
+      continue;
+    writes.push([path, bytes]);
   }
   for (const [path, bytes] of copy.binaries) {
     const known = ownValue(remote.files, path);
@@ -376,7 +376,10 @@ export async function commitChanges(
   resolve?: Resolver,
 ): Promise<CommitOutcome | null> {
   let plan = await planChanges(copy, remote);
-  if (!plan.writes.length && !plan.deletes.length) return null;
+  if (!plan.writes.length && !plan.deletes.length) {
+    if (plan.texts.size) copy.apply({ remote, committed: plan });
+    return null;
+  }
   const head = await api.head(remote.branch);
   let base = remote;
   const pulled = head !== remote.head;
@@ -385,8 +388,10 @@ export async function commitChanges(
     copy.apply(change);
     base = change.remote;
     plan = await planChanges(copy, base);
-    if (!plan.writes.length && !plan.deletes.length)
+    if (!plan.writes.length && !plan.deletes.length) {
+      if (plan.texts.size) copy.apply({ remote: base, committed: plan });
       return { remote: base, pulled, committed: false };
+    }
   }
   const shas = await inBatches(plan.writes, ([, bytes]) => gitBlobSha(bytes));
   const done = await api.commit({

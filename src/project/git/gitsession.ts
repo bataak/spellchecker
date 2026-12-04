@@ -172,8 +172,8 @@ export async function openRepo(
   writeJson(KEYS.gitRepo, {
     provider: spec.provider,
     repo: spec.project,
-    branch: spec.branch ?? "",
-    dir: spec.dir,
+    branch: spec.branch ? loaded.remote.branch : "",
+    dir: loaded.remote.dir,
   });
   return loaded;
 }
