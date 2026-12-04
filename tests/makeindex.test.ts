@@ -106,3 +106,36 @@ test("ижил түлхүүртэй бичлэгийг харагдах бичв
     "\\begin{theindex}\n\n  \\item x, 1\n  \\item y, 2\n\n\\end{theindex}\n",
   );
 });
+
+test("нийлмэл хуудасны дугаарыг хэсгээр нь эрэмбэлж, нэг бүлэг дотор муж үүсгэнэ", () => {
+  const idx = String.raw`\indexentry{chapter}{10-1}
+\indexentry{chapter}{3-11}
+\indexentry{chapter}{3-9}
+\indexentry{chapter}{3-10}
+\indexentry{chapter}{4-11}
+\indexentry{chapter}{4-12}
+\indexentry{explicit|(textbf}{3-9}
+\indexentry{explicit|)}{3-12}
+\indexentry{explicit}{4-1}
+\indexentry{parts}{2-1-3}
+\indexentry{parts}{2-1-1}
+\indexentry{parts}{2-2-4}
+\indexentry{parts}{2-1-2}
+\indexentry{parts}{2}`;
+  const items = makeIndex(idx)
+    .split("\n")
+    .filter((line) => line.includes("\\item"));
+  assert.deepEqual(items, [
+    "  \\item chapter, 3-9--3-11, 4-11, 4-12, 10-1",
+    "  \\item explicit, \\textbf{3-9--3-12}, 4-1",
+    "  \\item parts, 2, 2-1-1--2-1-3, 2-2-4",
+  ]);
+});
+
+test("жижиг ба том ром хуудасны тусдаа дугаарлалтыг нэг муж болгохгүй", () => {
+  const idx = String.raw`\indexentry{term}{i}
+\indexentry{term}{II}
+\indexentry{term}{III}
+\indexentry{term}{4}`;
+  assert.ok(makeIndex(idx).includes("\\item term, i, II, III, 4"));
+});

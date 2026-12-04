@@ -8,11 +8,11 @@ export interface PageRef {
   readonly range: RangeMark;
 }
 
-const PAGE_KIND = { roman: 0, arabic: 1, other: 2 };
+const PAGE_KIND = { romanLower: 0, romanUpper: 1, arabic: 2, other: 3 };
 
 interface PageValue {
   readonly kind: number;
-  readonly value: number;
+  readonly fields: readonly number[];
 }
 
 const IMPLICIT_RANGE = 3;
@@ -41,25 +41,33 @@ function romanValue(page: string): number | null {
 }
 
 function pageValue(page: string): PageValue {
-  if (/^\d+$/.test(page))
-    return { kind: PAGE_KIND.arabic, value: Number(page) };
+  if (/^\d+(?:-\d+)*$/.test(page))
+    return { kind: PAGE_KIND.arabic, fields: page.split("-").map(Number) };
   const roman = romanValue(page);
-  return roman === null
-    ? { kind: PAGE_KIND.other, value: 0 }
-    : { kind: PAGE_KIND.roman, value: roman };
+  if (roman === null) return { kind: PAGE_KIND.other, fields: [] };
+  const kind =
+    page === page.toLowerCase() ? PAGE_KIND.romanLower : PAGE_KIND.romanUpper;
+  return { kind, fields: [roman] };
 }
 
 function comparePages(a: PageRef, b: PageRef): number {
   const [x, y] = [pageValue(a.page), pageValue(b.page)];
-  return (
-    x.kind - y.kind || x.value - y.value || compareMongolian(a.page, b.page)
-  );
+  if (x.kind !== y.kind) return x.kind - y.kind;
+  for (let at = 0; at < Math.min(x.fields.length, y.fields.length); at += 1) {
+    const delta = x.fields[at]! - y.fields[at]!;
+    if (delta) return delta;
+  }
+  return x.fields.length - y.fields.length || compareMongolian(a.page, b.page);
 }
 
 function successive(a: PageRef, b: PageRef): boolean {
   const [x, y] = [pageValue(a.page), pageValue(b.page)];
+  if (x.kind !== y.kind || x.kind === PAGE_KIND.other) return false;
+  const last = x.fields.length - 1;
   return (
-    x.kind === y.kind && x.kind !== PAGE_KIND.other && y.value === x.value + 1
+    x.fields.length === y.fields.length &&
+    x.fields.slice(0, last).every((field, at) => field === y.fields[at]) &&
+    y.fields[last] === x.fields[last]! + 1
   );
 }
 
