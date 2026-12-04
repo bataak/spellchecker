@@ -59,9 +59,11 @@ function listXml(
       '"/></w:numPr>';
     return tree.entries
       .map(
-        ({ item, sub }) =>
+        ({ item, children }) =>
           paraXml(styled(block.style, numPr), runsXml(item, body, false)) +
-          (sub ? render(sub, Math.min(level + 1, LIST_LEVELS - 1)) : ""),
+          children
+            .map((child) => render(child, Math.min(level + 1, LIST_LEVELS - 1)))
+            .join(""),
       )
       .join("");
   };

@@ -85,10 +85,10 @@ function blockHtml(block: IrBlock, doc: DocIr, images: ImageSet): string {
           ">" +
           tree.entries
             .map(
-              ({ item, sub }) =>
+              ({ item, children }) =>
                 "<li>" +
                 para(block.style, item, images) +
-                (sub ? render(sub) : "") +
+                children.map(render).join("") +
                 "</li>",
             )
             .join("") +

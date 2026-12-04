@@ -150,7 +150,7 @@ export function blockImages(
 export interface ListTree<T = Inline[]> {
   ordered: boolean;
   start: number;
-  entries: { item: T; sub: ListTree<T> | null }[];
+  entries: { item: T; children: ListTree<T>[] }[];
 }
 
 export function listTree<T>(list: {
@@ -170,13 +170,17 @@ export function listTree<T>(list: {
     const depth = Math.min(level?.depth ?? 0, stack.length);
     while (stack.length > depth + 1) stack.pop();
     let tree = stack.at(-1)!;
-    const parent = tree.entries.at(-1);
-    if (stack.length === depth && level && parent) {
-      parent.sub = { ordered: level.ordered, start: level.start, entries: [] };
-      tree = parent.sub;
-      stack.push(tree);
+    const parent = stack[depth - 1]?.entries.at(-1);
+    if (
+      parent &&
+      level &&
+      (stack.length === depth || tree.ordered !== level.ordered)
+    ) {
+      tree = { ordered: level.ordered, start: level.start, entries: [] };
+      parent.children.push(tree);
+      stack[depth] = tree;
     }
-    tree.entries.push({ item, sub: null });
+    tree.entries.push({ item, children: [] });
   });
   return root;
 }
