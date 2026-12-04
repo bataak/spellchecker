@@ -32,6 +32,18 @@ test("latexRanges: verbatim дотор байгаа \\begin{document}-ийг т�
   assert.equal(skipped(text, "Intro"), false);
 });
 
+test("latexRanges: beamer слайдын гарчиг, дэд гарчиг, блокийн гарчгийг шалгана", () => {
+  const text = doc(
+    "\\begin{frame}[fragile]{Гарчигг}{Дэдд}\n" +
+      "\\begin{block}{Алдаатй}\nБичвэр\n\\end{block}\n" +
+      "\\begin{tabular}{ll}а & б\\end{tabular}\n\\end{frame}",
+  );
+  for (const word of ["Гарчигг", "Дэдд", "Алдаатй", "Бичвэр"])
+    assert.equal(skipped(text, word), false, word);
+  for (const word of ["frame", "fragile", "block", "tabular", "ll"])
+    assert.equal(skipped(text, word), true, word);
+});
+
 test("looksLatex: Markdown доторх ```latex жишээ бичвэрийг TeX болгохгүй", () => {
   const text =
     "# Headng\n\n```latex\n\\documentclass{article}\n\\begin{document}\nHi\n\\end{document}\n```\n\nFinal sentense.\n";

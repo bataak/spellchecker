@@ -23,7 +23,7 @@ const MATH_BLOCK = new RegExp(
 );
 
 const LATEX_COMMAND =
-  /\\(?:begin|end)\{[^}\n]*\}(?:\{[^}\n]*\}|\[[^\]\n]*\])*|\\[A-Za-z]+\*?/g;
+  /\\begin\{(?:frame|(?:alert|example)?block)\}(?:\[[^\]\n]*\]|<[^>\n]*>)*|\\(?:begin|end)\{[^}\n]*\}(?:\{[^}\n]*\}|\[[^\]\n]*\])*|\\[A-Za-z]+\*?/g;
 
 function mathPattern(opener: string): RegExp {
   return new RegExp(
