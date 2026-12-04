@@ -82,6 +82,19 @@ test("sameFile: нэр ба байтын hash, эсвэл хадгалсан б�
   );
 });
 
+test("a text slot reloaded from disk uses its latest saved contents", () => {
+  const first = "first";
+  const second = "second";
+  const originalHash = bytesSum(new TextEncoder().encode(first));
+  const opened = addSlot([], "file-1", "notes.txt", originalHash);
+  const [reloaded] = markSlotSaved(opened, "file-1", textSum(second), false);
+  assert.ok(reloaded);
+  assert.equal(sameFile(reloaded, "notes.txt", originalHash, first), false);
+  assert.equal(sameFile(reloaded, "notes.txt", "", second), true);
+  assert.equal(sameFile(opened[0]!, "notes.txt", originalHash, first), true);
+  assert.equal(sameFile(reloaded, "notes.txt", originalHash, null), true);
+});
+
 test("parseSlots: hash-ийг хадгална", () => {
   assert.deepEqual(
     parseSlots(

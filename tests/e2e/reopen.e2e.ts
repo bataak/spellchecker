@@ -41,6 +41,11 @@ test("дискэн дээр өөрчлөгдсөн файлыг дахин нэ�
   assert.equal(await editor(page), "ШИНЭ агуулга");
   assert.equal(await fileCount(page), 1);
 
+  writeFileSync(path, "ХУУЧИН агуулга");
+  await openFile(page, path);
+  assert.equal(await editor(page), "ХУУЧИН агуулга");
+  assert.equal(await fileCount(page), 1);
+
   await typeAtEnd(page, " засвар");
   writeFileSync(path, "ГУРАВ дахь агуулга");
   await openFile(page, path);
@@ -49,7 +54,7 @@ test("дискэн дээр өөрчлөгдсөн файлыг дахин нэ�
     .waitFor();
   await answer(page, "Болих");
   await page.waitForTimeout(400);
-  assert.equal(await editor(page), "ШИНЭ агуулга засвар");
+  assert.equal(await editor(page), "ХУУЧИН агуулга засвар");
 
   await openFile(page, path);
   await answer(page, "Дахин дуудах");

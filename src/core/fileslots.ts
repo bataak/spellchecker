@@ -58,12 +58,8 @@ export function sameFile(
   text: string | null,
 ): boolean {
   if (slot.name !== name) return false;
-  if (slot.hash === hash) return true;
-  return (
-    text !== null &&
-    slot.sum !== null &&
-    slot.sum === textSum(text.replace(/\r\n?/g, "\n"))
-  );
+  if (text === null || slot.sum === null) return slot.hash === hash;
+  return slot.sum === textSum(text.replace(/\r\n?/g, "\n"));
 }
 
 export function parseSlots(raw: string | null): FileSlot[] {
