@@ -1,7 +1,16 @@
+import { withoutLinkTargets } from "../markdown/inline.ts";
 import { caretSpotAt } from "../editor/backdropgeom.ts";
 
-const WORD_CHAR = /[\p{L}\p{N}]/u;
-const WORDS = /[\p{L}\p{N}]+/gu;
+const WORDS = /[\p{L}\p{N}][\p{L}\p{N}\p{M}]*/gu;
+
+function wordAtCaret(node: Node, offset: number): RegExpExecArray | null {
+  if (!(node instanceof Text)) return null;
+  for (const match of node.data.matchAll(WORDS)) {
+    if (match.index > offset) break;
+    if (offset <= match.index + match[0].length) return match;
+  }
+  return null;
+}
 
 export function lineOffset(text: string, line: number): number {
   let at = 0;
@@ -171,26 +180,20 @@ export function createHtmlSync(
     const from = lineOffset(text, startLine);
     const to = next ? lineOffset(text, Number(next.dataset.line)) : text.length;
 
-    let word = "";
-    let wordStart = spot.offset;
-    if (spot.node instanceof Text) {
-      const data = spot.node.data;
-      let a = spot.offset;
-      let b = spot.offset;
-      while (a > 0 && WORD_CHAR.test(data[a - 1]!)) a--;
-      while (b < data.length && WORD_CHAR.test(data[b]!)) b++;
-      word = data.slice(a, b).toLowerCase();
-      wordStart = a;
-    }
-    if (!word) {
+    const token = wordAtCaret(spot.node, spot.offset);
+    if (!token) {
       jump(from, from);
       return;
     }
+    const word = token[0].toLowerCase();
     const range = document.createRange();
     range.setStart(block, 0);
-    range.setEnd(spot.node, wordStart);
+    range.setEnd(spot.node, token.index);
+    const source = text.slice(from, to);
     const hit = nthWordHit(
-      text.slice(from, to),
+      block.matches("pre, .math, .md-meta")
+        ? source
+        : withoutLinkTargets(source),
       word,
       countWord(range.toString(), word),
     );
