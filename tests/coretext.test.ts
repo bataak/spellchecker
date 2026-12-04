@@ -32,3 +32,8 @@ test("charCount: эможи, нийлмэл эможиг нэг тэмдэгт �
   assert.equal(charCount("ном дэвтэр"), 10);
   assert.equal(charCount(""), 0);
 });
+
+test("lineStartAt: бичвэрийн эхэнд шинэ мөр байсан ч 0 буцаана", () => {
+  assert.equal(lineStartAt("\nab", 0), 0);
+  assert.equal(lineStartAt("\nab", 1), 1);
+});
