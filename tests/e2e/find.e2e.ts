@@ -120,6 +120,47 @@ test("⌘/Ctrl+F хайж, олдцоор гүйлгэж, нэгийг ба бү
   await context.close();
 });
 
+test("rapid Find Next and Previous keep the selected result in view", async () => {
+  const context = await app.context();
+  const page = await context.newPage();
+  await page.goto(app.url, { waitUntil: "domcontentloaded" });
+  await ready(page);
+  await chooseSlot(page, "Судалгаа");
+  const text = TEXT.split("\n")
+    .map((line, i) => (i === 5 || i === 55 ? line + " зорилт" : line))
+    .join("\n");
+  await page.fill("#editor", text);
+  await page.locator("#editor").evaluate((el: HTMLTextAreaElement) => {
+    el.setSelectionRange(0, 0);
+    el.scrollTop = 0;
+  });
+  await page.keyboard.press("ControlOrMeta+f");
+  await page.getByPlaceholder("Хайх").fill("зорилт");
+  await page.waitForSelector(".find-mark.is-current");
+  const state = await page.evaluate(async () => {
+    const editor = document.querySelector<HTMLTextAreaElement>("#editor")!;
+    document.querySelector<HTMLButtonElement>(".find-next")!.click();
+    const next = editor.selectionStart;
+    document.querySelector<HTMLButtonElement>(".find-prev")!.click();
+    await new Promise(requestAnimationFrame);
+    await new Promise(requestAnimationFrame);
+    const current = document
+      .querySelector(".find-mark.is-current")
+      ?.getBoundingClientRect();
+    const box = editor.getBoundingClientRect();
+    return {
+      next,
+      previous: editor.selectionStart,
+      visible:
+        !!current && current.top >= box.top && current.bottom <= box.bottom,
+    };
+  });
+  assert.equal(state.next, text.lastIndexOf("зорилт"));
+  assert.equal(state.previous, text.indexOf("зорилт"));
+  assert.equal(state.visible, true);
+  await context.close();
+});
+
 test("курсороос хайж, бүтэн үгээр ялгаж, хаахад анхны байрлалдаа буцна", async () => {
   const context = await app.context();
   const page = await context.newPage();

@@ -27,6 +27,7 @@ export interface FindBarDeps {
   readonly editor: HTMLTextAreaElement;
   readonly host: HTMLElement;
   readonly tools: () => HTMLElement | null;
+  readonly syncScroll: () => void;
   readonly rangeRects: (start: number, end: number) => DOMRect[];
   readonly offsetAtY: (y: number) => number | null;
   readonly onRender: (listener: () => void) => () => void;
@@ -210,6 +211,7 @@ function revealMatch(
   const { editor } = deps;
   if (!match) return;
   editor.setSelectionRange(match.from, match.to, "forward");
+  deps.syncScroll();
   const rect = deps.rangeRects(match.from, match.to)[0];
   if (!rect) return;
   const cover = bar.hidden ? null : bar.getBoundingClientRect();
