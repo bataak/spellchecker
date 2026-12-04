@@ -138,3 +138,57 @@ test("previewsync: markdown дээр давхар товшиход зураг, �
   assert.deepEqual(calls, ["from:3"]);
   sync.destroy();
 });
+
+test("preview jumps past hidden link targets while counting visible labels and code", async () => {
+  const { createHtmlSync } = await import("../src/preview/htmlsync.ts");
+  const { parse, toHtml } = await import("../src/markdown.ts");
+  const area = document.querySelector<HTMLTextAreaElement>("#ed")!;
+  const body = document.querySelector<HTMLElement>("#body")!;
+  const sync = createHtmlSync(
+    body,
+    area,
+    () => 0,
+    (start, end) => area.setSelectionRange(start, end),
+  );
+  const textType = Object.getPrototypeOf(
+    document.createTextNode(""),
+  ).constructor;
+  const oldText = Object.getOwnPropertyDescriptor(globalThis, "Text");
+  Object.defineProperty(globalThis, "Text", {
+    value: textType,
+    configurable: true,
+  });
+  try {
+    for (const prefix of [
+      "Read [notes](guide.md), then **guide**.",
+      "Read [guide](guide.md), then **guide**.",
+      "Try `[x](guide.md)`, [notes](a_(guide).md), then **guide**.",
+      String.raw`Literal \[notes](guide.md), [notes](guide.md), then **guide**.`,
+      "> ~~~\n> [notes](guide.md)\n> ~~~\n> [notes](guide.md), then **guide**.",
+      "Unmatched ` and [notes](guide.md), then **guide**.",
+      String.raw`Escaped [notes](guide\(draft.md), then **guide**.`,
+      "See <https://example.org/guide>, [notes](guide.md), then **guide**.",
+    ]) {
+      const source = prefix + " Another guide.";
+      area.value = source;
+      body.innerHTML = toHtml(parse(source));
+      const node = body.querySelector("strong")!.firstChild!;
+      Object.defineProperty(document, "caretPositionFromPoint", {
+        configurable: true,
+        value: () => ({ offsetNode: node, offset: 2 }),
+      });
+      sync.jumpFrom(0, 0);
+      const want = source.indexOf("**guide**") + 2;
+      assert.deepEqual(
+        [area.selectionStart, area.selectionEnd],
+        [want, want + 5],
+        source,
+      );
+    }
+  } finally {
+    Reflect.deleteProperty(document, "caretPositionFromPoint");
+    if (oldText) Object.defineProperty(globalThis, "Text", oldText);
+    else Reflect.deleteProperty(globalThis, "Text");
+    sync.destroy();
+  }
+});

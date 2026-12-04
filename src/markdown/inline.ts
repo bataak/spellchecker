@@ -2,6 +2,7 @@ import { dollarMath } from "../spell/skipranges.ts";
 import { type Inline } from "./ast.ts";
 import { parseAttrs } from "./attrs.ts";
 import { type MathOpen } from "./texlogo.ts";
+import { closesFence, FENCE_RE } from "./fences.ts";
 
 const HOLD = "\u0001";
 
@@ -82,14 +83,16 @@ function closingRun(src: string, from: number, width: number): number {
   return -1;
 }
 
-function mask(src: string, held: string[]): string {
+function mask(src: string, held: string[] | null): string {
   let out = "";
   let i = 0;
   while (i < src.length) {
     const ch = src[i]!;
     if (ch === "\\" && ESCAPABLE.includes(src[i + 1] ?? "\n")) {
-      held.push(src[i + 1]!);
-      out += HOLD + (held.length - 1) + HOLD;
+      if (held) {
+        held.push(src[i + 1]!);
+        out += HOLD + (held.length - 1) + HOLD;
+      } else out += "..";
       i += 2;
       continue;
     }
@@ -102,7 +105,8 @@ function mask(src: string, held: string[]): string {
     while (src[open] === "`") open++;
     const close = closingRun(src, open, open - i);
     const end = close < 0 ? open : close + open - i;
-    out += src.slice(i, end);
+    const literal = src.slice(i, end);
+    out += held ? literal : literal.replace(/[[\]]/g, ".");
     i = end;
   }
   return out;
@@ -197,6 +201,39 @@ const wordBound = (pattern: string): string =>
 const LINK = "\\[([^\\]]*)\\]\\(((?:[^()\\s]|\\([^()\\s]*\\))*)\\)";
 const IMAGE =
   "!\\[([^\\]]*)\\]\\(((?:[^()\\s]|\\([^()\\s]*\\))+)\\)(?:\\{([^{}]*)\\})?";
+const LINK_OR_IMAGE = new RegExp(IMAGE + "|" + LINK, "g");
+
+function hideFences(src: string): string {
+  if (!src.includes("```") && !src.includes("~~~")) return src;
+  let fence = "";
+  return src.replace(/[^\n]+/g, (line) => {
+    const content = line.replace(/^(?:[ \t]*>[ \t]?)+/, "");
+    if (fence) {
+      if (closesFence(content, fence)) fence = "";
+    } else {
+      const open = FENCE_RE.exec(content);
+      if (!open) return line;
+      fence = open[1]!;
+    }
+    return " ".repeat(line.length);
+  });
+}
+
+export function withoutLinkTargets(src: string): string {
+  if (!src.includes("](")) return src;
+  const syntax = maskBrackets(mask(liftSpans(hideFences(src), [], true), null));
+  const parts: string[] = [];
+  let from = 0;
+  for (const match of syntax.matchAll(LINK_OR_IMAGE)) {
+    const label = match[4];
+    const start = match.index + (label === undefined ? 0 : 1 + label.length);
+    const end = match.index + match[0].length;
+    parts.push(src.slice(from, start), " ".repeat(end - start));
+    from = end;
+  }
+  return parts.join("") + src.slice(from);
+}
+
 const NEVER = (pattern: string): string => pattern.replace("\\[", "\\[(?!)");
 
 interface Span {
@@ -466,11 +503,14 @@ function liftSpan(match: RegExpExecArray, lifted: Inline[]): string {
   return MATH_HOLD + (lifted.length - 1) + MATH_HOLD;
 }
 
-function liftSpans(src: string, lifted: Inline[]): string {
+function liftSpans(src: string, lifted: Inline[], keepOffsets = false): string {
   let out = "";
   let from = 0;
   for (const match of spansOf(src, MATH)) {
-    out += src.slice(from, match.index) + liftSpan(match, lifted);
+    const span = liftSpan(match, lifted);
+    out +=
+      src.slice(from, match.index) +
+      (keepOffsets && span !== match[0] ? ".".repeat(match[0].length) : span);
     from = match.index + match[0].length;
   }
   return out + src.slice(from);

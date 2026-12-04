@@ -437,3 +437,21 @@ test("харагдац дээр байхад дахин ачаалахад бу�
   assert.equal(await shown(page, ".preview-panel"), false);
   assert.deepEqual(errors(page), []);
 });
+
+test("double-clicking a Unicode word in Markdown preview selects the entire source word", async () => {
+  const page = await openPage(app, await app.context());
+  await page.setViewportSize({ width: 1920, height: 900 });
+  await chooseSlot(page, "Тайлан");
+  const editor = page.locator("#editor");
+  for (const word of ["баи\u0306шин", "𐐀𐐁𐐂"]) {
+    const source = word + " / **" + word + "**.";
+    await editor.fill(source);
+    await page.locator(".preview-body strong", { hasText: word }).dblclick();
+    const selection = await editor.evaluate((area: HTMLTextAreaElement) => [
+      area.selectionStart,
+      area.selectionEnd,
+    ]);
+    const start = source.lastIndexOf(word);
+    assert.deepEqual(selection, [start, start + word.length]);
+  }
+});
