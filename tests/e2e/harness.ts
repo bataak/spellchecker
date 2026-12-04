@@ -50,8 +50,7 @@ async function launch(): Promise<Browser> {
   }
 }
 
-function fixtures(): Fixtures {
-  const dir = mkdtempSync(join(tmpdir(), "hunspell-e2e-"));
+function fixtures(dir: string): Fixtures {
   const write = (name: string, data: string | Uint8Array): string => {
     const path = join(dir, name);
     writeFileSync(path, data);
@@ -114,6 +113,7 @@ function fixtures(): Fixtures {
 
 export async function startApp(): Promise<App> {
   const cacheDir = mkdtempSync(join(tmpdir(), "hunspell-vite-"));
+  const fixtureDir = mkdtempSync(join(tmpdir(), "hunspell-e2e-"));
   const server: ViteDevServer = await createServer({
     logLevel: "silent",
     cacheDir,
@@ -127,7 +127,7 @@ export async function startApp(): Promise<App> {
   return {
     url,
     browser,
-    files: fixtures(),
+    files: fixtures(fixtureDir),
     async context(options = {}) {
       const context = await browser.newContext({
         viewport: { width: 1600, height: 950 },
@@ -151,6 +151,7 @@ export async function startApp(): Promise<App> {
       await browser.close();
       await server.close();
       rmSync(cacheDir, { recursive: true, force: true });
+      rmSync(fixtureDir, { recursive: true, force: true });
     },
   };
 }
