@@ -1,3 +1,4 @@
+import { encodeXml } from "./xmltext.ts";
 import { applyRawEdits, planParagraph } from "./docx/edit.ts";
 import type { RawEdit, SkipReason } from "./docx/edit.ts";
 import type { ParagraphEdit } from "./docx/editdiff.ts";
@@ -189,8 +190,6 @@ export function rewriteParts(
   return result;
 }
 
-const encoder = new TextEncoder();
-
 export function applyEdits<P extends ZipPackage>(
   pkg: P,
   index: TextIndex,
@@ -202,7 +201,7 @@ export function applyEdits<P extends ZipPackage>(
   const entries: Record<string, Uint8Array> = { ...pkg.entries };
 
   for (const name of Object.keys(rewritten)) {
-    entries[name] = encoder.encode(rewritten[name]);
+    entries[name] = encodeXml(rewritten[name]!, pkg.entries[name]);
   }
 
   return {

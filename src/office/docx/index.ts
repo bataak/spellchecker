@@ -1,3 +1,4 @@
+import { decodeXml } from "../xmltext.ts";
 import { parsePart } from "./parse.ts";
 import { readPackage, writePackage } from "./package.ts";
 import { applyEdits, buildIndex } from "../textdoc.ts";
@@ -29,13 +30,12 @@ export function orderParts(names: string[]): string[] {
 export const PARAGRAPH_GAP = 2;
 
 export function readParts(pkg: DocxPackage): DocxPart[] {
-  const decoder = new TextDecoder("utf-8");
   const names = orderParts(pkg.order.filter((name) => TEXT_PARTS.test(name)));
   const parts: DocxPart[] = [];
 
   for (const name of names) {
     const data = pkg.entries[name];
-    if (data !== undefined) parts.push(parsePart(name, decoder.decode(data)));
+    if (data !== undefined) parts.push(parsePart(name, decodeXml(data)));
   }
 
   return parts;

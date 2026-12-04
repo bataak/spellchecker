@@ -1,3 +1,4 @@
+import { decodeXml } from "../xmltext.ts";
 import { parsePart, SLIDE_VOCAB } from "../docx/parse.ts";
 import { applyEdits, buildIndex } from "../textdoc.ts";
 import type { SaveResult, TextEdit, TextIndex } from "../textdoc.ts";
@@ -11,21 +12,19 @@ export interface PptxDoc extends TextIndex {
 
 export const SLIDE_PARTS = /^ppt\/(slides|notesSlides)\/[a-zA-Z]+\d+\.xml$/;
 
-const decoder = new TextDecoder("utf-8");
-
 function deckOrder(entries: Record<string, Uint8Array>): string[] {
   const deck = entries["ppt/presentation.xml"];
   const rels = entries["ppt/_rels/presentation.xml.rels"];
   if (!deck || !rels) return [];
   const targets = new Map<string, string>();
-  for (const rel of decoder.decode(rels).matchAll(/<Relationship\b[^>]*>/g)) {
+  for (const rel of decodeXml(rels).matchAll(/<Relationship\b[^>]*>/g)) {
     const id = /\bId="([^"]+)"/.exec(rel[0])?.[1];
     const target = /\bTarget="([^"]+)"/.exec(rel[0])?.[1];
     if (id && target)
       targets.set(id, "ppt/" + target.replace(/^\/?(?:ppt\/)?/, ""));
   }
   const order: string[] = [];
-  for (const slide of decoder.decode(deck).matchAll(/<p:sldId\b[^>]*>/g)) {
+  for (const slide of decodeXml(deck).matchAll(/<p:sldId\b[^>]*>/g)) {
     const id = /\br:id="([^"]+)"/.exec(slide[0])?.[1];
     const target = id && targets.get(id);
     if (target) order.push(target);
@@ -67,7 +66,7 @@ export function openPptx(bytes: Uint8Array): PptxDoc {
   for (const name of names) {
     const data = pkg.entries[name];
     if (data !== undefined)
-      parts.push(parsePart(name, decoder.decode(data), SLIDE_VOCAB));
+      parts.push(parsePart(name, decodeXml(data), SLIDE_VOCAB));
   }
 
   return { pkg, ...buildIndex(parts, 2) };
