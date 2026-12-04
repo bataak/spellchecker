@@ -22,6 +22,7 @@ function setup(fake: Fake = {}) {
     dictUpdated: null as ((id: string) => void) | null,
   };
   const checker = {
+    dead: false,
     loadedIds: ["mn_MN", "en_US"],
     mnVersion: "2",
     listeners,
@@ -61,8 +62,8 @@ function setup(fake: Fake = {}) {
     } as never,
     docStatus: {
       ready: () => ready,
-      markReady: () => {
-        ready = true;
+      markReady: (value = true) => {
+        ready = value;
       },
       showDictsIfIdle: () => calls.push("idle"),
     } as never,
@@ -84,6 +85,7 @@ function setup(fake: Fake = {}) {
     life,
     calls,
     checker,
+    ready: () => ready,
     complete: (f: unknown[]) => complete({ failed: f }),
   };
 }
@@ -184,4 +186,24 @@ test("dictlife: зогссон шалгагчийг мэдэгдэж, англи
   stale.checker.listeners.fatal!("x");
   await settle();
   assert.equal(stale.calls.length, 0);
+});
+
+test("dictlife: шалгагч зогсвол бэлэн төлөвөөс гарч, дараагийн мэдэгдлээр дарагдахгүй", async () => {
+  mock.timers.enable({ apis: ["setInterval"] });
+  try {
+    const { life, calls, checker, ready, complete } = setup();
+    life.watchFatal();
+    await life.start();
+    assert.equal(ready(), true);
+    checker.dead = true;
+    checker.listeners.fatal!("crash");
+    await settle();
+    assert.equal(ready(), false);
+    calls.length = 0;
+    complete([]);
+    await settle();
+    assert.deepEqual(calls, []);
+  } finally {
+    mock.timers.reset();
+  }
 });

@@ -77,6 +77,16 @@ test("parseRepo: GitHub-ийн нэр болон хаягийг задална",
   assert.throws(() => parseRepo("github", "a/b/c"), ProjectError);
 });
 
+test("parseRepo: .git-ээр төгссөн хавтасны нэрийг хэвээр үлдээнэ", () => {
+  const spec = parseRepo(
+    "github",
+    "https://github.com/team/paper/tree/main/notes.git",
+  );
+  assert.equal(spec.project, "team/paper");
+  assert.equal(spec.dir, "notes.git");
+  assert.equal(parseRepo("github", "github.com/a/b.git/").project, "a/b");
+});
+
 test("parseRepo: GitLab-ийн дэд бүлэг, өөрийн сервер болон хаягийг задална", () => {
   assert.deepEqual(parseRepo("gitlab", "group/sub/thesis"), {
     provider: "gitlab",

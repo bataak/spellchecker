@@ -11,7 +11,7 @@ export function escapedAt(text: string, index: number): boolean {
 }
 
 export function lineStartAt(text: string, pos: number): number {
-  return text.lastIndexOf("\n", pos - 1) + 1;
+  return pos <= 0 ? 0 : text.lastIndexOf("\n", pos - 1) + 1;
 }
 
 export function lineEndAt(text: string, pos: number): number {

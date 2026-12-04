@@ -9,6 +9,7 @@ const DATABASES = [
   "bichig-tex",
   "bichig-images",
   "bichig-collab",
+  "bichig-project",
 ];
 const USER_CACHES = ["tex-preview", "tex-packages"];
 
