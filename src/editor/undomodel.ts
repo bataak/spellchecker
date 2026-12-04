@@ -1,4 +1,4 @@
-import { minimalDiff } from "../core/textdiff.ts";
+import { minimalDiff, type Patch } from "../core/textdiff.ts";
 import { type TextChange, mapOffset } from "./textdelta.ts";
 
 export interface Step {
@@ -46,6 +46,34 @@ function mergeable(last: Step, step: Step): boolean {
   return false;
 }
 
+function editAtCaret(
+  before: string,
+  after: string,
+  selBefore: [number, number],
+  selAfter: [number, number],
+): Patch | null {
+  if (before === after) return null;
+  const end = selAfter[1];
+  const to = end + before.length - after.length;
+  const from = Math.min(selBefore[0], selAfter[0], to);
+  if (
+    from >= 0 &&
+    to >= selBefore[1] &&
+    (before.codePointAt(from - 1) ?? 0) <= 0xffff &&
+    (before.codePointAt(to - 1) ?? 0) <= 0xffff &&
+    before.slice(0, from) === after.slice(0, from) &&
+    before.slice(to) === after.slice(end)
+  ) {
+    const patch = minimalDiff(before.slice(from, to), after.slice(from, end))!;
+    return {
+      from: from + patch.from,
+      to: from + patch.to,
+      insert: patch.insert,
+    };
+  }
+  return minimalDiff(before, after);
+}
+
 export function record(
   history: History,
   before: string,
@@ -54,7 +82,7 @@ export function record(
   selAfter: [number, number],
   now: number,
 ): History {
-  const patch = minimalDiff(before, after);
+  const patch = editAtCaret(before, after, selBefore, selAfter);
   if (!patch) return history;
   const step: Step = {
     from: patch.from,
