@@ -15,6 +15,7 @@ import {
 } from "../../core/projecterror.ts";
 import { readText } from "../projectstate.ts";
 import {
+  RemoteNotFound,
   inBatches,
   type GitHost,
   type LoadWatch,
@@ -130,8 +131,23 @@ export async function loadRepo(
   spec: RepoSpec,
   watch: LoadWatch = {},
 ): Promise<LoadedRepo> {
-  const branch = spec.branch ?? (await api.defaultBranch());
-  const head = await api.head(branch);
+  let branch = spec.branch ?? (await api.defaultBranch());
+  let dir = spec.dir;
+  let head: string;
+  for (;;) {
+    watch.signal?.throwIfAborted();
+    try {
+      head = await api.head(branch);
+      break;
+    } catch (error) {
+      if (!spec.inferBranch || !dir || !(error instanceof RemoteNotFound))
+        throw error;
+      const [part, ...rest] = dir.split("/");
+      branch += "/" + part;
+      dir = rest.join("/");
+    }
+  }
+  spec = { ...spec, branch, dir };
   const { tree, entries } = await api.list(head, watch.signal);
   const { files, dirs } = remoteFiles(spec, entries);
   const paths = Object.keys(files);
@@ -314,9 +330,14 @@ async function pullChanges(
     return file ? api.blob(file.sha) : Promise.resolve(null);
   });
   const theirs = new Map(changed.map((path, index) => [path, fetched[index]!]));
-  const clash = await clashes(copy, changed, touched, files);
-  const seen = new Map(changed.map((path) => [path, copy.texts.get(path)]));
-  const { items, merges } = mergeItems(copy, clash, theirs, remote);
+  const snapshot = {
+    ...copy,
+    texts: new Map(copy.texts),
+    binaries: new Map(copy.binaries),
+  };
+  const seen = new Map(changed.map((path) => [path, snapshot.texts.get(path)]));
+  const clash = await clashes(snapshot, changed, touched, files);
+  const { items, merges } = mergeItems(snapshot, clash, theirs, remote);
   const answer = await ask(items, resolve);
   const pulled = new Map<string, Uint8Array | null>();
   const merged = new Map<string, string>();

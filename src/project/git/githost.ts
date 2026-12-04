@@ -12,7 +12,10 @@ export const DEFAULT_HOST: Readonly<Record<Provider, string>> = {
   gitlab: "https://gitlab.com",
 };
 
+export class RemoteNotFound extends ProjectError {}
+
 export interface RepoSpec {
+  readonly inferBranch?: boolean;
   readonly provider: Provider;
   readonly host: string;
   readonly project: string;
@@ -122,7 +125,7 @@ export function hostFailure(provider: Provider, status: number): ProjectError {
         " хандалтыг хориглолоо: token-д repo-д бичих эрх өгсөн эсэхийг шалгана уу",
     );
   if (status === 404)
-    return new ProjectError("Repo, салбар эсвэл хавтас олдсонгүй");
+    return new RemoteNotFound("Repo, салбар эсвэл хавтас олдсонгүй");
   return new ProjectError(name + "-тай холбогдож чадсангүй (" + status + ")");
 }
 
@@ -171,6 +174,29 @@ function splitUrl(input: string): { origin: string | null; rest: string } {
 
 const SEGMENT = /^[\w.-]+$/;
 
+function treeLocation(
+  tail: readonly string[],
+  options: { branch?: string; dir?: string },
+): Pick<RepoSpec, "branch" | "dir" | "inferBranch"> {
+  const branch = options.branch?.trim() || tail[0] || "";
+  const refPath = tail.join("/");
+  const inferredDir =
+    refPath === branch
+      ? ""
+      : refPath.startsWith(branch + "/")
+        ? refPath.slice(branch.length + 1)
+        : tail.slice(1).join("/");
+  const dir = (options.dir?.trim() || inferredDir).replace(/^\/+|\/+$/g, "");
+  return {
+    branch: branch || null,
+    dir,
+    ...(!options.branch?.trim() &&
+      !options.dir?.trim() &&
+      !!dir &&
+      tail.length > 1 && { inferBranch: true }),
+  };
+}
+
 export function parseRepo(
   provider: Provider,
   input: string,
@@ -180,7 +206,19 @@ export function parseRepo(
   const marker = provider === "gitlab" ? "/-/tree/" : "/tree/";
   const at = rest.indexOf(marker);
   const path = at === -1 ? rest : rest.slice(0, at);
-  const tail = at === -1 ? [] : rest.slice(at + marker.length).split("/");
+  let tail: string[];
+  try {
+    tail =
+      at === -1
+        ? []
+        : rest
+            .slice(at + marker.length)
+            .split(/[?#]/, 1)[0]!
+            .split("/")
+            .map(decodeURIComponent);
+  } catch {
+    throw new ProjectError("Repo холбоос буруу байна");
+  }
   const parts = path.split("/").filter(Boolean);
   const valid =
     parts.every((part) => SEGMENT.test(part)) &&
@@ -191,16 +229,10 @@ export function parseRepo(
         ? "Төслийг «бүлэг/нэр» хэлбэрээр бичнэ үү"
         : "Repo-г «эзэн/нэр» хэлбэрээр бичнэ үү",
     );
-  const branch = options.branch?.trim() || tail[0] || "";
-  const dir = (options.dir?.trim() || tail.slice(1).join("/")).replace(
-    /^\/+|\/+$/g,
-    "",
-  );
   return {
     provider,
     host: cleanHost(origin ?? "", provider),
     project: parts.join("/"),
-    branch: branch || null,
-    dir,
+    ...treeLocation(tail, options),
   };
 }

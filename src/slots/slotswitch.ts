@@ -5,7 +5,6 @@ import {
   loadDraftFile,
   loadOfficeFile,
   saveDraftFile,
-  saveOfficeFile,
   type DraftFile,
 } from "../core/storage.ts";
 
@@ -46,6 +45,12 @@ export interface SlotSwitch {
   readonly handle: (slot: string) => FileSystemFileHandle | null;
 }
 
+function textRef(file: OpenFile | null): DraftFile | null {
+  if (!file) return null;
+  const { name, encoding, crlf } = file;
+  return { name, kind: "text", encoding, crlf };
+}
+
 export function initSlotSwitch(deps: SlotSwitchDeps): SlotSwitch {
   const files = new Map<string, OpenFile>();
   const parked = new Map<string, File>();
@@ -70,11 +75,7 @@ export function initSlotSwitch(deps: SlotSwitchDeps): SlotSwitch {
     if (left) files.set(from, left);
     else files.delete(from);
     saveDraftFile(
-      officeName
-        ? { name: officeName, kind: "office" }
-        : left
-          ? { name: left.name, kind: "text" }
-          : null,
+      officeName ? { name: officeName, kind: "office" } : textRef(left),
       from,
     );
   }
@@ -88,11 +89,10 @@ export function initSlotSwitch(deps: SlotSwitchDeps): SlotSwitch {
       void unpark(to, stored);
       return;
     }
-    const next =
-      files.get(to) ?? (stored ? { handle: null, name: stored.name } : null);
+    const next = files.get(to) ?? (stored ? { ...stored, handle: null } : null);
     deps.files.put(next);
     deps.setName(next ? next.name : null);
-    saveDraftFile(next ? { name: next.name, kind: "text" } : null, to);
+    saveDraftFile(textRef(next), to);
     if (wasBound) deps.refreshPreview();
     if (to === PROJECT_SLOT) deps.project()?.enter();
   }
@@ -118,9 +118,6 @@ export function initSlotSwitch(deps: SlotSwitchDeps): SlotSwitch {
     restoring = null;
     if (opened && file) {
       parked.delete(slot);
-      deps.office.queue(() =>
-        saveOfficeFile(file).then(() => dropOfficeFile(slot)),
-      );
     } else {
       deps.editor.readOnly = false;
       deps.files.restore(ref);

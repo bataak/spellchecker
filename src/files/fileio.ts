@@ -2,7 +2,7 @@ import { escapeHtml } from "../core/htmlutil.ts";
 import { initDownloadHint } from "../ui/download.ts";
 import type { SaveChain } from "../ui/savechain.ts";
 import { restoredName } from "../core/filetypes.ts";
-import type { DraftFile } from "../core/storage.ts";
+import type { DraftFile, TextFormat } from "../core/storage.ts";
 import { deliverText } from "./textfile.ts";
 import type { EditorPort, StatusPort } from "../core/ports.ts";
 import type {
@@ -32,16 +32,27 @@ export interface FileIODeps {
     hash: string,
     text: string | null,
     handle?: FileSystemFileHandle | null,
+    forceNew?: boolean,
   ) => Promise<OpenChoice>;
   readonly onLoaded: () => void;
-  readonly onSaved: (written: boolean) => void;
+  readonly slot?: () => string;
+  readonly ready?: () => Promise<boolean>;
+  readonly onSaved: (
+    written: boolean,
+    slot: string | undefined,
+    text: string,
+  ) => void;
   readonly saveChain: SaveChain;
-  readonly deliverText?: (text: string, fileName: string) => Promise<boolean>;
+  readonly deliverText?: (
+    text: string,
+    fileName: string,
+    format?: TextFormat,
+  ) => Promise<boolean>;
   readonly fileDirty?: () => boolean;
   readonly onReturn?: (listener: () => void) => void;
 }
 
-export interface OpenFile {
+export interface OpenFile extends TextFormat {
   readonly handle: FileSystemFileHandle | null;
   readonly name: string;
   readonly stamp?: number | null;
@@ -80,9 +91,11 @@ export function initFileIO(deps: FileIODeps): FileIOControl {
     project,
     pdf: deps.pdf,
     defaultExt: deps.defaultExt,
-    onSaved: (written) => {
-      if (written) restamp();
-      deps.onSaved(written);
+    slot: deps.slot,
+    ready: deps.ready,
+    onSaved: (written, slot, text) => {
+      if (written && slot === deps.slot?.()) restamp();
+      deps.onSaved(written, slot, text);
     },
     deliverText: deps.deliverText ?? deliverText,
     button: deps.buttons.save,
@@ -115,18 +128,22 @@ export function initFileIO(deps: FileIODeps): FileIOControl {
     saveSource: (name, inProject) => save({ name, inProject }),
     openText: (name, text) =>
       openAll([
-        { file: new File([text], name, { type: "text/plain" }), handle: null },
+        {
+          file: new File([text], name, { type: "text/plain" }),
+          handle: null,
+          forceNew: true,
+        },
       ]),
     forgetFile() {
+      current.encoding = undefined;
+      current.crlf = undefined;
       current.handle = null;
       current.name = null;
       current.stamp = null;
       onFileOpened(null);
     },
     takeFile() {
-      const file = current.name
-        ? { handle: current.handle, name: current.name, stamp: current.stamp }
-        : null;
+      const file = current.name ? { ...current, name: current.name } : null;
       current.handle = null;
       current.name = null;
       current.stamp = null;
@@ -136,11 +153,15 @@ export function initFileIO(deps: FileIODeps): FileIOControl {
       current.handle = file ? file.handle : null;
       current.name = file ? file.name : null;
       current.stamp = file?.stamp ?? null;
+      current.encoding = file?.encoding;
+      current.crlf = file?.crlf;
     },
     restoreFile(ref: DraftFile) {
       current.handle = null;
       current.stamp = null;
       current.name = restoredName(ref);
+      current.encoding = ref.encoding;
+      current.crlf = ref.crlf;
     },
     targetName() {
       return current.name;

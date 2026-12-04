@@ -9,7 +9,7 @@ import {
 import type { DirScan } from "./projectdisk.ts";
 import {
   movedKeys,
-  noteEol,
+  noteFormat,
   readText,
   recountDirty,
   retype,
@@ -21,15 +21,19 @@ export interface ProjectSnapshot {
   readonly id: number;
   readonly texts: ReadonlyMap<string, string>;
   readonly added: ReadonlySet<string>;
+  readonly version: number;
 }
 
 export function putFile(s: State, path: string, bytes: Uint8Array): void {
   if (isEditablePath(path)) {
-    const { text, crlf } = readText(bytes);
-    noteEol(s, path, crlf);
+    const read = readText(bytes);
+    const { text } = read;
+    noteFormat(s, path, read);
     s.texts.set(path, text);
-    s.saved.set(path, text);
-    s.added.delete(path);
+    if (s.kind !== "git") {
+      s.saved.set(path, text);
+      s.added.delete(path);
+    } else if (!s.saved.has(path)) s.added.add(path);
   } else s.binaries.set(path, bytes);
   if (s.kind === "folder") s.fresh.add(path);
   for (const dir of parentDirs(path)) s.dirs.add(dir);
@@ -39,6 +43,7 @@ export function putFile(s: State, path: string, bytes: Uint8Array): void {
 
 export function putDir(s: State, path: string): void {
   for (const dir of [...parentDirs(path), path]) s.dirs.add(dir);
+  if (s.kind === "folder") s.archiveRequired = true;
   s.unsynced = true;
   recountDirty(s);
 }
@@ -46,6 +51,7 @@ export function putDir(s: State, path: string): void {
 export function moveEntries(s: State, from: string, target: string): void {
   movedKeys(s.texts, from, target);
   movedKeys(s.saved, from, target);
+  movedKeys(s.encodings, from, target);
   s.crlf = new Set(
     [...s.crlf].map((path) => movedPath(path, from, target) ?? path),
   );
@@ -65,12 +71,16 @@ export function moveEntries(s: State, from: string, target: string): void {
   if (s.active) s.active = movedPath(s.active, from, target) ?? s.active;
   if (s.main && !s.texts.has(s.main)) s.main = findMain(s.texts);
   if (s.active && !s.texts.has(s.active)) s.active = null;
+  if (s.kind === "folder") s.archiveRequired = true;
   s.unsynced = true;
   recountDirty(s);
 }
 
 export function dropEntries(s: State, path: string): void {
-  for (const map of [s.texts, s.saved, s.binaries] as Map<string, unknown>[])
+  for (const map of [s.texts, s.saved, s.binaries, s.encodings] as Map<
+    string,
+    unknown
+  >[])
     for (const key of [...map.keys()]) if (within(key, path)) map.delete(key);
   for (const key of [...s.added]) if (within(key, path)) s.added.delete(key);
   for (const key of [...s.fresh]) if (within(key, path)) s.fresh.delete(key);
@@ -78,6 +88,7 @@ export function dropEntries(s: State, path: string): void {
   for (const dir of [...s.dirs]) if (within(dir, path)) s.dirs.delete(dir);
   if (s.main && within(s.main, path)) s.main = findMain(s.texts);
   if (s.active && within(s.active, path)) s.active = null;
+  if (s.kind === "folder") s.archiveRequired = true;
   s.unsynced = true;
   recountDirty(s);
 }
@@ -98,7 +109,7 @@ function pruneMissing(s: State, present: ReadonlySet<string>): boolean {
   return touched;
 }
 
-function mergeFile(
+export function mergeFile(
   s: State,
   path: string,
   bytes: Uint8Array,
@@ -108,8 +119,9 @@ function mergeFile(
     s.binaries.set(path, bytes);
     return true;
   }
-  const { text, crlf } = readText(bytes);
-  noteEol(s, path, crlf);
+  const read = readText(bytes);
+  const { text } = read;
+  noteFormat(s, path, read);
   if (s.saved.get(path) === text && s.texts.has(path)) return false;
   if (s.dirty.has(path) && s.texts.has(path) && s.texts.get(path) !== text)
     onConflict?.(path);
@@ -158,6 +170,9 @@ export function applyEdits(
     for (const dir of parentDirs(path)) next.dirs.add(dir);
   }
   if (meta.main && next.texts.has(meta.main)) next.main = meta.main;
+  next.fresh = new Set(meta.fresh);
+  next.unsynced = meta.unsynced ?? false;
+  next.archiveRequired = meta.archiveRequired ?? false;
   next.exportedAt = meta.exportedAt ?? null;
   next.twin = meta.twin ?? false;
   next.uid = meta.uid ?? next.uid;
@@ -168,14 +183,23 @@ export function applyEdits(
 }
 
 export function snapshotOf(s: State): ProjectSnapshot {
-  return { id: s.id, texts: new Map(s.texts), added: new Set(s.added) };
+  return {
+    id: s.id,
+    version: s.version,
+    texts: new Map(s.texts),
+    added: new Set(s.added),
+  };
 }
 
 export function markZipped(s: State, snap: ProjectSnapshot): void {
   for (const [path, text] of snap.texts) s.saved.set(path, text);
   for (const path of snap.added) s.added.delete(path);
-  s.unsynced = [...s.texts].some(
-    ([path, text]) => snap.texts.get(path) !== text,
-  );
+  if (s.version === snap.version) {
+    s.fresh.clear();
+    s.archiveRequired = false;
+  }
+  s.unsynced =
+    s.version !== snap.version ||
+    [...s.texts].some(([path, text]) => snap.texts.get(path) !== text);
   recountDirty(s);
 }

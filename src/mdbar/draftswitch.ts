@@ -18,6 +18,7 @@ export interface DraftSwitchDeps {
 
 export interface DraftSwitch {
   loadingKey(): string | null;
+  ready(): Promise<boolean>;
   leave(from: string, extra: readonly (string | null)[]): void;
   enter(id: string, key: string): void;
 }
@@ -25,6 +26,7 @@ export interface DraftSwitch {
 export function createDraftSwitch(d: DraftSwitchDeps): DraftSwitch {
   const { editor } = d;
   let switchSeq = 0;
+  let pending: Promise<boolean> = Promise.resolve(true);
   let loadingKey: string | null = null;
 
   const resetText = (text: string, start: number, end: number): void =>
@@ -58,6 +60,7 @@ export function createDraftSwitch(d: DraftSwitchDeps): DraftSwitch {
 
   return {
     loadingKey: () => loadingKey,
+    ready: () => pending,
     leave(from, extra) {
       const parts = [editor.value, ...extra].filter(
         (part): part is string => part !== null && part.trim() !== "",
@@ -71,17 +74,26 @@ export function createDraftSwitch(d: DraftSwitchDeps): DraftSwitch {
     },
     enter(id, key) {
       const seq = ++switchSeq;
+      editor.disabled = false;
       if (loadDraft(key) !== LARGE_DRAFT) {
         loadingKey = null;
+        pending = Promise.resolve(true);
         showDraft(id, key, loadDraft(key));
         return;
       }
       loadingKey = key;
-      void d.store.read(key).then((stored) => {
-        if (seq !== switchSeq) return;
-        if (stored === null) d.store.fail();
-        else loadingKey = null;
+      editor.disabled = true;
+      resetText("", 0, 0);
+      pending = d.store.read(key).then((stored) => {
+        if (seq !== switchSeq) return false;
+        if (stored === null) {
+          d.store.fail();
+          return false;
+        }
+        loadingKey = null;
+        editor.disabled = false;
         showDraft(id, key, stored);
+        return true;
       });
     },
   };

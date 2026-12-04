@@ -8,7 +8,7 @@ export type SlotTarget =
       readonly example?: string;
     }
   | { readonly kind: "project"; readonly path: string | null }
-  | { readonly kind: "file"; readonly name: string };
+  | { readonly kind: "file"; readonly name: string; readonly id?: string };
 
 const MAX_HASH = 2048;
 const FILE = "file";
@@ -36,7 +36,13 @@ export function slotHash(target: SlotTarget): string {
       (target.example && exampleInHash(target.id) ? "/" + target.example : "")
     );
   if (target.kind === "file")
-    return "#" + FILE + "/" + encodeURIComponent(target.name);
+    return (
+      "#" +
+      FILE +
+      "/" +
+      (target.id ? target.id + "/" : "") +
+      encodeURIComponent(target.name)
+    );
   return (
     "#" + PROJECT_SLOT + (target.path ? "/" + encodePath(target.path) : "")
   );
@@ -51,6 +57,17 @@ function cleanPath(raw: string): string | null {
     : null;
 }
 
+function parseFile(rest: string | null): SlotTarget | null {
+  const parts = rest?.split("/") ?? [];
+  const id = parts.length === 2 ? parts.shift() : undefined;
+  if (parts.length !== 1 || (id !== undefined && !/^file-[a-z0-9]+$/i.test(id)))
+    return null;
+  const name = decode(parts[0]!);
+  return name && !name.includes("/") && name.length <= 255
+    ? { kind: "file", name, ...(id && { id }) }
+    : null;
+}
+
 export function parseSlotHash(hash: string): SlotTarget | null {
   if (!hash.startsWith("#") || hash.length > MAX_HASH) return null;
   const body = hash.slice(1);
@@ -62,12 +79,7 @@ export function parseSlotHash(hash: string): SlotTarget | null {
     const path = cleanPath(rest);
     return path === null ? null : { kind: "project", path };
   }
-  if (head === FILE) {
-    const name = rest === null ? null : decode(rest);
-    return name && !name.includes("/") && name.length <= 255
-      ? { kind: "file", name }
-      : null;
-  }
+  if (head === FILE) return parseFile(rest);
   const template = findTemplate(head);
   if (!template) return null;
   if (rest === null) return { kind: "template", id: head };

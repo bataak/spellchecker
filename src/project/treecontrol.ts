@@ -209,6 +209,7 @@ export function initTreeControl(deps: TreeControlDeps): TreeControl {
       const next = joinPath(dirName(path), name);
       await renamePath(path, next);
       state.selected = next;
+      row.dataset.path = next;
     });
   };
 

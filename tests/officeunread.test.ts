@@ -140,6 +140,8 @@ function session() {
     } as never,
     showSource: () => undefined,
     baseline: () => undefined,
+    slot: () => "file-test",
+    markSaved: () => undefined,
     syncFixButtons: () => undefined,
     onModeChange: () => undefined,
   });

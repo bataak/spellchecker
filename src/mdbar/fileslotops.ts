@@ -34,7 +34,7 @@ export interface FileSlotOps {
   fileSlots(): { id: string; name: string; text: string | null }[];
   enterProject(): void;
   leaveProject(): void;
-  markSaved(written?: boolean): void;
+  markSaved(written?: boolean, id?: string, text?: string): void;
 }
 
 export function createFileSlotOps(d: FileSlotDeps): FileSlotOps {
@@ -108,10 +108,9 @@ export function createFileSlotOps(d: FileSlotDeps): FileSlotOps {
         d.choose(slots.all().at(-1)?.id ?? d.lastTemplate());
       forget(PROJECT_SLOT);
     },
-    markSaved(written = false) {
-      const id = d.templateId();
+    markSaved(written = false, id = d.templateId(), text = d.editor.value) {
       if (!isFileSlot(id)) return;
-      const sum = textSum(d.editor.value);
+      const sum = textSum(text.replace(/\r\n?/g, "\n"));
       slots.update((list) => markSlotSaved(list, id, sum, written));
     },
   };

@@ -35,6 +35,7 @@ const PARSE_ERRORS: Readonly<Record<ParseFailure, string>> = {
 
 const FETCH_ERRORS: Readonly<Record<RemoteFailure, string>> = {
   missing: "Файл олдсонгүй",
+  server: "Сервер хүсэлтийг биелүүлж чадсангүй. Дараа дахин оролдоно уу.",
   size: "Файл 2 MB-аас том байна",
   binary: "Файл UTF-8 бичвэр биш байна",
   redirect: "Өөр хост уруу чиглүүлсэн тул нээсэнгүй",

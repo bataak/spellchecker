@@ -1,3 +1,4 @@
+import type { FileEncoding } from "../core/storage.ts";
 import { attempt } from "../core/attempt.ts";
 
 const CP1252_HIGH =
@@ -57,23 +58,66 @@ const TABLES: Record<CyrVariant, string[]> = {
   t2a: buildTable("t2a"),
 };
 
-export function decodeFileBytes(bytes: Uint8Array): string {
+export function decodeSource(bytes: Uint8Array): {
+  text: string;
+  encoding: FileEncoding;
+} {
   if (bytes[0] === 0xef && bytes[1] === 0xbb && bytes[2] === 0xbf)
-    return new TextDecoder("utf-8").decode(bytes.subarray(3));
-  if (bytes[0] === 0xff && bytes[1] === 0xfe)
-    return new TextDecoder("utf-16le").decode(bytes.subarray(2));
-  if (bytes[0] === 0xfe && bytes[1] === 0xff)
-    return new TextDecoder("utf-16be").decode(bytes.subarray(2));
+    return { text: new TextDecoder().decode(bytes), encoding: "utf-8-bom" };
+  if (
+    (bytes[0] === 0xff && bytes[1] === 0xfe) ||
+    (bytes[0] === 0xfe && bytes[1] === 0xff)
+  ) {
+    const encoding = bytes[0] === 0xff ? "utf-16le" : "utf-16be";
+    return { text: new TextDecoder(encoding).decode(bytes), encoding };
+  }
   const utf8 = attempt(
     () => new TextDecoder("utf-8", { fatal: true }).decode(bytes),
     null,
   );
-  if (utf8 !== null) return utf8;
+  if (utf8 !== null) return { text: utf8, encoding: "utf-8" };
   const table = TABLES.cp1251;
-  let out = "";
+  let text = "";
   for (const byte of bytes)
-    out += byte < 0x80 ? String.fromCharCode(byte) : table[byte - 0x80]!;
-  return out;
+    text += byte < 0x80 ? String.fromCharCode(byte) : table[byte - 0x80]!;
+  return { text, encoding: "cp1251" };
+}
+
+export function decodeFileBytes(bytes: Uint8Array): string {
+  return decodeSource(bytes).text;
+}
+
+const LEGACY_BYTES = new Map(TABLES.cp1251.map((ch, i) => [ch, i + 0x80]));
+
+export function encodeSource(
+  text: string,
+  encoding: FileEncoding = "utf-8",
+): Uint8Array<ArrayBuffer> {
+  if (encoding === "cp1251") {
+    const out = new Uint8Array(text.length);
+    for (let i = 0; i < text.length; i++) {
+      const code = text.charCodeAt(i);
+      const value = code < 0x80 ? code : LEGACY_BYTES.get(text[i]!);
+      if (value === undefined)
+        throw new Error(
+          "Энэ тэмдэгтийг Windows-1251 кодчиллоор хадгалах боломжгүй",
+        );
+      out[i] = value;
+    }
+    return out;
+  }
+  if (encoding === "utf-16le" || encoding === "utf-16be") {
+    const out = new Uint8Array((text.length + 1) * 2);
+    const view = new DataView(out.buffer);
+    const little = encoding === "utf-16le";
+    view.setUint16(0, 0xfeff, little);
+    for (let i = 0; i < text.length; i++)
+      view.setUint16((i + 1) * 2, text.charCodeAt(i), little);
+    return out;
+  }
+  return new TextEncoder().encode(
+    encoding === "utf-8-bom" ? "\ufeff" + text : text,
+  );
 }
 
 function isCyrillic(ch: string): boolean {

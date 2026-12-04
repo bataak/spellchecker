@@ -8,7 +8,7 @@ import { initAppHints } from "./apphints.ts";
 import { initTexInput } from "./texinput.ts";
 import { createProjectWiring } from "./projectwiring.ts";
 import { initKeyboardLayout } from "../editor/kblayout.ts";
-import { initImageStore } from "../files/imagestore.ts";
+import { forgetImageScope, initImageStore } from "../files/imagestore.ts";
 import { initUndoHistory } from "../editor/undohistory.ts";
 import { fileSlot } from "../collab/roomslot.ts";
 
@@ -149,6 +149,7 @@ export function composeToolbar(app: Scope<ToolbarReads, ToolbarGives>): void {
     onCloseProject: () => app.projectLink.close(),
     onCloseFile: (slot) => {
       slots.forget(slot);
+      void forgetImageScope(slot);
       app.collab.forget(fileSlot(slot));
     },
   });
@@ -227,12 +228,19 @@ export function composeProject(app: Scope<ProjectReads, ProjectGives>): void {
     editor: els.editor,
     status: els.status,
   });
-  void initImageStore(() => els.editor.value);
+  void initImageStore(() => {
+    const path = projectLink.path();
+    const uid = path && app.projectStore.projectFiles()?.uid;
+    return uid ? JSON.stringify([uid, path]) : app.mdBar.slot();
+  });
   const undoCtl = initUndoHistory({
     editor: els.editor,
     slot: () => {
       const path = projectLink.path();
-      return path ? app.mdBar.slot() + "\u0000" + path : app.mdBar.slot();
+      const uid = app.projectStore.project()?.uid;
+      return path && uid
+        ? [app.mdBar.slot(), uid, path].join("\u0000")
+        : app.mdBar.slot();
     },
   });
   app.provide({ kbLayout, undoCtl });

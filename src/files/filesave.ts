@@ -1,3 +1,5 @@
+import { encodeSource } from "../archive/cp1251.ts";
+import type { TextFormat } from "../core/storage.ts";
 import { saveTypes, stampName, textName } from "../core/filetypes.ts";
 import { isDesktopApp } from "./textfile.ts";
 import { flash } from "../ui/clipboard.ts";
@@ -18,8 +20,18 @@ export interface FileSaveDeps {
   readonly project: ProjectFiles;
   readonly pdf: PdfSave;
   readonly defaultExt: () => string;
-  readonly onSaved: (written: boolean) => void;
-  readonly deliverText: (text: string, fileName: string) => Promise<boolean>;
+  readonly slot?: () => string;
+  readonly ready?: () => Promise<boolean>;
+  readonly onSaved: (
+    written: boolean,
+    slot: string | undefined,
+    text: string,
+  ) => void;
+  readonly deliverText: (
+    text: string,
+    fileName: string,
+    format?: TextFormat,
+  ) => Promise<boolean>;
   readonly button: HTMLElement | null;
 }
 
@@ -28,10 +40,16 @@ export type SaveFile = (source?: SaveSource) => Promise<void>;
 async function writeTo(
   handle: FileSystemFileHandle,
   text: string,
+  format?: TextFormat,
 ): Promise<void> {
+  const content = format?.crlf ? text.replace(/\n/g, "\r\n") : text;
+  const payload =
+    format?.encoding && format.encoding !== "utf-8"
+      ? new Blob([encodeSource(content, format.encoding)])
+      : content;
   const writableStream = await handle.createWritable();
   try {
-    await writableStream.write(text);
+    await writableStream.write(payload);
     await writableStream.close();
   } catch (error) {
     await writableStream.abort().catch(() => undefined);
@@ -50,21 +68,20 @@ export function stampFor(ext: string): string {
 async function saveOffice(
   office: OfficeFiles,
   saved: (label: string) => void,
-): Promise<boolean> {
-  if (!office.active()) return false;
+): Promise<void> {
   try {
     saved((await office.save()) ? "Хадгаллаа" : "Цуцаллаа");
   } catch (error) {
     noteError(error);
     saved("Боломжгүй");
   }
-  return true;
 }
 
 async function pickAndWrite(
   d: FileSaveDeps,
   text: string,
   suggestedName: string,
+  slot: string | undefined,
   saved: (label: string) => void,
 ): Promise<boolean> {
   if (!isDesktopApp() || !("showSaveFilePicker" in window)) return false;
@@ -74,9 +91,9 @@ async function pickAndWrite(
       types: saveTypes(d.defaultExt()),
     });
     await writeTo(handle, text);
-    d.current.handle = handle;
+    if (slot === d.slot?.()) d.current.handle = handle;
     saved("Хадгаллаа");
-    d.onSaved(true);
+    d.onSaved(true, slot, text);
     return true;
   } catch (e) {
     if (e instanceof DOMException && e.name === "AbortError") return true;
@@ -89,14 +106,12 @@ export function createFileSave(d: FileSaveDeps): SaveFile {
   const { current } = d;
   const saved = (label: string): void => flash(d.button, label);
   const stamp = (): string => stampFor(d.defaultExt());
-  const deliver = (text: string, name: string): Promise<boolean> =>
-    d.deliverText(text, textName(name, d.defaultExt(), stamp));
-
-  async function savePdf(source?: SaveSource): Promise<boolean> {
-    if (source || !d.pdf.applies()) return false;
-    await d.pdf.save();
-    return true;
-  }
+  const deliver = (
+    text: string,
+    name: string,
+    format?: TextFormat,
+  ): Promise<boolean> =>
+    d.deliverText(text, textName(name, d.defaultExt(), stamp), format);
 
   async function saveProject(source?: SaveSource): Promise<boolean> {
     if (source) return false;
@@ -113,15 +128,16 @@ export function createFileSave(d: FileSaveDeps): SaveFile {
 
   async function writeOpenFile(
     text: string,
+    file: CurrentFile,
+    slot: string | undefined,
     source?: SaveSource,
   ): Promise<boolean> {
-    const handle = current.handle;
+    const handle = file.handle;
     if (!handle) return false;
-    if (source && (source.inProject || source.name !== current.name))
-      return false;
+    if (source && (source.inProject || source.name !== file.name)) return false;
     const written = await attemptAsync(
       async () => {
-        await writeTo(handle, text);
+        await writeTo(handle, text, file);
         return true;
       },
       false,
@@ -129,24 +145,26 @@ export function createFileSave(d: FileSaveDeps): SaveFile {
     );
     if (!written) return false;
     saved("Хадгаллаа");
-    if (!source?.inProject) d.onSaved(true);
+    if (!source?.inProject) d.onSaved(true, slot, text);
     return true;
   }
 
   async function deliverNamed(
     text: string,
+    file: CurrentFile,
+    slot: string | undefined,
     source?: SaveSource,
   ): Promise<boolean> {
-    const fileName = source?.name ?? current.name;
+    const fileName = source?.name ?? file.name;
     if (!fileName) {
       if (text.trim()) return false;
       saved("Хоосон байна");
       return true;
     }
     try {
-      const done = await deliver(text, fileName);
+      const done = await deliver(text, fileName, file);
       saved(done ? "Хадгалав" : "Цуцаллаа");
-      if (done && !source?.inProject) d.onSaved(false);
+      if (done && !source?.inProject) d.onSaved(false, slot, text);
     } catch (error) {
       noteError(error);
       saved("Боломжгүй");
@@ -165,13 +183,22 @@ export function createFileSave(d: FileSaveDeps): SaveFile {
   }
 
   return async (source) => {
-    if (await saveOffice(d.office, saved)) return;
-    if (await savePdf(source)) return;
-    if (await saveProject(source)) return;
+    const slot = d.slot?.();
+    if (d.ready && (!(await d.ready()) || slot !== d.slot?.())) return;
     const text = d.text();
-    if (await writeOpenFile(text, source)) return;
-    if (await deliverNamed(text, source)) return;
-    if (await pickAndWrite(d, text, stamp(), saved)) return;
+    const file = { ...current };
+    if (d.office.active()) {
+      await saveOffice(d.office, saved);
+      return;
+    }
+    if (!source && d.pdf.applies()) {
+      await d.pdf.save();
+      return;
+    }
+    if (await saveProject(source)) return;
+    if (await writeOpenFile(text, file, slot, source)) return;
+    if (await deliverNamed(text, file, slot, source)) return;
+    if (await pickAndWrite(d, text, stamp(), slot, saved)) return;
     await deliverStamped(text);
   };
 }

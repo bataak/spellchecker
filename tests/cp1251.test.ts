@@ -275,3 +275,20 @@ test("м², м³ зэрэг нэгжийн зэрэг хэвээр үлдэнэ"
   const text = "Байрны талбай 45 м², эзэлхүүн 120 м³, 3 см² ба 9,8 м/с² байна.";
   assert.equal(repairCyrillic(text), text);
 });
+
+test("decoded legacy and BOM-marked documents retain their encoding on save", async () => {
+  const { encodeSource, decodeSource } =
+    await import("../src/archive/cp1251.ts");
+  const text = "Монгол улс.\r\nӨвөл";
+  for (const encoding of [
+    "cp1251",
+    "utf-16le",
+    "utf-16be",
+    "utf-8-bom",
+    "utf-8",
+  ] as const) {
+    const bytes = encodeSource(text, encoding);
+    assert.deepEqual(decodeSource(bytes), { text, encoding });
+  }
+  assert.throws(() => encodeSource("😀", "cp1251"));
+});

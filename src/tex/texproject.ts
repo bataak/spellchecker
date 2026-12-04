@@ -4,7 +4,8 @@ const EDITABLE = /\.(tex|ltx|sty|cls|bib|bst|bbl|cfg|def|clo|dtx|ins|txt|md)$/i;
 const TEX_SOURCE = /\.(tex|ltx)$/i;
 const BUILD_OUTPUT =
   /\.(aux|log|out|toc|lof|lot|fls|fdb_latexmk|blg|xdv|nav|snm|vrb|bcf|run\.xml|synctex(?:\.gz)?|synctex\(busy\))$/i;
-const SKIPPED_NAME = /^(?:\.|node_modules$|__MACOSX$|Thumbs\.db$)/;
+const SKIPPED_NAME =
+  /^(?:\.git|\.svn|\.hg|\.DS_Store|node_modules|__MACOSX|Thumbs\.db)$/;
 const PDF_GRAPHIC = /\.(png|jpe?g|pdf)$/i;
 export const GRAPHIC_EXTS = [
   ".pdf",
@@ -68,11 +69,12 @@ export function cleanPath(path: string): string | null {
   return parts.length ? parts.join("/") : null;
 }
 
-export function skippedPath(path: string): boolean {
+export function skippedPath(path: string, archive = false): boolean {
   const parts = path.split("/");
   return (
-    parts.some((part) => SKIPPED_NAME.test(part)) ||
-    BUILD_OUTPUT.test(parts[parts.length - 1] ?? "")
+    parts.some(
+      (part) => SKIPPED_NAME.test(part) || (!archive && part.startsWith(".")),
+    ) || BUILD_OUTPUT.test(parts[parts.length - 1] ?? "")
   );
 }
 

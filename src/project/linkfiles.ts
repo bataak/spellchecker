@@ -80,11 +80,7 @@ export function locateFile(
   textOf: (path: string) => string | null,
 ): string | null {
   const matches = files.filter((path) => named(path, name));
-  return (
-    matches.find((path) => textOf(path) === text) ??
-    matches.sort((a, b) => a.split("/").length - b.split("/").length)[0] ??
-    null
-  );
+  return matches.find((path) => textOf(path) === text) ?? null;
 }
 
 export function findSameFile(

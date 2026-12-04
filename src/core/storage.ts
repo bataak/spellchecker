@@ -13,7 +13,15 @@ const IDB_TEXT_KEY = "text";
 const DB_NAME = "mn-spell";
 const STORE_NAME = "kv";
 
-export interface DraftFile {
+export type FileEncoding =
+  "utf-8" | "utf-8-bom" | "utf-16le" | "utf-16be" | "cp1251";
+
+export interface TextFormat {
+  encoding?: FileEncoding;
+  crlf?: boolean;
+}
+
+export interface DraftFile extends TextFormat {
   name: string;
   kind: "text" | "office";
 }
@@ -28,6 +36,8 @@ function draftFile(key: StoreKey): DraftFile | null {
   if (typeof value?.name !== "string" || value.name === "") return null;
   return {
     name: value.name,
+    ...(value.encoding && { encoding: value.encoding }),
+    ...(value.crlf && { crlf: true }),
     kind: value.kind === "office" ? "office" : "text",
   };
 }

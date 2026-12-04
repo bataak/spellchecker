@@ -151,6 +151,8 @@ export function composeDocument(
     status,
     showSource: (source) => app.previewCtl.setSource(source),
     baseline: () => app.undoCtl.baseline(),
+    slot: () => app.mdBar.slot(),
+    markSaved: (slot, text) => app.mdBar.markSaved(false, slot, text),
     syncFixButtons: () => app.fixers.sync(),
     onModeChange: (active) => {
       document.body.classList.toggle("docx-mode", active);

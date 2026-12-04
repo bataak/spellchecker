@@ -1,3 +1,4 @@
+import type { BuildSource } from "../tex/projectbuild.ts";
 import { hexOf } from "../core/hex.ts";
 import { pathRecord } from "../core/pathrecord.ts";
 import { noteError } from "../core/errorlog.ts";
@@ -11,7 +12,7 @@ import {
   within,
 } from "../tex/texproject.ts";
 import { moveEntry, writeEntry } from "./projectdisk.ts";
-import { diskText, recountDirty, type State } from "./projectstate.ts";
+import { diskBytes, recountDirty, type State } from "./projectstate.ts";
 
 export async function writeChanged(
   s: State,
@@ -21,7 +22,7 @@ export async function writeChanged(
   for (const path of s.dirty) {
     const text = s.texts.get(path);
     if (text === undefined) continue;
-    if (root) await writeEntry(root, path, diskText(s, path, text));
+    if (root) await writeEntry(root, path, diskBytes(s, path, text));
     s.saved.set(path, text);
     s.added.delete(path);
   }
@@ -36,21 +37,33 @@ export async function downloadChanged(s: State): Promise<boolean> {
     ...s.fresh,
   ]);
   if (!paths.size) return false;
+  const names = new Set<string>();
+  const repeated = new Set<string>();
   for (const path of paths) {
+    const name = baseName(path).toLowerCase();
+    if (names.has(name)) repeated.add(name);
+    names.add(name);
+  }
+  const delivered = new Set<string>();
+  for (const path of paths) {
+    const base = baseName(path);
+    let name = repeated.has(base.toLowerCase())
+      ? path.split("/").join(" — ")
+      : base;
+    for (let n = 2; delivered.has(name.toLowerCase()); n++)
+      name = n + " — " + base;
+    delivered.add(name.toLowerCase());
     const text = s.texts.get(path);
     if (text === undefined) {
       const bytes = s.binaries.get(path);
       if (bytes)
-        downloadBlob(
-          new Blob([bytes as Uint8Array<ArrayBuffer>]),
-          baseName(path),
-        );
+        downloadBlob(new Blob([bytes as Uint8Array<ArrayBuffer>]), name);
     } else {
       downloadBlob(
-        new Blob([diskText(s, path, text)], {
-          type: "text/plain;charset=utf-8",
+        new Blob([diskBytes(s, path, text)], {
+          type: "text/plain",
         }),
-        baseName(path),
+        name,
       );
       s.saved.set(path, text);
       s.added.delete(path);
@@ -65,10 +78,8 @@ export async function downloadChanged(s: State): Promise<boolean> {
 
 export async function zipOf(s: State): Promise<Blob> {
   const { zipSync } = await fflate();
-  const encoder = new TextEncoder();
   const entries = pathRecord<Uint8Array>();
-  for (const [path, text] of s.texts)
-    entries[path] = encoder.encode(diskText(s, path, text));
+  for (const [path, text] of s.texts) entries[path] = diskBytes(s, path, text);
   for (const [path, bytes] of s.binaries) entries[path] = bytes;
   for (const dir of s.dirs)
     if (![...Object.keys(entries)].some((path) => within(path, dir)))
@@ -78,11 +89,26 @@ export async function zipOf(s: State): Promise<Blob> {
   });
 }
 
-export async function digestOf(s: State): Promise<string | null> {
+export async function digestOf(s: BuildSource): Promise<string | null> {
   const encoder = new TextEncoder();
   const parts: Uint8Array[] = [encoder.encode(s.main + "\u0000")];
   const paths = [...s.texts.keys(), ...s.binaries.keys()].sort();
+  const names = new Set<string>();
+  const repeated = new Set<string>();
   for (const path of paths) {
+    const name = baseName(path).toLowerCase();
+    if (names.has(name)) repeated.add(name);
+    names.add(name);
+  }
+  const delivered = new Set<string>();
+  for (const path of paths) {
+    const base = baseName(path);
+    let name = repeated.has(base.toLowerCase())
+      ? path.split("/").join(" — ")
+      : base;
+    for (let n = 2; delivered.has(name.toLowerCase()); n++)
+      name = n + " — " + base;
+    delivered.add(name.toLowerCase());
     const text = s.texts.get(path);
     const data =
       text === undefined ? s.binaries.get(path)! : encoder.encode(text);
@@ -103,23 +129,18 @@ export async function moveOnDisk(
   root: FileSystemDirectoryHandle,
   from: string,
   target: string,
-): Promise<void> {
-  const files: [string, Uint8Array | string][] = [
-    ...[...s.saved].map(([path, text]): [string, string] => [
-      path,
-      diskText(s, path, text),
-    ]),
-    ...s.binaries,
-  ];
+): Promise<Uint8Array | null> {
   const dir = s.dirs.has(from);
-  if (!sameOnDisk(from, target)) {
-    await moveEntry(root, { from, source: from, target, dir }, files);
-    return;
-  }
+  if (!sameOnDisk(from, target)) return moveEntry(root, from, target, dir);
   const temp = joinPath(
     dirName(from),
     "." + baseName(from) + "-" + Date.now().toString(36),
   );
-  await moveEntry(root, { from, source: from, target: temp, dir }, files);
-  await moveEntry(root, { from, source: temp, target, dir }, files);
+  await moveEntry(root, from, temp, dir);
+  try {
+    return await moveEntry(root, temp, target, dir);
+  } catch (error) {
+    await moveEntry(root, temp, from, dir);
+    throw error;
+  }
 }

@@ -109,12 +109,12 @@ test("tar.bz2 архиваас толины файлуудыг гаргана", 
     new File([decode(TAR_BZ2)], "test.tar.bz2"),
   );
   assert.deepEqual(files.map((file) => file.name).sort(), [
-    "Toli.dict",
-    "Toli.idx",
-    "Toli.ifo",
+    "stardict-test/Toli.dict",
+    "stardict-test/Toli.idx",
+    "stardict-test/Toli.ifo",
   ]);
   assert.equal(
-    await files.find((file) => file.name === "Toli.dict")!.text(),
+    await files.find((file) => file.name === "stardict-test/Toli.dict")!.text(),
     "hello",
   );
 });

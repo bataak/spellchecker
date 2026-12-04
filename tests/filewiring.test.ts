@@ -79,3 +79,97 @@ test("fileWiring: сонгосон текст файлыг нээж, төлөв�
     "Нээлээ",
   );
 });
+
+test("saving a restoring slot writes its own draft and updates only that slot’s baseline", async () => {
+  const { initMdToolbar } = await import("../src/mdbar/mdtoolbar.ts");
+  const { indexedDB } = await import("fake-indexeddb");
+  Object.defineProperty(globalThis, "indexedDB", {
+    value: indexedDB,
+    configurable: true,
+  });
+  const area = document.querySelector<HTMLTextAreaElement>("#ed")!;
+  const project = {
+    save: async () => null,
+    openExisting: () => false,
+    bound: () => false,
+    unbind() {},
+    fileOpened() {},
+  };
+  const wiring = createFileWiring({
+    editor: {
+      el: area,
+      set: (text: string) => {
+        area.value = text;
+      },
+      settle: async () => {},
+    } as never,
+    status: { set() {}, hold() {} } as never,
+    office: {
+      active: () => null,
+      file: () => null,
+      close() {},
+      park() {},
+    } as never,
+    doc: {
+      open() {},
+      setName() {},
+      entered() {},
+      markdownActive: () => false,
+    } as never,
+    project: () => project as never,
+    pdf: { applies: () => false, save: async () => {} },
+    mdBar: () => bar,
+    undo: () => ({ reset() {} }) as never,
+    refreshPreview() {},
+    isTex: () => false,
+  });
+  const bar = initMdToolbar({
+    editor: area,
+    isMdFile: () => false,
+    onLeave: wiring.slots.leave,
+    onTemplate: (_template, from) => {
+      if (bar.slot() !== from) wiring.slots.enter(bar.slot());
+    },
+  });
+  try {
+    const original = "A".repeat(200001);
+    await wiring.fileIO.openText("large.txt", original);
+    const first = bar.slot();
+    let wrote!: (value: string) => void, finish!: () => void;
+    const written = new Promise<string>((resolve) => {
+      wrote = resolve;
+    });
+    const gate = new Promise<void>((resolve) => {
+      finish = resolve;
+    });
+    const handle = {
+      getFile: async () => new File([original], "large.txt"),
+      createWritable: async () => ({
+        write: async (text: string) => {
+          wrote(text);
+          await gate;
+        },
+        close: async () => {},
+      }),
+    } as unknown as FileSystemFileHandle;
+    wiring.fileIO.putFile({ name: "large.txt", handle });
+    area.value = original + " revised";
+    await wiring.fileIO.openText("other.txt", "short");
+    const other = bar.slot();
+    area.value = "short revised";
+    await bar.draft(first);
+    bar.showFile(first);
+    const save = wiring.fileIO.saveSource("large.txt", false);
+    assert.equal(await written, original + " revised");
+    bar.showFile(other);
+    finish();
+    await save;
+    assert.equal(bar.fileDirty(other), true);
+    assert.equal(area.value, "short revised");
+    bar.showFile(first);
+    await bar.draftReady();
+    assert.equal(bar.fileDirty(first), false);
+  } finally {
+    bar.destroy();
+  }
+});

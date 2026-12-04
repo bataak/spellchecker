@@ -67,7 +67,7 @@ export async function readZip(file: File): Promise<LoadedFiles> {
   const dirs = new Set<string>();
   for (const name of names) {
     const path = cleanPath(rootedPath(name, root));
-    if (!path || skippedPath(path)) continue;
+    if (!path || skippedPath(path, true)) continue;
     if (name.endsWith("/")) {
       dirs.add(path);
       continue;

@@ -276,10 +276,7 @@ export function initProjectLink(deps: ProjectLinkDeps): ProjectLink {
       binding.pushText();
       return store.projectKey();
     },
-    texProject: () =>
-      binding.bound() && store.hasProject()
-        ? { build: store.projectBuild, digest: store.projectDigest }
-        : null,
+    texProject: () => (binding.bound() ? store.texProject() : null),
     unbind: binding.unbind,
     adopt: binding.adopt,
     save,

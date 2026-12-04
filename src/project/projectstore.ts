@@ -1,3 +1,4 @@
+import { buildProject, type TexProject } from "../tex/projectbuild.ts";
 import { baseName } from "../tex/texproject.ts";
 import type { Provider } from "./git/githost.ts";
 import { digestOf } from "./projectsave.ts";
@@ -55,6 +56,7 @@ function viewOf(s: State): ProjectView {
     unsaved:
       dirty.size > 0 ||
       s.fresh.size > 0 ||
+      s.archiveRequired ||
       ((s.kind === "memory" || s.kind === "git") && s.unsynced),
     pending: s.pending,
     version: s.version,
@@ -65,17 +67,25 @@ function viewOf(s: State): ProjectView {
 }
 
 function createReaders(core: StoreCore) {
-  let digestMemo: { id: number; version: number; value: string } | null = null;
+  let memo: { id: number; version: number; project: TexProject } | null = null;
 
-  async function projectDigest(): Promise<string | null> {
+  function texProject(): TexProject | null {
     const s = core.state();
-    if (!s || s.pending || !s.main) return null;
-    if (digestMemo?.id === s.id && digestMemo.version === s.version)
-      return digestMemo.value;
-    const { id, version } = s;
-    const value = await digestOf(s);
-    if (value !== null) digestMemo = { id, version, value };
-    return value;
+    if (!s || s.pending) return null;
+    if (memo?.id === s.id && memo.version === s.version) return memo.project;
+    const source = {
+      main: s.main,
+      texts: new Map(s.texts),
+      binaries: new Map(s.binaries),
+    };
+    let digest: Promise<string | null> | null = null;
+    const project = {
+      build: () => buildProject(source),
+      digest: () =>
+        (digest ??= source.main ? digestOf(source) : Promise.resolve(null)),
+    };
+    memo = { id: s.id, version: s.version, project };
+    return project;
   }
 
   return {
@@ -109,9 +119,10 @@ function createReaders(core: StoreCore) {
       core.state()?.saved.get(path) ?? null,
     projectKey: (): string | null => {
       const s = core.state();
-      return s && !s.pending ? String(s.version) : null;
+      return s && !s.pending ? String(s.id) + ":" + String(s.version) : null;
     },
-    projectDigest,
+    texProject,
+    projectDigest: () => texProject()?.digest() ?? Promise.resolve(null),
   };
 }
 

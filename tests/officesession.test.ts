@@ -50,6 +50,8 @@ function setup() {
         "source:" + source.kind + ":" + ("name" in source ? source.name : ""),
       ),
     baseline: () => calls.push("baseline"),
+    slot: () => "file-1",
+    markSaved: () => calls.push("markSaved"),
     syncFixButtons: () => calls.push("fix"),
     onModeChange: (active) => calls.push("mode:" + active),
   });

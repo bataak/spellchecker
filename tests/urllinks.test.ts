@@ -115,3 +115,14 @@ test("textHash: .mdown, .text нэрийг холбоосонд хадгална
     assert.deepEqual(await readTextHash(hash!), { text: "# Гарчиг", name });
   }
 });
+
+test("file bookmarks preserve the specific slot and accept old name links", () => {
+  const first = { kind: "file", id: "file-a", name: "notes.txt" } as const;
+  const second = { ...first, id: "file-b" };
+  assert.notEqual(slotHash(first), slotHash(second));
+  assert.deepEqual(parseSlotHash(slotHash(second)), second);
+  assert.deepEqual(parseSlotHash("#file/notes.txt"), {
+    kind: "file",
+    name: "notes.txt",
+  });
+});

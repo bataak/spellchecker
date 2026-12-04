@@ -268,3 +268,14 @@ test("нууц repo-г нэвтрээгүй бол зөвлөж, нэвтэрс�
   );
   writeJson(KEYS.gitTokens, {});
 });
+
+test("rate limits and server outages report a temporary failure without asking for credentials", async () => {
+  for (const status of [429, 503]) {
+    const net = fake(() => reply("", status));
+    const h = harness([true], net.fetcher);
+    assert.equal(await openRemote(PRIVATE, h.deps), false);
+    assert.equal(net.calls.length, 1);
+    assert.equal(h.asked.length, 1);
+    assert.match(h.notes[0]!, /Дараа дахин/);
+  }
+});

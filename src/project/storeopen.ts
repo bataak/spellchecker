@@ -54,9 +54,7 @@ function adoptState(core: StoreCore, next: State): void {
     next.main !== null &&
     baseName(before.main) !== baseName(next.main);
   core.replace(next);
-  void core.persist
-    .save(true)
-    .then(() => (next.kind === "dir" ? core.persist.dropFiles() : undefined));
+  void core.persist.save(true);
   core.notify();
 }
 

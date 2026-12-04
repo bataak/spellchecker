@@ -9,6 +9,9 @@ const MD_EXT = /\.(md|markdown|mdown)$/i;
 const TEX_EXT = /\.(tex|ltx)$/i;
 const PDF_MIME = "application/pdf";
 
+const OTHER_TEXT_EXT =
+  /\.(?:csv|tsv|html?|xml|json|ya?ml|toml|ini|cfg|bib|sty|cls|log|rst|org|adoc)$/i;
+
 const OFFICE_MIME = {
   docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
   pptx: "application/vnd.openxmlformats-officedocument.presentationml.presentation",
@@ -104,7 +107,9 @@ export function looksOffice(file: FileLike | null | undefined): boolean {
 export function isTextFile(file: FileLike | null | undefined): boolean {
   return (
     !!file &&
-    (file.type.indexOf("text/") === 0 || TEXT_EXT.test(file.name) || !file.type)
+    (file.type.startsWith("text/") ||
+      TEXT_EXT.test(file.name) ||
+      (!file.type && OTHER_TEXT_EXT.test(file.name)))
   );
 }
 

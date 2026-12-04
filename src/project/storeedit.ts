@@ -5,8 +5,19 @@ import {
   isTexSource,
   within,
 } from "../tex/texproject.ts";
-import { dirHandleFor, removeEntry, writeEntry } from "./projectdisk.ts";
-import { dropEntries, moveEntries, putDir, putFile } from "./projectedit.ts";
+import {
+  dirHandleFor,
+  removeEntry,
+  requireFreeEntry,
+  writeEntry,
+} from "./projectdisk.ts";
+import {
+  dropEntries,
+  mergeFile,
+  moveEntries,
+  putDir,
+  putFile,
+} from "./projectedit.ts";
 import { ProjectError } from "../core/projecterror.ts";
 import { moveOnDisk } from "./projectsave.ts";
 import { exists, markDirty, type State } from "./projectstate.ts";
@@ -70,7 +81,10 @@ export function createEditors(core: StoreCore) {
     bytes: Uint8Array,
   ): Promise<void> {
     const root = core.diskRoot();
-    if (root) await writeEntry(root, path, bytes);
+    if (root) {
+      if (!exists(s, path)) await requireFreeEntry(root, path);
+      await writeEntry(root, path, bytes);
+    }
     putFile(s, path, bytes);
     core.changed(true);
   }
@@ -101,7 +115,10 @@ export function createEditors(core: StoreCore) {
   async function createDir(path: string): Promise<void> {
     const s = core.require();
     const clean = freePath(s, path, "Хавтасны нэр буруу байна");
-    if (s.kind === "dir" && s.handle) await dirHandleFor(s.handle, clean, true);
+    if (s.kind === "dir" && s.handle) {
+      await requireFreeEntry(s.handle, clean);
+      await dirHandleFor(s.handle, clean, true);
+    }
     putDir(s, clean);
     core.changed(true);
   }
@@ -112,7 +129,10 @@ export function createEditors(core: StoreCore) {
     if (target === from) return;
     checkRename(s, from, target);
     const root = core.diskRoot();
-    if (root) await moveOnDisk(s, root, from, target);
+    if (root) {
+      const bytes = await moveOnDisk(s, root, from, target);
+      if (bytes) mergeFile(s, from, bytes);
+    }
     moveEntries(s, from, target);
     core.changed(true);
   }

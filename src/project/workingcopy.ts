@@ -3,8 +3,8 @@ import type { CopyChange, Plan, WorkingCopy } from "./git/gitsync.ts";
 import { dropEntries } from "./projectedit.ts";
 import { conflictsOf, merge3, resolveChunks } from "./git/merge3.ts";
 import {
-  diskText,
-  noteEol,
+  diskBytes,
+  noteFormat,
   readText,
   recountDirty,
   type State,
@@ -13,8 +13,9 @@ import {
 function placeRemoteFile(s: State, path: string, bytes: Uint8Array): void {
   for (const dir of [...s.dirs]) if (within(dir, path)) s.dirs.delete(dir);
   if (isEditablePath(path)) {
-    const { text, crlf } = readText(bytes);
-    noteEol(s, path, crlf);
+    const read = readText(bytes);
+    const { text } = read;
+    noteFormat(s, path, read);
     s.texts.set(path, text);
     s.saved.set(path, text);
   } else s.binaries.set(path, bytes);
@@ -46,12 +47,12 @@ function rebaseTyped(
   for (const [path, current] of before) {
     const base = seen.get(path);
     const incoming = s.texts.get(path);
-    if (
-      current !== undefined &&
-      base !== undefined &&
-      incoming !== undefined &&
-      current !== base
-    )
+    if (current === undefined || current === base) continue;
+    if (incoming === undefined) {
+      s.texts.set(path, current);
+      s.added.add(path);
+      for (const dir of parentDirs(path)) s.dirs.add(dir);
+    } else if (base !== undefined)
       s.texts.set(path, rebase(base, current, incoming));
   }
 }
@@ -82,13 +83,12 @@ export function workingCopy(
   s: State,
   pulled: () => void = () => {},
 ): WorkingCopy {
-  const encoder = new TextEncoder();
   return {
     texts: s.texts,
     binaries: s.binaries,
     saved: (path) => s.saved.get(path),
     added: (path) => s.added.has(path),
-    encode: (path, text) => encoder.encode(diskText(s, path, text)),
+    encode: (path, text) => diskBytes(s, path, text),
     apply: (change) => {
       applyChange(s, change);
       if (change.pulled) pulled();

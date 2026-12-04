@@ -1,4 +1,5 @@
 import type { Html } from "../core/htmlutil.ts";
+import { fileSum, loadSlots } from "../core/fileslots.ts";
 import { noteError } from "../core/errorlog.ts";
 import { escapeHtml, html, trustedHtml } from "../core/htmlutil.ts";
 import { fileErrorReason, readFailureMessage } from "../office/fileerror.ts";
@@ -28,6 +29,8 @@ export interface OfficeSessionDeps {
   readonly status: StatusPort;
   readonly showSource: (source: PreviewSource) => void;
   readonly baseline: () => void;
+  readonly slot: () => string;
+  readonly markSaved: (slot: string, text: string) => void;
   readonly syncFixButtons: () => void;
   readonly onModeChange: (active: boolean) => void;
 }
@@ -124,6 +127,40 @@ function unreadNote(kinds: readonly UnreadKind[]): Html {
   return trustedHtml("Шалгаж чадаагүй хэсэг: " + names);
 }
 
+async function storedOffice(slot: string, name: string): Promise<File | null> {
+  const file = await loadOfficeFile(slot).catch(() => null);
+  if (file) return file;
+  const hash = loadSlots().find((entry) => entry.id === slot)?.hash;
+  if (!hash) return null;
+  const legacy = await loadOfficeFile().catch(() => null);
+  if (!legacy || legacy.name !== name || (await fileSum(legacy)) !== hash)
+    return null;
+  await saveOfficeFile(legacy, slot).catch(noteError);
+  return legacy;
+}
+
+async function openPdf(
+  deps: OfficeSessionDeps,
+  close: () => void,
+  file: File,
+  cancelled: () => boolean,
+): Promise<boolean> {
+  const text = await readPdf(file, deps.status);
+  if (text === null) return true;
+  deps.status.hold(html`Бичвэрийг бэлдэж байна…`, PREPARE_HOLD_MS, false);
+  await new Promise((resolve) =>
+    requestAnimationFrame(() => requestAnimationFrame(() => resolve(null))),
+  );
+  if (cancelled()) return true;
+  close();
+  await deps.editor.replace(text, text.length);
+  if (!cancelled()) {
+    deps.markSaved(deps.slot(), text);
+    deps.showSource({ kind: "pdf", file });
+  }
+  return true;
+}
+
 export function createOfficeSession(deps: OfficeSessionDeps): OfficeSession {
   const editor = deps.editor.el;
   const { hold: holdStatus } = deps.status;
@@ -144,21 +181,9 @@ export function createOfficeSession(deps: OfficeSessionDeps): OfficeSession {
 
   const close = (): void => {
     if (!mode) return;
+    const slot = deps.slot();
     detach();
-    queue(() => dropOfficeFile());
-  };
-
-  const openPdf = async (file: File): Promise<boolean> => {
-    const text = await readPdf(file, deps.status);
-    if (text === null) return true;
-    holdStatus(html`Бичвэрийг бэлдэж байна…`, PREPARE_HOLD_MS, false);
-    await new Promise((resolve) =>
-      requestAnimationFrame(() => requestAnimationFrame(() => resolve(null))),
-    );
-    close();
-    await deps.editor.replace(text, text.length);
-    deps.showSource({ kind: "pdf", file });
-    return true;
+    queue(() => dropOfficeFile(slot));
   };
 
   const open = async (
@@ -166,10 +191,12 @@ export function createOfficeSession(deps: OfficeSessionDeps): OfficeSession {
     draftText?: string,
     cancelled?: () => boolean,
   ): Promise<boolean> => {
-    if (isPdfFile(file)) return openPdf(file);
+    const slot = deps.slot();
+    const stale = () => slot !== deps.slot() || !!cancelled?.();
+    if (isPdfFile(file)) return openPdf(deps, close, file, stale);
     const opened = await loadOffice(file, holdStatus);
     if (opened === "unknown") return false;
-    if (opened === "failed" || cancelled?.()) return true;
+    if (opened === "failed" || stale()) return true;
     mode = opened;
     modeFile = file;
 
@@ -184,7 +211,10 @@ export function createOfficeSession(deps: OfficeSessionDeps): OfficeSession {
       notify: false,
     });
     deps.baseline();
-    if (draftText === undefined) queue(() => saveOfficeFile(file));
+    if (draftText === undefined) {
+      deps.markSaved(slot, source);
+      queue(() => saveOfficeFile(file, slot));
+    }
     if (draftText === undefined && opened.unread.length > 0)
       holdStatus(unreadNote(opened.unread), UNREAD_HOLD_MS);
     deps.showSource({ kind: "office", name: file.name });
@@ -199,7 +229,9 @@ export function createOfficeSession(deps: OfficeSessionDeps): OfficeSession {
     file: () => modeFile,
     open,
     async restore(name) {
-      const file = await loadOfficeFile().catch(() => null);
+      const slot = deps.slot();
+      const file = await storedOffice(slot, name);
+      if (deps.slot() !== slot) return false;
       if (!file || file.name !== name) return false;
       await open(file, editor.value);
       return mode !== null;
@@ -209,16 +241,18 @@ export function createOfficeSession(deps: OfficeSessionDeps): OfficeSession {
       const file = modeFile;
       if (!mode || !file) return close();
       detach();
-      queue(() => saveOfficeFile(file, slot).then(() => dropOfficeFile()));
+      queue(() => saveOfficeFile(file, slot));
     },
     async save() {
       if (!mode) return false;
+      const slot = deps.slot();
+      const text = editor.value;
       const out = await mode.save();
       if (out.delivered === "cancelled") return false;
       if (out.skipped > 0) {
         console.warn("docx: алгасагдсан засвар", out.skippedWords);
         holdStatus(skippedNote(out), 12000);
-      }
+      } else deps.markSaved(slot, text);
       return true;
     },
     queue,

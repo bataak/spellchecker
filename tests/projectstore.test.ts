@@ -225,3 +225,47 @@ test("хуваалцсан төслийг өгсөн uid ба үндсэн фа�
   assert.ok(files?.dirs.has("fig"));
   assert.equal(store.project()?.kind, "memory");
 });
+
+test("creation checks the live directory and rename copies current binary bytes", async () => {
+  const store = createProjectStore();
+  const root = new FakeDir("sample");
+  root.put("main.tex", MAIN);
+  root.put("figure.png", "old");
+  await store.openDirHandle(root.asHandle());
+  root.put("other.tex", "created externally");
+  await assert.rejects(store.createFile("other.tex"));
+  assert.equal(root.read("other.tex"), "created externally");
+  root.put("figure.png", "updated");
+  await store.renamePath("figure.png", "new.png");
+  assert.equal(root.read("new.png"), "updated");
+  assert.equal(
+    new TextDecoder().decode(store.projectBinary("new.png")!),
+    "updated",
+  );
+});
+
+test("project PDF keys distinguish two projects at the same revision", async () => {
+  const store = createProjectStore();
+  const open = async (text: string) => {
+    const dir = new FakeDir("report");
+    dir.put("main.tex", MAIN.replace("А", text));
+    await store.openDirHandle(dir.asHandle());
+    return store.projectKey();
+  };
+  assert.notEqual(await open("First"), await open("Second"));
+});
+
+test("a queued project compile and digest both use the source captured at export", async () => {
+  const store = createProjectStore();
+  const dir = new FakeDir("report");
+  dir.put("main.tex", MAIN.replace("А", "First"));
+  await store.openDirHandle(dir.asHandle());
+  const first = store.texProject()!;
+  const original = await first.digest();
+  store.setProjectText("main.tex", MAIN.replace("А", "Second"));
+  const second = store.texProject()!;
+  assert.match((await first.build()).mainText, /First/);
+  assert.match((await second.build()).mainText, /Second/);
+  assert.equal(await first.digest(), original);
+  assert.notEqual(await second.digest(), original);
+});

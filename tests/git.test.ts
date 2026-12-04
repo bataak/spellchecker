@@ -61,6 +61,7 @@ test("parseRepo: GitHub-ийн нэр болон хаягийг задална",
       project: "bataak/thesis",
       branch: "dev",
       dir: "chapters/one",
+      inferBranch: true,
     },
   );
   assert.deepEqual(
@@ -93,6 +94,7 @@ test("parseRepo: GitLab-ийн дэд бүлэг, өөрийн сервер бо
       project: "lab/thesis",
       branch: "main",
       dir: "tex",
+      inferBranch: true,
     },
   );
   assert.throws(() => parseRepo("gitlab", "thesis"), ProjectError);
@@ -581,4 +583,35 @@ test("repo дээр хавтсыг ижил нэртэй файлаар соль
   assert.equal(repo.text("a/b.tex"), undefined);
   assert.ok(s.binaries.has("a"));
   assert.ok(!s.dirs.has("a"));
+});
+
+test("a replacement keeps the tracked baseline until commit", async () => {
+  const repo = await FakeRepo.create({ "main.tex": MAIN });
+  const { s, remote } = await open(repo);
+  putFile(s, "main.tex", encode("replacement"));
+  const plan = await planChanges(workingCopy(s), remote);
+  assert.deepEqual(plan.writes, [["main.tex", encode("replacement")]]);
+});
+
+test("a file edited during the conflict dialog survives an incoming deletion", async () => {
+  const repo = await FakeRepo.create({
+    "main.tex": MAIN,
+    "a.tex": "original",
+    "b.tex": "base",
+  });
+  const { s, remote } = await open(repo);
+  s.texts.set("a.tex", "updated locally");
+  await repo.push({ "a.tex": "remote update", "b.tex": null });
+  await commitChanges(
+    githubHost(repo),
+    workingCopy(s),
+    remote,
+    "update",
+    async () => {
+      s.texts.set("b.tex", "written while resolving a.tex");
+      return new Map([["a.tex", ["ours"] as const]]);
+    },
+  );
+  assert.equal(s.texts.get("b.tex"), "written while resolving a.tex");
+  assert.equal(repo.text("b.tex"), s.texts.get("b.tex"));
 });

@@ -1,10 +1,4 @@
-import {
-  baseName,
-  dirName,
-  joinPath,
-  movedPath,
-  skippedPath,
-} from "../tex/texproject.ts";
+import { baseName, dirName, joinPath, skippedPath } from "../tex/texproject.ts";
 import { PROJECT_TOO_LARGE, ProjectError } from "../core/projecterror.ts";
 
 const MAX_FILES = 3000;
@@ -97,19 +91,6 @@ export async function writeEntry(
   await stream.close();
 }
 
-export async function readEntry(
-  root: FileSystemDirectoryHandle,
-  path: string,
-): Promise<Uint8Array | null> {
-  try {
-    const dir = await dirHandleFor(root, dirName(path), false);
-    const file = await (await dir.getFileHandle(baseName(path))).getFile();
-    return new Uint8Array(await file.arrayBuffer());
-  } catch {
-    return null;
-  }
-}
-
 export async function removeEntry(
   root: FileSystemDirectoryHandle,
   path: string,
@@ -143,39 +124,38 @@ export async function copyDir(
   }
 }
 
+export async function requireFreeEntry(
+  root: FileSystemDirectoryHandle,
+  path: string,
+): Promise<void> {
+  try {
+    const dir = await dirHandleFor(root, dirName(path), false);
+    await dir.getFileHandle(baseName(path));
+  } catch (error) {
+    if (error instanceof DOMException && error.name === "NotFoundError") return;
+    if (!(error instanceof DOMException && error.name === "TypeMismatchError"))
+      throw error;
+  }
+  throw new ProjectError("Ийм нэртэй зүйл байна");
+}
+
 export async function moveEntry(
   root: FileSystemDirectoryHandle,
-  move: {
-    readonly from: string;
-    readonly source: string;
-    readonly target: string;
-    readonly dir: boolean;
-  },
-  files: Iterable<readonly [string, Uint8Array | string]>,
-): Promise<void> {
-  const { from, source, target } = move;
-  if (move.dir) {
-    let dir: FileSystemDirectoryHandle;
-    try {
-      dir = await dirHandleFor(root, source, false);
-    } catch (error) {
-      if (error instanceof DOMException && error.name === "NotFoundError")
-        return;
-      throw error;
-    }
+  source: string,
+  target: string,
+  directory: boolean,
+): Promise<Uint8Array | null> {
+  await requireFreeEntry(root, target);
+  if (directory) {
+    const dir = await dirHandleFor(root, source, false);
     await copyDir(dir, await dirHandleFor(root, target, true));
     await removeEntry(root, source);
-    return;
+    return null;
   }
-  for (const [path, data] of files) {
-    const next = movedPath(path, from, target);
-    if (next === null) continue;
-    if (typeof data !== "string") {
-      await writeEntry(root, next, data);
-      continue;
-    }
-    const bytes = await readEntry(root, movedPath(path, from, source) ?? path);
-    await writeEntry(root, next, bytes ?? data);
-  }
+  const dir = await dirHandleFor(root, dirName(source), false);
+  const file = await (await dir.getFileHandle(baseName(source))).getFile();
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  await writeEntry(root, target, bytes);
   await removeEntry(root, source);
+  return bytes;
 }

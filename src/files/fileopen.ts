@@ -1,6 +1,6 @@
 import { html, escapeHtml } from "../core/htmlutil.ts";
 import { noteError } from "../core/errorlog.ts";
-import { decodeFileBytes } from "../archive/cp1251.ts";
+import { decodeSource } from "../archive/cp1251.ts";
 import { bytesSum, fileSum } from "../core/fileslots.ts";
 import { initFileDrop } from "./filedrop.ts";
 import {
@@ -11,7 +11,7 @@ import {
   sizeVerdict,
   toMb,
 } from "../core/filetypes.ts";
-import type { DraftFile } from "../core/storage.ts";
+import type { DraftFile, TextFormat } from "../core/storage.ts";
 import { flash } from "../ui/clipboard.ts";
 import type { EditorPort, StatusPort } from "../core/ports.ts";
 
@@ -36,11 +36,16 @@ export interface FileOpenDeps {
     hash: string,
     text: string | null,
     handle?: FileSystemFileHandle | null,
+    forceNew?: boolean,
   ) => Promise<OpenChoice>;
   readonly onLoaded: () => void;
 }
 
-type Entry = { file: File; handle: FileSystemFileHandle | null };
+type Entry = {
+  file: File;
+  handle: FileSystemFileHandle | null;
+  forceNew?: boolean;
+};
 
 function sizeOk(
   file: File,
@@ -66,90 +71,95 @@ function sizeOk(
 
 export type OpenEntries = (entries: readonly Entry[]) => Promise<void>;
 
+interface Source {
+  readonly hash: string;
+  readonly text: string | null;
+  readonly format: TextFormat;
+  readonly handle: FileSystemFileHandle | null;
+}
+
+async function readSource(
+  file: File,
+  handle: FileSystemFileHandle | null,
+): Promise<Source | null> {
+  if (looksOffice(file))
+    return { hash: await fileSum(file), text: null, format: {}, handle: null };
+  const known = isTextFile(file);
+  if (!known && file.type) return null;
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  const decoded = decodeSource(bytes);
+  if (
+    (!known && decoded.encoding === "cp1251") ||
+    /[\u0000-\u0008\u000e-\u001a\u001c-\u001f]/.test(decoded.text)
+  )
+    return null;
+  return {
+    hash: bytesSum(bytes),
+    text: decoded.text.replace(/\r\n?/g, "\n"),
+    format: { encoding: decoded.encoding, crlf: decoded.text.includes("\r\n") },
+    handle: known ? handle : null,
+  };
+}
+
+function attachFile(current: CurrentFile, file: File, source: Source): void {
+  current.handle = source.handle;
+  current.name = source.text === null ? null : file.name;
+  current.stamp = source.handle ? file.lastModified : null;
+  current.encoding = source.format.encoding;
+  current.crlf = source.format.crlf;
+}
+
 export function initFileOpen(d: FileOpenDeps): OpenEntries {
   const { current, editor, buttons } = d;
   const opened = (label: string): void => flash(buttons.open, label);
 
-  async function loadFileContent(
-    content: string,
-    name: string | null,
-    handle: FileSystemFileHandle | null,
-    stamp: number | null,
-  ): Promise<void> {
-    d.office.close();
-    current.handle = handle || null;
-    current.stamp = handle ? stamp : null;
-    current.name = name || (handle && handle.name) || null;
-    d.onFileOpened(current.name ? { name: current.name, kind: "text" } : null);
-    editor.set(content, content.length);
-    d.onLoaded();
-    void editor.settle();
-    opened("Нээлээ");
-  }
-
-  async function openOffice(file: File): Promise<void> {
-    current.handle = null;
-    current.name = null;
-    current.stamp = null;
-    d.onFileOpened({ name: file.name, kind: "office" });
-    await d.office.open(file);
-    opened("Нээлээ");
-  }
-
   async function openOne(
     file: File,
     handle: FileSystemFileHandle | null,
+    forceNew: boolean,
   ): Promise<boolean> {
     if (isZip(file.name)) {
       await d.project.openZip(file);
       return true;
     }
-    const office = looksOffice(file);
-    if (!office && !isTextFile(file)) {
+    if (!looksOffice(file) && !sizeOk(file, d.status.set, opened)) return true;
+    const source = await readSource(file, handle);
+    if (!source) {
       d.status.set(html`Файлыг нээх боломжгүй`, true);
       opened("Нээх боломжгүй");
       return true;
     }
-    if (!office && !sizeOk(file, d.status.set, opened)) return true;
-    const bytes = office ? null : new Uint8Array(await file.arrayBuffer());
-    const text = bytes ? decodeFileBytes(bytes) : "";
-    if (!office && d.project.openExisting(file.name, text)) {
+    const { text, hash, format } = source;
+    if (!forceNew && text !== null && d.project.openExisting(file.name, text)) {
       opened("Нээлээ");
       return true;
     }
-    const prepared = await d.prepareOpen(
-      file.name,
-      bytes ? bytesSum(bytes) : await fileSum(file),
-      office ? null : text,
-      handle,
-    );
-    if (prepared === "reload") {
-      await loadFileContent(text, file.name, handle, file.lastModified);
-      return true;
-    }
-    if (prepared === "keep") {
+    const choice = await d.prepareOpen(file.name, hash, text, handle, forceNew);
+    if (!choice) return false;
+    if (choice === "open" || choice === "keep") {
+      if (choice === "open" && source.handle) attachFile(current, file, source);
       opened("Нээлттэй байна");
       return true;
     }
-    if (prepared === "open") {
-      if (handle) {
-        current.handle = handle;
-        current.name = file.name;
-        current.stamp = file.lastModified;
-      }
-      opened("Нээлттэй байна");
-      return true;
+    attachFile(current, file, source);
+    if (text === null) {
+      d.onFileOpened({ name: file.name, kind: "office" });
+      await d.office.open(file);
+    } else {
+      d.office.close();
+      d.onFileOpened({ name: file.name, kind: "text", ...format });
+      editor.set(text, text.length);
+      d.onLoaded();
+      void editor.settle();
     }
-    if (!prepared) return false;
-    if (office) await openOffice(file);
-    else await loadFileContent(text, file.name, handle, file.lastModified);
+    opened("Нээлээ");
     return true;
   }
 
   async function openAll(entries: readonly Entry[]): Promise<void> {
-    for (const { file, handle } of entries) {
+    for (const { file, handle, forceNew } of entries) {
       try {
-        if (!(await openOne(file, handle))) return;
+        if (!(await openOne(file, handle, forceNew ?? false))) return;
       } catch (error) {
         noteError(error);
         opened("Боломжгүй");
@@ -195,6 +205,8 @@ function bindPicker(
   openFileEl.addEventListener("change", async () => {
     const files = [...(openFileEl.files ?? [])];
     openFileEl.value = "";
-    await openAll(files.map((file) => ({ file, handle: null })));
+    await openAll(
+      files.map((file) => ({ file, handle: null, forceNew: files.length > 1 })),
+    );
   });
 }

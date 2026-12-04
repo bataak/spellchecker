@@ -1,4 +1,5 @@
 import { ownValue, pathRecord } from "../core/pathrecord.ts";
+import { requestResult } from "../core/idb.ts";
 import { dbGet, dbPut } from "./projectdb.ts";
 import {
   editsOf,
@@ -25,16 +26,12 @@ export function storedFiles(): Promise<Record<string, Uint8Array> | null> {
   return dbGet<Record<string, Uint8Array>>(FILES_KEY);
 }
 
-interface Merged {
-  readonly mine: Record<string, string>;
-  readonly edits: Record<string, string>;
-}
-
-async function mergedEdits(s: State): Promise<Merged> {
-  const mine = editsOf(s);
-  const stored = await storedMeta();
-  if (stored?.uid !== s.uid) return { mine, edits: mine };
-  const out = pathRecord(await storedEdits());
+function mergedEdits(
+  s: State,
+  mine: Record<string, string>,
+  stored: Record<string, string>,
+): Record<string, string> {
+  const out = pathRecord(stored);
   for (const path of new Set([
     ...Object.keys(mine),
     ...Object.keys(s.persisted),
@@ -44,13 +41,12 @@ async function mergedEdits(s: State): Promise<Merged> {
     if (next !== undefined) out[path] = next;
     else delete out[path];
   }
-  return { mine, edits: out };
+  return out;
 }
 
 export interface Persist {
   save(withFiles?: boolean): Promise<void>;
   saveSoon(): void;
-  dropFiles(): Promise<void>;
   clear(): void;
 }
 
@@ -59,17 +55,28 @@ export function createPersist(current: () => State | null): Persist {
   let timer = 0;
 
   function write(withFiles: boolean): Promise<void> {
+    const s = current();
     const run = async (): Promise<void> => {
-      const s = current();
-      if (!s) return;
-      const { mine, edits } = await mergedEdits(s);
-      if (current() !== s) return;
+      if (!s || s !== current()) return;
+      const mine = editsOf(s);
       const entries: Record<string, unknown> = {
         [META_KEY]: metaOf(s),
-        [EDITS_KEY]: edits,
       };
-      if (withFiles && s.kind !== "dir") entries[FILES_KEY] = savedFilesOf(s);
-      if (await dbPut(entries)) s.persisted = mine;
+      if (withFiles)
+        entries[FILES_KEY] = s.kind === "dir" ? undefined : savedFilesOf(s);
+      const ok = await dbPut(entries, async (store) => {
+        const [meta, edits] = await Promise.all([
+          requestResult<Meta | undefined>(store.get(META_KEY)),
+          requestResult<Record<string, string> | undefined>(
+            store.get(EDITS_KEY),
+          ),
+        ]);
+        return {
+          [EDITS_KEY]:
+            meta?.uid === s.uid ? mergedEdits(s, mine, edits ?? {}) : mine,
+        };
+      });
+      if (ok) s.persisted = mine;
     };
     writing = writing.then(run, run);
     return writing;
@@ -101,9 +108,6 @@ export function createPersist(current: () => State | null): Persist {
         timer = 0;
         void write(false);
       }, EDITS_DELAY_MS);
-    },
-    dropFiles: async () => {
-      await dbPut({ [FILES_KEY]: undefined });
     },
     clear() {
       cancel();

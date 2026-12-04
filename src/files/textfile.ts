@@ -1,3 +1,5 @@
+import { encodeSource } from "../archive/cp1251.ts";
+import type { TextFormat } from "../core/storage.ts";
 import { downloadBlob } from "../ui/download.ts";
 import { textMime } from "../core/filetypes.ts";
 
@@ -10,17 +12,22 @@ export function isDesktopApp(): boolean {
   return installed && window.matchMedia("(pointer: fine)").matches;
 }
 
-export function downloadText(text: string, fileName: string): void {
-  downloadBlob(new Blob([text], { type: textMime(fileName) }), fileName);
-}
-
 export async function deliverText(
   text: string,
   fileName: string,
+  format?: TextFormat,
 ): Promise<boolean> {
+  const content = format?.crlf ? text.replace(/\n/g, "\r\n") : text;
+  const payload = encodeSource(content, format?.encoding);
+  const type = textMime(fileName).replace(
+    "utf-8",
+    format?.encoding === "cp1251"
+      ? "windows-1251"
+      : (format?.encoding?.replace("-bom", "") ?? "utf-8"),
+  );
   const touch = window.matchMedia?.("(pointer: coarse)").matches;
   if (touch && typeof navigator.canShare === "function") {
-    const file = new File([text], fileName, { type: "text/plain" });
+    const file = new File([payload], fileName, { type });
     if (navigator.canShare({ files: [file] })) {
       try {
         await navigator.share({ files: [file] });
@@ -31,6 +38,6 @@ export async function deliverText(
       }
     }
   }
-  downloadText(text, fileName);
+  downloadBlob(new Blob([payload], { type }), fileName);
   return true;
 }

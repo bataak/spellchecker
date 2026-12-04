@@ -9,12 +9,14 @@ export interface DraftFileDeps {
 }
 
 export async function restoreDraftFile(deps: DraftFileDeps): Promise<void> {
-  const ref = loadDraftFile(deps.slot());
+  const slot = deps.slot();
+  const ref = loadDraftFile(slot);
   if (!ref) return;
   if (ref.kind === "office" && (await deps.restoreOffice(ref.name))) {
-    deps.opened(ref.name);
+    if (slot === deps.slot()) deps.opened(ref.name);
     return;
   }
+  if (slot !== deps.slot()) return;
   deps.restoreText(ref);
   deps.opened(deps.targetName());
 }

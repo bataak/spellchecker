@@ -1,3 +1,5 @@
+import type { TextFormat } from "../core/storage.ts";
+
 export interface FileButtons {
   readonly open: HTMLElement | null;
   readonly pick: HTMLElement | null;
@@ -24,7 +26,7 @@ export interface PdfSave {
   readonly save: () => Promise<void>;
 }
 
-export interface CurrentFile {
+export interface CurrentFile extends TextFormat {
   handle: FileSystemFileHandle | null;
   name: string | null;
   stamp: number | null;

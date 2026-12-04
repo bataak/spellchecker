@@ -22,13 +22,14 @@ export function createSaving(core: StoreCore) {
     const s = core.state();
     if (!s || s.id !== snap.id) return;
     s.exportedAt = Date.now();
-    if (s.kind === "memory") markZipped(s, snap);
+    if (s.kind === "memory" || s.kind === "folder") markZipped(s, snap);
     core.changed(true);
   }
 
   async function exportZip(): Promise<void> {
-    const snap = projectSnapshot();
-    downloadBlob(await projectZip(), core.require().name + ".zip");
+    const s = core.require();
+    const snap = snapshotOf(s);
+    downloadBlob(await zipOf(s), s.name + ".zip");
     markExported(snap);
   }
 
@@ -54,6 +55,10 @@ export function createSaving(core: StoreCore) {
       return "saved";
     }
     if (s.kind === "folder") {
+      if (s.archiveRequired) {
+        await exportZip();
+        return "downloaded";
+      }
       if (!(await downloadChanged(s))) return "clean";
       core.changed(true);
       return "files";
