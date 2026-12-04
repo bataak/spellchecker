@@ -1,3 +1,4 @@
+import { TexSource } from "../tex/texsource.ts";
 import { imageBlob, imageFiles, isRemoteImage } from "../files/images.ts";
 import { blockImages, parse, withoutDivs } from "../markdown.ts";
 import { docImages, imageKey } from "../office/docir.ts";
@@ -94,6 +95,19 @@ async function latexFor(
       });
 }
 
+export function rewritePdfImages(
+  source: string,
+  names: ReadonlyMap<string, string>,
+): string {
+  return TexSource.of(source).replace(
+    /\\includegraphics\[([^\]]*)\]\{([^}]*)\}/g,
+    (_, opts = "", path = "") => {
+      const name = names.get(path);
+      return name ? "\\includegraphics[" + opts + "]{" + name + "}" : "";
+    },
+  );
+}
+
 async function pdfImages(
   text: string,
   source: string,
@@ -113,13 +127,7 @@ async function pdfImages(
     names.set(texImagePath(src), name);
     files[name] = file.bytes;
   }
-  const tex = source.replace(
-    /\\includegraphics\[([^\]]*)\]\{([^}]*)\}/g,
-    (_, opts: string, path: string) => {
-      const name = names.get(path);
-      return name ? "\\includegraphics[" + opts + "]{" + name + "}" : "";
-    },
-  );
+  const tex = rewritePdfImages(source, names);
   return { tex, files };
 }
 

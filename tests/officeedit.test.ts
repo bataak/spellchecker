@@ -64,6 +64,19 @@ test("docx: w:t-д xml:space шинж хэвээр нэмэгдэнэ", () => {
   );
 });
 
+test("docx: байгаа xml:space шинжийг давхардуулалгүй сольж бичнэ", () => {
+  const bytes = docx(
+    "<w:p><w:r><w:t xml:space='default'>New</w:t></w:r><w:r><w:t>York</w:t></w:r></w:p>",
+  );
+  const doc = openDocx(bytes);
+  const result = saveDocx(doc, [
+    { start: 0, end: doc.text.length, text: "New York" },
+  ]);
+  const xml = partOf(result, DOCX_PART);
+  assert.ok(!/xml:space=[^>]*xml:space/.test(xml), xml);
+  assert.equal(openDocx(result.bytes).text.replace(/\s+/g, " "), "New York");
+});
+
 test("odt: үгийн төгсгөлд нэмэхэд дараах таб хэвээр үлдэнэ", () => {
   const bytes = odt("<text:p>Нэг<text:tab/>хоёр</text:p>");
   const result = replaceWord(openOdf(bytes), saveOdf, "Нэг", "Нэгэн");
@@ -241,4 +254,23 @@ test("CDATA дотор энгийн бичвэрийн entity тайлагдах
     "<w:p><w:r><w:t><![CDATA[а&#13;б\r\nв]]></w:t></w:r></w:p>",
   );
   assert.equal(openDocx(bytes).text, "а&#13;б\nв");
+});
+
+test("pptx: слайдыг presentation.xml-ийн дарааллаар уншина", () => {
+  const slide = (text: string) =>
+    strToU8(
+      `<p:sld><p:txBody><a:p><a:r><a:t>${text}</a:t></a:r></a:p></p:txBody></p:sld>`,
+    );
+  const bytes = zipSync({
+    "ppt/presentation.xml": strToU8(
+      '<p:presentation><p:sldIdLst><p:sldId id="256" r:id="rId2"/><p:sldId id="257" r:id="rId1"/></p:sldIdLst></p:presentation>',
+    ),
+    "ppt/_rels/presentation.xml.rels": strToU8(
+      '<Relationships><Relationship Id="rId1" Target="slides/slide1.xml"/><Relationship Id="rId2" Target="slides/slide2.xml"/></Relationships>',
+    ),
+    "ppt/slides/slide1.xml": slide("Introduction"),
+    "ppt/slides/slide2.xml": slide("Results"),
+  });
+  const text = openPptx(bytes).text;
+  assert.ok(text.indexOf("Results") < text.indexOf("Introduction"), text);
 });

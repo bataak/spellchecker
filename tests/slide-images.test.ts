@@ -147,3 +147,20 @@ test("buildPptx ба buildOdp: холимог догол дахь зургийг
   const odp = unzipSync(buildOdp(deck, { images }));
   assert.match(strFromU8(odp["content.xml"]!), /<draw:image /);
 });
+
+test("deckDoc: жагсаалт ба хүснэгт доторх зураг зургийн хэсэг болно", () => {
+  const md =
+    "## Жагсаалт\n\n- нэг ![](a.png)\n- хоёр\n\n## Хүснэгт\n\n| А | Б |\n|---|---|\n| ![](b.png) | х |\n";
+  const deck = deckDoc(splitSlides(parse(md)));
+  assert.deepEqual(
+    deck.slides.map((slide) => slide.parts.map((part) => part.kind)),
+    [
+      ["text", "image"],
+      ["table", "image"],
+    ],
+  );
+  assert.deepEqual(
+    deckImages(deck).map((image) => image.src),
+    ["a.png", "b.png"],
+  );
+});

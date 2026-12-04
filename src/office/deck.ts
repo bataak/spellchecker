@@ -129,6 +129,10 @@ function withoutImages(children: readonly Inline[]): Inline[] {
   return out;
 }
 
+function cellImages(cells: readonly (readonly Inline[])[]): IrImage[] {
+  return cells.flatMap(imagesOf);
+}
+
 function parts(blocks: readonly Block[]): DeckPart[] {
   const out: DeckPart[] = [];
   let pending: Block[] = [];
@@ -141,7 +145,14 @@ function parts(blocks: readonly Block[]): DeckPart[] {
     for (const b of list) {
       if (b.type === "table") {
         flush();
-        out.push({ kind: "table", table: deckTable(b, look) });
+        const images = cellImages(b.rows.flat());
+        const rows = b.rows.map((row) => row.map(withoutImages));
+        out.push({ kind: "table", table: deckTable({ ...b, rows }, look) });
+        if (images.length) out.push({ kind: "image", images });
+      } else if (b.type === "list" && cellImages(b.items).length) {
+        pending.push({ ...b, items: b.items.map(withoutImages) });
+        flush();
+        out.push({ kind: "image", images: cellImages(b.items) });
       } else if (b.type === "paragraph" && isFigure(b.children)) {
         flush();
         out.push({ kind: "image", images: imagesOf(b.children) });
