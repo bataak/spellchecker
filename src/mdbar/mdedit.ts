@@ -1,8 +1,17 @@
 import { replaceRange } from "../editor/editortext.ts";
 import { minimalDiff } from "../core/textdiff.ts";
 import { lineEndAt, lineStartAt } from "../core/text.ts";
-import { fencedCode, inRanges, linkRanges } from "../spell/codeskip.ts";
-import { DIVIDER, inTable, inFence, inMath, unquote } from "./mdcontext.ts";
+import { inRanges } from "../spell/codeskip.ts";
+import {
+  DIVIDER,
+  blockRanges,
+  inTable,
+  inFence,
+  inMath,
+  unquote,
+} from "./mdcontext.ts";
+
+export { cycleCase } from "./mdcase.ts";
 
 export interface Edit {
   readonly text: string;
@@ -53,7 +62,7 @@ function divFence(text: string, from: number): boolean {
 }
 
 function blockRows(text: string): (from: number) => boolean {
-  const code = fencedCode(text);
+  const code = blockRanges(text);
   return (from) =>
     inRanges(code, from) || tableRow(text, from) || divFence(text, from);
 }
@@ -69,7 +78,7 @@ function lineStarts(bounds: Bounds): number[] {
 }
 
 function wholeBlocks(text: string, bounds: Bounds): Bounds {
-  const code = fencedCode(text);
+  const code = blockRanges(text);
   let { from, to } = bounds;
   const block = code.find((r) => from >= r.start && from < r.end);
   if (block) from = block.start;
@@ -202,6 +211,13 @@ function lineSpans(
     if (marker !== "`" || edges) {
       while (a < b && text[a] === marker[0]) a += 1;
       while (b > a && text[b - 1] === marker[0]) b -= 1;
+    } else {
+      const tail = runBefore(text, b, "`");
+      const head = runAfter(text, a, "`");
+      if (tail > 0 && tail < b - a && runBefore(text, a, "`") === tail)
+        b -= tail;
+      else if (head > 0 && head < b - a && runAfter(text, b, "`") === head)
+        a += head;
     }
     if (a < b) out.push([a, b]);
   };
@@ -423,58 +439,6 @@ export function toggleHeading(
   );
 }
 
-const WORD_CHAR = /[\p{L}\p{N}'’]/u;
-
-const TITLE_START = /(^|[\s\-–—(«"„/])(\p{L})/gu;
-
-type CaseForm = "upper" | "title" | "lower";
-
-function caseForm(part: string, form: CaseForm): string {
-  if (form === "upper") return part.toLocaleUpperCase("mn");
-  const lower = part.toLocaleLowerCase("mn");
-  if (form === "lower") return lower;
-  return lower.replace(
-    TITLE_START,
-    (_, lead: string, letter: string) => lead + letter.toLocaleUpperCase("mn"),
-  );
-}
-
-function plainPieces(text: string, s: number, e: number): [number, number][] {
-  const out: [number, number][] = [];
-  let at = s;
-  for (const link of linkRanges(text)) {
-    if (link.end <= at || link.start >= e) continue;
-    if (link.start > at) out.push([at, link.start]);
-    at = link.end;
-  }
-  if (at < e) out.push([at, e]);
-  return out;
-}
-
-export function cycleCase(text: string, start: number, end: number): Edit {
-  let s = start;
-  let e = end;
-  if (s === e) {
-    while (s > 0 && WORD_CHAR.test(text[s - 1]!)) s -= 1;
-    while (e < text.length && WORD_CHAR.test(text[e]!)) e += 1;
-  }
-  const pieces = plainPieces(text, s, e);
-  const part = pieces.map(([a, b]) => text.slice(a, b)).join("");
-  const upper = caseForm(part, "upper");
-  const lower = caseForm(part, "lower");
-  const title = caseForm(part, "title");
-  const form: CaseForm =
-    part === lower && part !== upper
-      ? "upper"
-      : part === upper && part !== lower && title !== part
-        ? "title"
-        : "lower";
-  let out = text.slice(0, e);
-  for (const [a, b] of [...pieces].reverse())
-    out = out.slice(0, a) + caseForm(text.slice(a, b), form) + out.slice(b);
-  return { text: out + text.slice(e), start: s, end: out.length };
-}
-
 interface ListOwner {
   readonly indent: number;
   readonly width: number;
@@ -579,19 +543,42 @@ export function enterInsert(text: string, caret: number): "\n" | "\n\n" {
   return "\n\n";
 }
 
+function continuations(lines: readonly string[]): boolean[] {
+  let column = -1;
+  return lines.map((line) => {
+    if (!line.trim()) return false;
+    const indent = INDENT.exec(line)![0].length;
+    if (indent < column) column = -1;
+    const inside = column >= 0;
+    const rest = line.slice(indent);
+    const marker = BULLET.exec(rest) ?? ORDERED.exec(rest);
+    if (marker) column = indent + marker[0].length;
+    return inside;
+  });
+}
+
 export function toggleQuote(text: string, start: number, end: number): Edit {
   const bounds = wholeBlocks(text, blockLines(text, start, end));
+  const { lines } = bounds;
   const fence = lineStarts(bounds).map((from) => divFence(text, from));
-  const filled = bounds.lines.filter((l, i) => l.trim() && !fence[i]);
-  const off = filled.length > 0 && filled.every((l) => ANY_QUOTE.test(l));
+  const nested = continuations(lines);
+  const quoted = lines.map((l, i) => !nested[i] && ANY_QUOTE.test(l));
+  const filled = lines.map((l, i) => Boolean(l.trim()) && !fence[i]);
+  const off = filled.some(Boolean) && filled.every((f, i) => !f || quoted[i]);
+  const bridge = (i: number): boolean => {
+    let j = i + 1;
+    while (j < lines.length && !lines[j]!.trim()) j += 1;
+    return i > 0 && j < lines.length && nested[j]!;
+  };
 
   return mapPrefix(
     text,
     start,
     end,
     (line, i) => {
-      if (!line.trim() || fence[i]) return null;
-      const marker = /^\s*>[ \t]?/.exec(line);
+      if (fence[i]) return null;
+      if (!line.trim()) return off || !bridge(i) ? null : { drop: 0, add: ">" };
+      const marker = quoted[i] ? /^\s*>[ \t]?/.exec(line) : null;
       if (off) return marker ? { drop: marker[0].length, add: "" } : null;
       return marker ? null : { drop: 0, add: "> " };
     },
