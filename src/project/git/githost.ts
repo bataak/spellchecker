@@ -154,10 +154,7 @@ export function cleanHost(host: string, provider: Provider): string {
 }
 
 function splitUrl(input: string): { origin: string | null; rest: string } {
-  const text = input
-    .trim()
-    .replace(/\.git$/, "")
-    .replace(/\/+$/, "");
+  const text = input.trim().replace(/\/+$/, "");
   const url = /^(https?:\/\/[^/\s]+)\/(.+)$/.exec(text);
   if (url) return { origin: url[1]!, rest: url[2]! };
   const bare = /^((?:www\.)?(?:github|gitlab)\.com)\/(.+)$/.exec(text);
@@ -179,7 +176,7 @@ export function parseRepo(
   const { origin, rest } = splitUrl(input);
   const marker = provider === "gitlab" ? "/-/tree/" : "/tree/";
   const at = rest.indexOf(marker);
-  const path = at === -1 ? rest : rest.slice(0, at);
+  const path = at === -1 ? rest.replace(/\.git$/, "") : rest.slice(0, at);
   const tail = at === -1 ? [] : rest.slice(at + marker.length).split("/");
   const parts = path.split("/").filter(Boolean);
   const valid =
