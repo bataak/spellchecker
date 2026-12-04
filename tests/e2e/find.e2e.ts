@@ -13,6 +13,37 @@ const TEXT = Array.from(
   (_, i) => `${i}. Өвөл болж байна. Энэ өвөл хүйтэн.`,
 ).join("\n");
 
+test("хайж байхдаа гарын байрлалын товчийг дарахад үргэлжлүүлэн хайлтын талбарт бичнэ", async () => {
+  const context = await app.context();
+  const page = await context.newPage();
+  await page.goto(app.url, { waitUntil: "domcontentloaded" });
+  await ready(page);
+  const editor = page.locator("#editor");
+  const query = page.getByPlaceholder("Хайх");
+  await editor.fill("north south");
+  await page.click("#findBtn");
+  await query.fill("north");
+  await page.keyboard.press("Control+Backslash");
+  const chip = page.locator(".layout-chip");
+  assert.equal(
+    await query.getAttribute("data-layout"),
+    await chip.getAttribute("data-layout"),
+  );
+  await page.click(".layout-chip");
+  await page.keyboard.type("west");
+  assert.deepEqual(
+    [await editor.inputValue(), await query.inputValue()],
+    ["north south", "northwest"],
+  );
+  assert.equal(await query.getAttribute("data-layout"), null);
+  await query.press("Escape");
+  await editor.press("Control+Backslash");
+  await chip.focus();
+  await page.keyboard.press("Enter");
+  assert.equal(await page.evaluate(() => document.activeElement?.id), "editor");
+  await context.close();
+});
+
 test("⌘/Ctrl+F хайж, олдцоор гүйлгэж, нэгийг ба бүгдийг солино", async () => {
   const context = await app.context();
   const page = await context.newPage();

@@ -1,5 +1,7 @@
 import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { strFromU8, strToU8, unzipSync, zipSync } from "fflate";
 import type { Page } from "playwright";
 import {
   errors,
@@ -27,6 +29,38 @@ async function markCenter(page: Page): Promise<{ x: number; y: number }> {
 
 const popoverShown = (page: Page): Promise<boolean> =>
   page.locator("#popover").isVisible();
+
+test("гарын байрлалын товч дарахад өөрөө засах талбар нээлттэй үлдэнэ", async () => {
+  const page = await openPage(app, await app.context());
+  const files = unzipSync(readFileSync(app.files.docx));
+  const body = "word/document.xml";
+  files[body] = strToU8(
+    strFromU8(files[body]!).replace("Ворд баримт байна.", "цщжфцщжфцщжф."),
+  );
+  await page.locator("#openFile").setInputFiles({
+    name: "correction.docx",
+    mimeType:
+      "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+    buffer: Buffer.from(zipSync(files)),
+  });
+  const point = await markCenter(page);
+  await page.mouse.click(point.x, point.y, { button: "right" });
+  await page.click(".pop-fix-open");
+  const correction = page.locator(".pop-fix-input");
+  await correction.fill("Монгол");
+  const original = await page.inputValue("#editor");
+  await page.keyboard.press("Control+Backslash");
+  await page.click(".layout-chip");
+  await page.keyboard.type("x");
+  assert.deepEqual(
+    [
+      await page.inputValue("#editor"),
+      await correction.inputValue(),
+      await correction.isVisible(),
+    ],
+    [original, "Монголx", true],
+  );
+});
 
 test("шинэ хэрэглэгчид горилогч баруун товчоор нээгдэж, зүүн товч сануулга өгнө", async () => {
   const page = await openPage(app, await app.context());
