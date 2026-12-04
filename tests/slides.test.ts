@@ -184,3 +184,34 @@ test("слайд: гарчиггүй энгийн хүснэгт дээд, до�
   assert.match(pptx, /<a:lnT w="19050"><a:solidFill>/);
   assert.match(pptx, /<a:lnB w="19050"><a:solidFill>/);
 });
+
+test("PPTX, ODP: нүүр, бүлэг, агуулгын слайд бүрийн тэмдэглэл байрандаа хадгалагдана", () => {
+  const md = [
+    "---\ntitle: Илтгэл\n---",
+    "::: notes\nНээлтийн үг\n:::",
+    "# Аргачлал",
+    "::: notes\nБүлгийн тайлбар\n:::",
+    "## Үр дүн",
+    "Тоо баримт",
+    "::: notes\nСанал асуулга\n:::",
+  ].join("\n\n");
+  const doc = deck(md);
+  const pptx = files(buildPptx(doc));
+  const odp = files(buildOdp(doc))["content.xml"]!;
+  const pages = [...odp.matchAll(/<draw:page\b[^>]*>([\s\S]*?)<\/draw:page>/g)];
+  assert.equal(pages.length, 3);
+  for (const [i, note] of [
+    "Нээлтийн үг",
+    "Бүлгийн тайлбар",
+    "Санал асуулга",
+  ].entries()) {
+    assert.ok(
+      pptx[`ppt/notesSlides/notesSlide${i + 1}.xml`]?.includes(note),
+      note,
+    );
+    assert.ok(!pptx[`ppt/slides/slide${i + 1}.xml`]!.includes(note), note);
+    const [body, notes] = pages[i]![1]!.split("<presentation:notes>");
+    assert.ok(notes?.includes(note), note);
+    assert.ok(!body!.includes(note), note);
+  }
+});

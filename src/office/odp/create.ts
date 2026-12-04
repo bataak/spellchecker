@@ -152,7 +152,10 @@ function contentXml(doc: DeckDoc, media: Media): string {
       return [frames(slide), notes] as const;
     };
   const pages = mapDeck<readonly [string, string]>(doc, {
-    cover: (title) => [coverPage(doc, title, keys), ""],
+    cover: (title) => [
+      coverPage(doc, title, keys),
+      linesXml(doc.coverNotes, keys),
+    ],
     section: withNotes((slide) => sectionFrame(slide, keys)),
     content: withNotes((slide) => slideFrames(slide, media, auto, keys)),
   }).map(([frames, notes], index) => page(index + 1, frames, notes));

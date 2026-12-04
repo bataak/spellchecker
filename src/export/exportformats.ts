@@ -54,7 +54,11 @@ export function missingImages(text: string): string[] {
 
 export function hasNotes(text: string, templateId: string): boolean {
   if (findTemplate(templateId)?.frame !== "slides") return false;
-  return splitSlides(parse(text)).slides.some((slide) => slide.notes.length);
+  const deck = splitSlides(parse(text));
+  return (
+    deck.coverNotes.length > 0 ||
+    deck.slides.some((slide) => slide.notes.length)
+  );
 }
 
 export function hasSections(text: string, templateId: string): boolean {
