@@ -240,6 +240,32 @@ function painter(deps: CollabDeps, button: HTMLButtonElement, talks: Emitter) {
   return Object.assign(paint, { frozen: freeze.frozen });
 }
 
+function watchRooms(
+  current: () => RoomEntry[],
+  adopt: (next: RoomEntry[]) => void,
+  sync: () => void,
+): void {
+  window.addEventListener("storage", (event) => {
+    if (
+      event.key !== null &&
+      event.key !== KEYS.collabRooms.name &&
+      !event.key.startsWith(KEYS.collabSlot.name)
+    )
+      return;
+    adopt(readRooms(current()));
+    sync();
+  });
+}
+
+function closeRemoved(
+  registry: Registry,
+  previous: RoomEntry[],
+  next: RoomEntry[],
+): void {
+  for (const entry of previous)
+    if (!roomById(next, entry.room)) registry.close(entry.room);
+}
+
 export function initCollab(deps: CollabDeps): Collab {
   const { button, editor } = deps;
   if (!collabAvailable(button)) return DISABLED;
@@ -248,10 +274,12 @@ export function initCollab(deps: CollabDeps): Collab {
   let active: string | null = null;
   let started = false;
 
-  const save = (next: RoomEntry[]): void => {
-    saveRooms(rooms, next);
+  const adopt = (next: RoomEntry[]): void => {
+    const previous = rooms;
     rooms = next;
+    closeRemoved(registry, previous, next);
   };
+  const save = (next: RoomEntry[]): void => adopt(saveRooms(rooms, next));
 
   const talks = createEmitter();
   const paintRoom = painter(deps, button, talks);
@@ -297,7 +325,6 @@ export function initCollab(deps: CollabDeps): Collab {
   const stop = (entry: RoomEntry): void => {
     if (active === entry.room) detach();
     save(withoutRoom(rooms, entry.room));
-    registry.close(entry.room);
     paint();
   };
 
@@ -320,19 +347,11 @@ export function initCollab(deps: CollabDeps): Collab {
   const whenStarted = (run: () => void) => (): void => {
     if (started) run();
   };
-  window.addEventListener("storage", (event) => {
-    if (
-      event.key !== null &&
-      event.key !== KEYS.collabRooms.name &&
-      !event.key.startsWith(KEYS.collabSlot.name)
-    )
-      return;
-    const previous = rooms;
-    rooms = readRooms();
-    for (const entry of previous)
-      if (!roomById(rooms, entry.room)) registry.close(entry.room);
-    if (started) sync();
-  });
+  watchRooms(
+    () => rooms,
+    adopt,
+    whenStarted(() => sync()),
+  );
   bindTriggers(button, editor, {
     swapped(origin) {
       if (origin !== "project" || !inProjectRoom(rooms, active)) detach();
