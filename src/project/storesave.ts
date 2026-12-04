@@ -62,8 +62,14 @@ export function createSaving(core: StoreCore) {
     return "downloaded";
   }
 
-  function projectBuild(): Promise<ProjectBuild> {
-    return buildProject(core.require());
+  function projectBuild(): () => Promise<ProjectBuild> {
+    const s = core.require();
+    const snap = {
+      main: s.main,
+      texts: new Map(s.texts),
+      binaries: new Map(s.binaries),
+    };
+    return () => buildProject(snap);
   }
 
   return {

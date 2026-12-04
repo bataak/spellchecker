@@ -45,9 +45,22 @@ export function putDir(s: State, path: string): void {
   recountDirty(s);
 }
 
-export function moveEntries(s: State, from: string, target: string): void {
+function movedTexts(s: State, from: string, target: string): void {
+  if (s.kind !== "git") {
+    movedKeys(s.texts, from, target);
+    movedKeys(s.saved, from, target);
+    return;
+  }
+  const moved = [...s.texts.keys()].filter((path) => within(path, from));
   movedKeys(s.texts, from, target);
-  movedKeys(s.saved, from, target);
+  for (const path of moved) {
+    s.saved.delete(path);
+    s.added.add(movedPath(path, from, target) ?? path);
+  }
+}
+
+export function moveEntries(s: State, from: string, target: string): void {
+  movedTexts(s, from, target);
   s.crlf = new Set(
     [...s.crlf].map((path) => movedPath(path, from, target) ?? path),
   );

@@ -64,7 +64,6 @@ export async function downloadChanged(s: State): Promise<boolean> {
 }
 
 export async function zipOf(s: State): Promise<Blob> {
-  const { zipSync } = await fflate();
   const encoder = new TextEncoder();
   const entries = pathRecord<Uint8Array>();
   for (const [path, text] of s.texts)
@@ -73,12 +72,15 @@ export async function zipOf(s: State): Promise<Blob> {
   for (const dir of s.dirs)
     if (![...Object.keys(entries)].some((path) => within(path, dir)))
       entries[dir + "/"] = new Uint8Array(0);
+  const { zipSync } = await fflate();
   return new Blob([zipSync(entries) as Uint8Array<ArrayBuffer>], {
     type: "application/zip",
   });
 }
 
-export async function digestOf(s: State): Promise<string | null> {
+export async function digestOf(
+  s: Pick<State, "main" | "texts" | "binaries">,
+): Promise<string | null> {
   const encoder = new TextEncoder();
   const parts: Uint8Array[] = [encoder.encode(s.main + "\u0000")];
   const paths = [...s.texts.keys(), ...s.binaries.keys()].sort();

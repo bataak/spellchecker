@@ -48,3 +48,63 @@ test("commitChanges: алсаас устгасан файлд шийдвэрлэ
   assert.equal(s.texts.get("b.tex"), "Б шинэ");
   assert.equal(repo.text("b.tex"), "Б шинэ");
 });
+
+test("commitChanges: устгасан файлын нэрээр өөр файлыг нэрлэхэд шинэ агуулгыг илгээнэ", async () => {
+  const { dropEntries, moveEntries } =
+    await import("../src/project/projectedit.ts");
+  const repo = await FakeRepo.create({
+    "main.tex": MAIN,
+    "paper.md": "old paper",
+    "draft.md": "finished draft",
+  });
+  const { s, remote } = await open(repo);
+  dropEntries(s, "paper.md");
+  moveEntries(s, "draft.md", "paper.md");
+  const done = await commitChanges(
+    githubHost(repo),
+    workingCopy(s),
+    remote,
+    "м",
+  );
+  assert.ok(done?.committed);
+  assert.equal(repo.text("paper.md"), "finished draft");
+  assert.equal(repo.text("draft.md"), undefined);
+});
+
+test("commitChanges: алсаас устгасан файлын оронд үүсгэсэн хавтсыг хадгална", async () => {
+  const { dropEntries, putFile } =
+    await import("../src/project/projectedit.ts");
+  const repo = await FakeRepo.create({ "main.tex": MAIN, notes: "хуучин" });
+  const { s, remote } = await open(repo);
+  dropEntries(s, "notes");
+  putFile(s, "notes/intro.md", new TextEncoder().encode("шинэ"));
+  await repo.push({ notes: null });
+  const done = await commitChanges(
+    githubHost(repo),
+    workingCopy(s),
+    remote,
+    "м",
+  );
+  assert.ok(done);
+  assert.equal(s.texts.get("notes/intro.md"), "шинэ");
+  assert.equal(repo.text("notes/intro.md"), "шинэ");
+});
+
+test("commitChanges: шинэ файлын алсын хувилбарыг сонгоход дахин commit хийхгүй", async () => {
+  const { putFile } = await import("../src/project/projectedit.ts");
+  const repo = await FakeRepo.create({ "main.tex": MAIN });
+  const { s, remote } = await open(repo);
+  putFile(s, "summary.md", new TextEncoder().encode("миний"));
+  s.added.add("summary.md");
+  await repo.push({ "summary.md": "бусдын" });
+  const done = await commitChanges(
+    githubHost(repo),
+    workingCopy(s),
+    remote,
+    "м",
+    () => Promise.resolve(new Map([["summary.md", "theirs" as const]])),
+  );
+  assert.equal(done?.committed, false);
+  assert.equal(s.texts.get("summary.md"), "бусдын");
+  assert.equal(s.added.has("summary.md"), false);
+});
