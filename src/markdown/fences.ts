@@ -1,4 +1,4 @@
-export const FENCE_RE = /^\s*(`{3,}|~{3,})\s*(\S*)\s*$/;
+export const FENCE_RE = /^\s*(`{3,}(?=[^`]*$)|~{3,})[ \t]*(.*?)[ \t]*$/;
 const FENCE_CLOSE_RE = /^\s*(`{3,}|~{3,})\s*$/;
 
 export function closesFence(line: string, marker: string): boolean {
