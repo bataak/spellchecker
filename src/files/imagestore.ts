@@ -1,5 +1,5 @@
 import { databaseOpener } from "../core/idb.ts";
-import { persistImages, restoreImages } from "./images.ts";
+import { persistImages, restoreImages, scopedSource } from "./images.ts";
 import { storedTexts } from "../core/storage.ts";
 import { storedHistoryTexts } from "../editor/undostore.ts";
 import { noteError } from "../core/errorlog.ts";
@@ -59,7 +59,8 @@ export async function initImageStore(current: () => string): Promise<void> {
   const keep: [string, Blob][] = [];
   const store = db.transaction(STORE, "readwrite").objectStore(STORE);
   for (const image of images) {
-    if (referenced(image.src, texts)) keep.push([image.src, image.blob]);
+    if (referenced(scopedSource(image.src), texts))
+      keep.push([image.src, image.blob]);
     else store.delete(image.src);
   }
   restoreImages(keep);

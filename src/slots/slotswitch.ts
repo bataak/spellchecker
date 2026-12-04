@@ -5,7 +5,6 @@ import {
   loadDraftFile,
   loadOfficeFile,
   saveDraftFile,
-  saveOfficeFile,
   type DraftFile,
 } from "../core/storage.ts";
 
@@ -118,9 +117,6 @@ export function initSlotSwitch(deps: SlotSwitchDeps): SlotSwitch {
     restoring = null;
     if (opened && file) {
       parked.delete(slot);
-      deps.office.queue(() =>
-        saveOfficeFile(file).then(() => dropOfficeFile(slot)),
-      );
     } else {
       deps.editor.readOnly = false;
       deps.files.restore(ref);

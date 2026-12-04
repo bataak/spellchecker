@@ -28,6 +28,8 @@ export interface OfficeSessionDeps {
   readonly status: StatusPort;
   readonly showSource: (source: PreviewSource) => void;
   readonly baseline: () => void;
+  readonly slot: () => string;
+  readonly markSaved: () => void;
   readonly syncFixButtons: () => void;
   readonly onModeChange: (active: boolean) => void;
 }
@@ -124,6 +126,16 @@ function unreadNote(kinds: readonly UnreadKind[]): Html {
   return trustedHtml("Шалгаж чадаагүй хэсэг: " + names);
 }
 
+async function storedOffice(slot: string, name: string): Promise<File | null> {
+  const own = await loadOfficeFile(slot).catch(() => null);
+  if (own) return own;
+  const legacy = await loadOfficeFile().catch(() => null);
+  if (!legacy || legacy.name !== name) return null;
+  await saveOfficeFile(legacy, slot).catch(noteError);
+  await dropOfficeFile().catch(noteError);
+  return legacy;
+}
+
 export function createOfficeSession(deps: OfficeSessionDeps): OfficeSession {
   const editor = deps.editor.el;
   const { hold: holdStatus } = deps.status;
@@ -144,8 +156,9 @@ export function createOfficeSession(deps: OfficeSessionDeps): OfficeSession {
 
   const close = (): void => {
     if (!mode) return;
+    const slot = deps.slot();
     detach();
-    queue(() => dropOfficeFile());
+    queue(() => dropOfficeFile(slot));
   };
 
   const openPdf = async (file: File): Promise<boolean> => {
@@ -184,7 +197,11 @@ export function createOfficeSession(deps: OfficeSessionDeps): OfficeSession {
       notify: false,
     });
     deps.baseline();
-    if (draftText === undefined) queue(() => saveOfficeFile(file));
+    if (draftText === undefined) {
+      deps.markSaved();
+      const slot = deps.slot();
+      queue(() => saveOfficeFile(file, slot));
+    }
     if (draftText === undefined && opened.unread.length > 0)
       holdStatus(unreadNote(opened.unread), UNREAD_HOLD_MS);
     deps.showSource({ kind: "office", name: file.name });
@@ -199,8 +216,9 @@ export function createOfficeSession(deps: OfficeSessionDeps): OfficeSession {
     file: () => modeFile,
     open,
     async restore(name) {
-      const file = await loadOfficeFile().catch(() => null);
-      if (!file || file.name !== name) return false;
+      const slot = deps.slot();
+      const file = await storedOffice(slot, name);
+      if (!file || file.name !== name || slot !== deps.slot()) return false;
       await open(file, editor.value);
       return mode !== null;
     },
@@ -209,7 +227,7 @@ export function createOfficeSession(deps: OfficeSessionDeps): OfficeSession {
       const file = modeFile;
       if (!mode || !file) return close();
       detach();
-      queue(() => saveOfficeFile(file, slot).then(() => dropOfficeFile()));
+      queue(() => saveOfficeFile(file, slot));
     },
     async save() {
       if (!mode) return false;

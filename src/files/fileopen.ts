@@ -7,7 +7,9 @@ import {
   OPEN_TYPES,
   isTextFile,
   isZip,
+  looksBinary,
   looksOffice,
+  TEXT_EXT,
   sizeVerdict,
   toMb,
 } from "../core/filetypes.ts";
@@ -66,6 +68,10 @@ function sizeOk(
 
 export type OpenEntries = (entries: readonly Entry[]) => Promise<void>;
 
+function binaryText(file: File, bytes: Uint8Array | null): boolean {
+  return !!bytes && !TEXT_EXT.test(file.name) && looksBinary(bytes);
+}
+
 export function initFileOpen(d: FileOpenDeps): OpenEntries {
   const { current, editor, buttons } = d;
   const opened = (label: string): void => flash(buttons.open, label);
@@ -112,6 +118,11 @@ export function initFileOpen(d: FileOpenDeps): OpenEntries {
     }
     if (!office && !sizeOk(file, d.status.set, opened)) return true;
     const bytes = office ? null : new Uint8Array(await file.arrayBuffer());
+    if (binaryText(file, bytes)) {
+      d.status.set(html`Файлыг нээх боломжгүй`, true);
+      opened("Нээх боломжгүй");
+      return true;
+    }
     const text = bytes ? decodeFileBytes(bytes) : "";
     if (!office && d.project.openExisting(file.name, text)) {
       opened("Нээлээ");

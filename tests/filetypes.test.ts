@@ -2,6 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   isTextFile,
+  looksBinary,
   looksOffice,
   restoredName,
   saveTypes,
@@ -70,4 +71,11 @@ test("OPEN_LABEL: жагсаасан өргөтгөл бүрийг файл со
   );
   for (const ext of OPEN_LABEL.split(", "))
     assert.ok(accepted.has("." + ext), ext);
+});
+
+test("looksBinary: zip болон NUL байттай файлыг таньж, UTF-16 BOM-той бичвэрийг зөвшөөрнө", () => {
+  assert.equal(looksBinary(new Uint8Array([0x50, 0x4b, 0x03, 0x04, 1])), true);
+  assert.equal(looksBinary(new Uint8Array([0x61, 0x00, 0x62])), true);
+  assert.equal(looksBinary(new Uint8Array([0xff, 0xfe, 0x61, 0x00])), false);
+  assert.equal(looksBinary(new TextEncoder().encode("Сайн байна уу")), false);
 });

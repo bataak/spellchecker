@@ -108,6 +108,14 @@ export function isTextFile(file: FileLike | null | undefined): boolean {
   );
 }
 
+export function looksBinary(bytes: Uint8Array): boolean {
+  if (bytes[0] === 0x50 && bytes[1] === 0x4b && bytes[2] === 0x03) return true;
+  const bom =
+    (bytes[0] === 0xff && bytes[1] === 0xfe) ||
+    (bytes[0] === 0xfe && bytes[1] === 0xff);
+  return !bom && bytes.subarray(0, 8192).includes(0);
+}
+
 export function isZip(name: string): boolean {
   return /\.zip$/i.test(name);
 }
