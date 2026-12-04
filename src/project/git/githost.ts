@@ -168,6 +168,14 @@ function splitUrl(input: string): { origin: string | null; rest: string } {
 
 const SEGMENT = /^[\w.-]+$/;
 
+function decodedParts(path: string): string[] {
+  try {
+    return path.split("/").map(decodeURIComponent);
+  } catch {
+    throw new ProjectError("Repo холбоос буруу байна");
+  }
+}
+
 export function parseRepo(
   provider: Provider,
   input: string,
@@ -177,7 +185,7 @@ export function parseRepo(
   const marker = provider === "gitlab" ? "/-/tree/" : "/tree/";
   const at = rest.indexOf(marker);
   const path = at === -1 ? rest.replace(/\.git$/, "") : rest.slice(0, at);
-  const tail = at === -1 ? [] : rest.slice(at + marker.length).split("/");
+  const tail = at === -1 ? [] : decodedParts(rest.slice(at + marker.length));
   const parts = path.split("/").filter(Boolean);
   const valid =
     parts.every((part) => SEGMENT.test(part)) &&

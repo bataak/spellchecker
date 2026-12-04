@@ -176,6 +176,13 @@ test("татахдаа хэмжээ, redirect, binary-г шалгаж, cookie и
     ok: false,
     reason: "missing",
   });
+  for (const status of [429, 503]) {
+    const busy = fake(() => reply("", status));
+    assert.deepEqual(await fetchRemote(raw, null, busy.fetcher), {
+      ok: false,
+      reason: "server",
+    });
+  }
 });
 
 test("token-ийг зөвхөн API хост уруу илгээнэ", async () => {

@@ -86,3 +86,28 @@ test("computeBad: алгассан зураастай товчлолын нөх�
   addIgnored("МУИС–ых");
   assert.deepEqual(spell.computeBad(text).bad, []);
 });
+
+test("clear-ийн өмнө эхэлсэн шалгалт шинэ кэшийг бохирдуулахгүй", async () => {
+  let release: () => void = () => {};
+  const gate = new Promise<void>((resolve) => (release = resolve));
+  let answer = true;
+  const spell = createSpellSession({
+    checker: {
+      checkWords: async (words) => {
+        const correct = answer;
+        await gate;
+        return Object.fromEntries(words.map((w) => [w, correct]));
+      },
+    },
+    markup: () => false,
+    isLatex: () => false,
+    progress: async () => {},
+  });
+  const old = spell.ensureChecked("colour");
+  spell.clear();
+  answer = false;
+  release();
+  await old;
+  await spell.ensureChecked("colour");
+  assert.equal(spell.computeBad("colour").bad.length, 1);
+});

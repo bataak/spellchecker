@@ -3,7 +3,7 @@ import { noteError } from "../core/errorlog.ts";
 import { databaseOpener, requestResult } from "../core/idb.ts";
 import { gunzipped } from "../archive/fflate.ts";
 import { IFO_MAGIC, parseIfo, type StarDict } from "./stardictformat.ts";
-import { buildStarDict } from "./stardictload.ts";
+import { buildStarDict, checkCoverage } from "./stardictload.ts";
 import {
   baseName,
   extractArchive,
@@ -276,6 +276,25 @@ export async function loadUserDicts(): Promise<UserLoad> {
   return result;
 }
 
+async function sameBytes(a: Blob, b: Blob): Promise<boolean> {
+  if (a.size !== b.size) return false;
+  const [x, y] = await Promise.all([a.arrayBuffer(), b.arrayBuffer()]);
+  const left = new Uint8Array(x);
+  const right = new Uint8Array(y);
+  return left.every((byte, i) => byte === right[i]);
+}
+
+async function sameContent(stored: UserDict, next: UserDict): Promise<boolean> {
+  return (
+    stored.ifo === next.ifo &&
+    (await sameBytes(
+      new Blob([stored.syn ?? new ArrayBuffer(0)]),
+      new Blob([next.syn ?? new ArrayBuffer(0)]),
+    )) &&
+    (await sameBytes(stored.dict, next.dict))
+  );
+}
+
 async function importGroup(
   base: string,
   group: Partial<Record<DictPart, File>>,
@@ -310,14 +329,16 @@ async function importGroup(
     existing ? { name: existing.name, digest: await digestOf(existing) } : null,
   );
   const label = existing?.label ?? dict.name;
-  if (action === "bundled" || action === "same") {
+  const same =
+    action === "same" && (!existing || (await sameContent(existing, dict)));
+  if (action === "bundled" || same) {
     result.skipped.push(label);
     return;
   }
-  await openUserDict(dict);
+  checkCoverage(await openUserDict(dict));
   if (existing?.label) dict.label = existing.label;
   await saveUserDict(dict);
-  (action === "update" ? result.updated : result.added).push(label);
+  (existing ? result.updated : result.added).push(label);
 }
 
 export async function expandArchive(file: File): Promise<File[]> {
@@ -328,7 +349,7 @@ export async function expandArchive(file: File): Promise<File[]> {
   return entries
     .filter((entry) => !isJunkEntry(entry.name))
     .filter((entry) => dictPartOf(baseName(entry.name)))
-    .map((entry) => new File([entry.data.slice()], baseName(entry.name)));
+    .map((entry) => new File([entry.data.slice()], entry.name));
 }
 
 export async function importDictFiles(

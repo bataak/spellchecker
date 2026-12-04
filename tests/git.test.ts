@@ -77,6 +77,18 @@ test("parseRepo: GitHub-ийн нэр болон хаягийг задална",
   assert.throws(() => parseRepo("github", "a/b/c"), ProjectError);
 });
 
+test("parseRepo: хаягийн кодолсон хэсгийг тайлна", () => {
+  const spec = parseRepo(
+    "github",
+    "https://github.com/a/b/tree/main/my%20thesis",
+  );
+  assert.equal(spec.dir, "my thesis");
+  assert.throws(
+    () => parseRepo("github", "https://github.com/a/b/tree/main/%E0"),
+    ProjectError,
+  );
+});
+
 test("parseRepo: .git-ээр төгссөн хавтасны нэрийг хэвээр үлдээнэ", () => {
   const spec = parseRepo(
     "github",

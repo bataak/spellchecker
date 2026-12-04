@@ -238,7 +238,10 @@ export function composeProject(app: Scope<ProjectReads, ProjectGives>): void {
     editor: els.editor,
     slot: () => {
       const path = projectLink.path();
-      return path ? app.mdBar.slot() + "\u0000" + path : app.mdBar.slot();
+      const uid = path ? app.projectStore.project()?.uid : undefined;
+      return path
+        ? [app.mdBar.slot(), uid ?? "", path].join("\u0000")
+        : app.mdBar.slot();
     },
   });
   app.provide({ kbLayout, undoCtl });

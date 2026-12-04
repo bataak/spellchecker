@@ -18,7 +18,7 @@ export type RemoteParse =
     };
 
 export type RemoteFailure =
-  "missing" | "size" | "binary" | "redirect" | "timeout" | "network";
+  "missing" | "server" | "size" | "binary" | "redirect" | "timeout" | "network";
 
 export type RemoteResult =
   | { readonly ok: true; readonly text: string }
@@ -246,7 +246,14 @@ export async function fetchRemote(
   }
   if (response.url && new URL(response.url).host !== url.host)
     return { ok: false, reason: "redirect" };
-  if (!response.ok) return { ok: false, reason: "missing" };
+  if (!response.ok)
+    return {
+      ok: false,
+      reason:
+        response.status === 429 || response.status >= 500
+          ? "server"
+          : "missing",
+    };
   let bytes: Uint8Array | null;
   try {
     bytes = await readCapped(response);
