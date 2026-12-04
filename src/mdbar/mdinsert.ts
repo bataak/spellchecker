@@ -1,9 +1,9 @@
 import { imageAttrs, parseImageAttrs } from "../markdown.ts";
 import type { ImageSize } from "../markdown.ts";
-import { fencedCode, inRanges } from "../spell/codeskip.ts";
+import { inRanges } from "../spell/codeskip.ts";
 import { codeRanges } from "../spell/skipranges.ts";
 import { lineAt, lineEndAt, lineStartAt } from "../core/text.ts";
-import { inTable } from "./mdcontext.ts";
+import { blockRanges, inTable } from "./mdcontext.ts";
 import type { Edit } from "./mdedit.ts";
 
 const URLISH = /^(?:[a-z][a-z0-9+.-]*:\/\/|www\.|mailto:)\S*$/i;
@@ -56,7 +56,7 @@ function tableLine(text: string, from: number): boolean {
 }
 
 function blockEnd(text: string, caret: number): number {
-  const code = fencedCode(text).find((r) => caret >= r.start && caret < r.end);
+  const code = blockRanges(text).find((r) => caret >= r.start && caret < r.end);
   if (code) return code.end;
   let from = lineStartAt(text, caret);
   if (!tableLine(text, from)) return lineEndAt(text, caret);

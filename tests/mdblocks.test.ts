@@ -212,3 +212,62 @@ test("үг бүрийн эхний үсэг том: тод, налуу, холб
     "Монгол **Улсын** Нийслэл *Улаанбаатар* Хот [Холбоос](https://x.com) Ба Үг",
   );
 });
+
+test("олон мөрийн код тэмдэглэгээг дахин дарахад арилгана (#382)", () => {
+  const text = "Нэг мөр.\n\nХоёр мөр.";
+  const on = toggleWrap(text, 0, text.length, "`");
+  assert.equal(on.text, "`Нэг мөр.`\n\n`Хоёр мөр.`");
+  assert.equal(toggleWrap(on.text, on.start, on.end, "`").text, text);
+});
+
+test("ишлэл доторх код блокийн ишлэлийг бүтнээр нь арилгана (#383)", () => {
+  const text = "Өмнөх мөр.\n\n```\nprint(1)\nx = 1\n```";
+  const at = text.indexOf("x = 1");
+  const on = toggleQuote(text, at, at);
+  assert.equal(on.text, "Өмнөх мөр.\n\n> ```\n> print(1)\n> x = 1\n> ```");
+  assert.equal(toggleQuote(on.text, on.start, on.end).text, text);
+});
+
+test("жагсаалтын зүйл доторх ишлэл ишлэх, арилгахад хадгалагдана (#384)", () => {
+  const text = "- нэг\n\n  > ишлэл\n- хоёр";
+  const on = toggleQuote(text, 0, text.length);
+  assert.equal(on.text, "> - нэг\n>\n>   > ишлэл\n> - хоёр");
+  assert.equal(toggleQuote(on.text, 0, on.text.length).text, text);
+});
+
+const MATH = "Томьёо:\n\n$$\nx^2 + y^2\n$$\n\nДараа.";
+
+test("томьёоны блок дотор хуудас таслах, хүснэгт блокийн доор орно (#385)", () => {
+  const at = MATH.indexOf("x^2");
+  const head = "Томьёо:\n\n$$\nx^2 + y^2\n$$\n\n";
+  assert.equal(insertPageBreak(MATH, at).text, head + "\\newpage\n\nДараа.");
+  assert.ok(insertTable(MATH, at).text.startsWith(head + "::: {"));
+  const quoted = MATH.replace(/^/gm, "> ");
+  const end = quoted.lastIndexOf("> $$") + 4;
+  assert.equal(
+    insertPageBreak(quoted, quoted.indexOf("x^2")).text.slice(0, end + 12),
+    quoted.slice(0, end) + "\n\n\\newpage\n\n",
+  );
+});
+
+test("томьёоны блокийн мөрүүдийг жагсаалт, гарчиг болгохгүй (#386)", () => {
+  const n = MATH.length;
+  const block = "\n\n$$\nx^2 + y^2\n$$\n\n";
+  assert.equal(
+    toggleList(MATH, 0, n, false).text,
+    "- Томьёо:" + block + "- Дараа.",
+  );
+  assert.equal(
+    toggleList(MATH, 0, n, true).text,
+    "1. Томьёо:" + block + "2. Дараа.",
+  );
+  assert.equal(
+    toggleHeading(MATH, 0, n, 1).text,
+    "# Томьёо:" + block + "# Дараа.",
+  );
+  const at = MATH.indexOf("x^2");
+  assert.equal(
+    toggleQuote(MATH, at, at).text,
+    "Томьёо:\n\n> $$\n> x^2 + y^2\n> $$\n\nДараа.",
+  );
+});

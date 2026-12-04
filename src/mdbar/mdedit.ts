@@ -1,10 +1,11 @@
 import { replaceRange } from "../editor/editortext.ts";
 import { minimalDiff } from "../core/textdiff.ts";
 import { lineEndAt, lineStartAt } from "../core/text.ts";
-import { fencedCode, inRanges } from "../spell/codeskip.ts";
+import { inRanges } from "../spell/codeskip.ts";
 import {
   DIVIDER,
   PAGE_BREAK,
+  blockRanges,
   inTable,
   inFence,
   inMath,
@@ -66,7 +67,7 @@ function pageBreak(text: string, from: number): boolean {
 }
 
 function rawRows(text: string): (from: number) => boolean {
-  const code = fencedCode(text);
+  const code = blockRanges(text);
   return (from) =>
     inRanges(code, from) || divFence(text, from) || pageBreak(text, from);
 }
@@ -87,7 +88,7 @@ function lineStarts(bounds: Bounds): number[] {
 }
 
 function wholeBlocks(text: string, bounds: Bounds): Bounds {
-  const code = fencedCode(text);
+  const code = blockRanges(text);
   let { from, to } = bounds;
   const block = code.find((r) => from >= r.start && from < r.end);
   if (block) from = block.start;
@@ -220,6 +221,13 @@ function lineSpans(
     if (marker !== "`" || edges) {
       while (a < b && text[a] === marker[0]) a += 1;
       while (b > a && text[b - 1] === marker[0]) b -= 1;
+    } else {
+      const tail = runBefore(text, b, "`");
+      const head = runAfter(text, a, "`");
+      if (tail > 0 && tail < b - a && runBefore(text, a, "`") === tail)
+        b -= tail;
+      else if (head > 0 && head < b - a && runAfter(text, b, "`") === head)
+        a += head;
     }
     if (a < b) out.push([a, b]);
   };
@@ -546,21 +554,43 @@ export function enterInsert(text: string, caret: number): "\n" | "\n\n" {
   return "\n\n";
 }
 
+function continuations(lines: readonly string[]): boolean[] {
+  let column = -1;
+  return lines.map((line) => {
+    if (!line.trim()) return false;
+    const indent = INDENT.exec(line)![0].length;
+    if (indent < column) column = -1;
+    const inside = column >= 0;
+    const marker = ANY_BULLET.exec(line) ?? ANY_ORDERED.exec(line);
+    if (marker) column = marker[0].length;
+    return inside;
+  });
+}
+
 export function toggleQuote(text: string, start: number, end: number): Edit {
   const bounds = wholeBlocks(text, blockLines(text, start, end));
+  const { lines } = bounds;
   const fence = lineStarts(bounds).map(
     (from) => divFence(text, from) || pageBreak(text, from),
   );
-  const filled = bounds.lines.filter((l, i) => l.trim() && !fence[i]);
-  const off = filled.length > 0 && filled.every((l) => ANY_QUOTE.test(l));
+  const nested = continuations(lines);
+  const quoted = lines.map((l, i) => !nested[i] && ANY_QUOTE.test(l));
+  const filled = lines.map((l, i) => Boolean(l.trim()) && !fence[i]);
+  const off = filled.some(Boolean) && filled.every((f, i) => !f || quoted[i]);
+  const bridge = (i: number): boolean => {
+    let j = i + 1;
+    while (j < lines.length && !lines[j]!.trim()) j += 1;
+    return i > 0 && j < lines.length && nested[j]!;
+  };
 
   return mapPrefix(
     text,
     start,
     end,
     (line, i) => {
-      if (!line.trim() || fence[i]) return null;
-      const marker = /^\s*>[ \t]?/.exec(line);
+      if (fence[i]) return null;
+      if (!line.trim()) return off || !bridge(i) ? null : { drop: 0, add: ">" };
+      const marker = quoted[i] ? /^\s*>[ \t]?/.exec(line) : null;
       if (off) return marker ? { drop: marker[0].length, add: "" } : null;
       return marker ? null : { drop: 0, add: "> " };
     },

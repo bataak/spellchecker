@@ -1,6 +1,7 @@
 import { lineAt, lineStartAt, lineEndAt } from "../core/text.ts";
 import { inRanges, fencedCode } from "../spell/codeskip.ts";
-import { codeRanges } from "../spell/skipranges.ts";
+import { codeRanges, mergeRanges } from "../spell/skipranges.ts";
+import type { SkipRange } from "../spell/skipranges.ts";
 
 export const DIVIDER = /^[\s|:-]*-[\s|:-]*$/;
 
@@ -73,4 +74,39 @@ export function inMath(text: string, caret: number): boolean {
     at = end + 1;
   }
   return close !== null;
+}
+
+function displayMath(text: string, code: SkipRange[]): SkipRange[] {
+  const out: SkipRange[] = [];
+  let close: string | null = null;
+  let open = -1;
+  for (let at = 0; at <= text.length;) {
+    const to = lineEndAt(text, at);
+    if (inRanges(code, at)) {
+      at = to + 1;
+      continue;
+    }
+    const line = text.slice(at, to).trim();
+    const next = mathClose(close, line, !line);
+    if (close === null && next !== null) open = at;
+    else if (close !== null && next === null && line)
+      out.push({ start: open, end: to });
+    close = next;
+    at = to + 1;
+  }
+  return out;
+}
+
+function dequote(text: string): string {
+  return text.replace(/^(?:[ \t]{0,3}>[ \t]?)+(.*)$/gm, (all, rest: string) =>
+    rest.padEnd(all.length),
+  );
+}
+
+export function blockRanges(text: string): SkipRange[] {
+  const plain = dequote(text);
+  const code = fencedCode(plain);
+  const math = text.includes("$$") || text.includes("\\[");
+  if (!math) return code;
+  return mergeRanges([...code, ...displayMath(plain, code)]);
 }
