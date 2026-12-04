@@ -17,7 +17,7 @@ test("Export цонхноос Tab-аар гарч ард буй бичвэрий
     area.dispatchEvent(new InputEvent("input", { bubbles: true }));
     area.focus();
   });
-  await page.keyboard.press("Control+Alt+s");
+  await page.keyboard.press("ControlOrMeta+Alt+s");
   await page.locator(".export-name").waitFor();
   const inside = () =>
     page.evaluate(() =>

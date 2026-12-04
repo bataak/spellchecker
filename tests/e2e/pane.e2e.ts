@@ -10,6 +10,7 @@ import {
   typeAtEnd,
   until,
   type App,
+  DOC_START,
 } from "./harness.ts";
 
 let app: App;
@@ -160,7 +161,7 @@ test("алдааны самбар дахь тайлбарын самбарыг �
   const close = page.locator(".def-dock .def-dock-head .error-copy").last();
   await close.waitFor();
   const box = (await page.locator("#editor").boundingBox())!;
-  await page.keyboard.press("Control+Home");
+  await page.keyboard.press(DOC_START);
   await page.mouse.click(box.x + 30, box.y + 12);
   await page.mouse.move(box.x + 300, box.y + 300);
   await page.mouse.wheel(0, 1200);

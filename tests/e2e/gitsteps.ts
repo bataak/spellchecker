@@ -32,7 +32,7 @@ export const openMore = async (page: Page): Promise<void> => {
 };
 
 export const commit = async (page: Page, message?: string): Promise<void> => {
-  await page.keyboard.press("Control+s");
+  await page.keyboard.press("ControlOrMeta+s");
   const area = page.locator(".git-panel textarea");
   await area.waitFor({ timeout: 10000 });
   if (message !== undefined) await area.fill(message);

@@ -27,7 +27,7 @@ const shown = (page: Page, selector: string): Promise<boolean> =>
   }, selector);
 
 const pressWrite = (page: Page): Promise<void> =>
-  page.keyboard.press("Control+Shift+F");
+  page.keyboard.press("ControlOrMeta+Shift+F");
 
 test("LaTeX бичих горим PDF-ийг үлдээж, зөвхөн бичвэр сонголтоор нууна", async () => {
   const page = await openPage(app, await app.context());

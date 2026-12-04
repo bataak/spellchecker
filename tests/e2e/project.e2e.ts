@@ -70,7 +70,7 @@ test("төслийн файлыг хоосолсны дараа хэвлэх а�
   await openFile(page, app.files.project);
   await page.waitForTimeout(3000);
   await page.click("#editor");
-  await page.keyboard.press("Control+A");
+  await page.keyboard.press("ControlOrMeta+A");
   await page.keyboard.press("Delete");
   await page.waitForTimeout(1000);
   await page.click("#printBtn");
@@ -121,7 +121,7 @@ test("LaTeX горимд $-ийг хос болгож, \\$-ийг ганцаар
     (await editor(page)).endsWith("$x$ $$y$$ \\$5"),
     await editor(page),
   );
-  await page.keyboard.press("Control+z");
+  await page.keyboard.press("ControlOrMeta+z");
   assert.ok(!(await editor(page)).endsWith("\\$5"));
 });
 

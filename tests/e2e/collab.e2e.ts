@@ -119,7 +119,7 @@ test("git төслийг хуваалцахад хамтрагчийн засв�
     15000,
   );
 
-  await guest.keyboard.press("Control+s");
+  await guest.keyboard.press("ControlOrMeta+s");
   await guest.waitForTimeout(1000);
   assert.equal(await guest.locator(".git-panel").count(), 0);
   assert.deepEqual(errors(owner), []);
