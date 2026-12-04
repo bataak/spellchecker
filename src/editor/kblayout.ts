@@ -207,6 +207,13 @@ export interface KeyboardLayout {
 
 type Field = HTMLTextAreaElement | HTMLInputElement;
 
+function activeInput(fields: ReadonlySet<Field>): HTMLInputElement | null {
+  const active = document.activeElement;
+  return active instanceof HTMLInputElement && fields.has(active)
+    ? active
+    : null;
+}
+
 function isToggle(event: KeyboardEvent): boolean {
   return (
     event.code === "Backslash" &&
@@ -326,10 +333,13 @@ export function initKeyboardLayout(deps: KeyboardLayoutDeps): KeyboardLayout {
   const chip = document.createElement("button");
   chip.type = "button";
   chip.className = "layout-chip";
-  chip.addEventListener("mousedown", (event) => event.preventDefault());
+  chip.addEventListener("mousedown", (event) => {
+    event.preventDefault();
+    if (activeInput(fields)) event.stopPropagation();
+  });
   chip.addEventListener("click", () => {
     streak = 0;
-    setForced(null);
+    setForced(null, activeInput(fields) ?? editor);
   });
   deps.status.after(chip);
 
@@ -355,7 +365,7 @@ export function initKeyboardLayout(deps: KeyboardLayoutDeps): KeyboardLayout {
     }
   };
 
-  const setForced = (next: Layout | null, field: Field = editor): void => {
+  const setForced = (next: Layout | null, field: Field): void => {
     forced = next;
     saveForced(forced);
     sync();

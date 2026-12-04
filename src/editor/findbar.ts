@@ -514,11 +514,11 @@ export function createFindBar(deps: FindBarDeps): FindBar {
   showReplace(parts, replaceShown(read(KEYS.findReplace)));
 
   const open = (): void => {
-    attach();
     if (bar.hidden) core.remember();
     const picked = selectedLine(editor);
     if (picked) query.value = picked;
     show(parts);
+    attach();
     query.focus();
     query.select();
     core.research();
