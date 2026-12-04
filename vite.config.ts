@@ -142,7 +142,7 @@ export default defineConfig({
           /\/oauth\.html/,
           new RegExp("^" + base + "(?:" + helpSections.join("|") + ")(?:/|$)"),
         ],
-        cleanupOutdatedCaches: true,
+        cleanupOutdatedCaches: false,
         dontCacheBustURLsMatching:
           /^(?:assets\/|dict\/[\w.-]+\.[0-9a-f]{10}\.(?:aff|dic|freq)\.gz$)/,
         clientsClaim: true,
