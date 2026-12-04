@@ -11,7 +11,7 @@ const dom = installDom(
 const win = dom.window as unknown as Record<string, unknown>;
 win.matchMedia = () => ({ matches: true });
 win.isSecureContext = true;
-let clipboardText = "";
+let clipboardText: string | Promise<string> = "";
 const copied: string[] = [];
 Object.defineProperty(dom.window.navigator, "clipboard", {
   value: {
@@ -34,9 +34,13 @@ const editor = document.querySelector<HTMLTextAreaElement>("#ed")!;
 const statusEl = document.querySelector<HTMLElement>("#status")!;
 const calls: string[] = [];
 let officeActive = false;
+let pasteTarget = "a.txt";
+let invite: (text: string) => Promise<boolean> = async () => false;
 let openFile = false;
 let confirm: () => boolean | Promise<boolean> = () => true;
 initToolbar({
+  pasteTarget: () => pasteTarget,
+  invite: (text) => invite(text),
   editor: {
     el: editor,
     insert: (text: string, start: number, end: number) => {
@@ -134,6 +138,53 @@ test("toolbar: буулгахдаа үсгийг стандартчилж кур
   await wait();
   officeActive = false;
   assert.deepEqual(calls, []);
+});
+
+for (const delay of ["clipboard", "prompt"]) {
+  test(`toolbar: switching documents while waiting for the ${delay} cancels paste`, async () => {
+    let resume!: () => void;
+    const pending = new Promise<void>((resolve) => {
+      resume = resolve;
+    });
+    const text = "only for A";
+    clipboardText = delay === "clipboard" ? pending.then(() => text) : text;
+    invite = async () => {
+      if (delay === "prompt") await pending;
+      return false;
+    };
+    try {
+      pasteTarget = "a.txt";
+      editor.value = "same text";
+      editor.setSelectionRange(0, 4);
+      calls.length = 0;
+      click("#pasteBtn");
+      await wait();
+      pasteTarget = "b.txt";
+      resume();
+      await wait();
+      assert.equal(editor.value, "same text");
+      assert.deepEqual(calls, []);
+    } finally {
+      clipboardText = "";
+      invite = async () => false;
+    }
+  });
+}
+
+test("toolbar: paste leaves a read-only editor intact", async () => {
+  editor.value = "locked";
+  editor.setSelectionRange(0, editor.value.length);
+  calls.length = 0;
+  clipboardText = "replacement";
+  editor.readOnly = true;
+  try {
+    click("#pasteBtn");
+    await wait();
+    assert.equal(editor.value, "locked");
+    assert.deepEqual(calls, []);
+  } finally {
+    editor.readOnly = false;
+  }
 });
 
 test("toolbar: хуулах нь бичвэрийг, удаан дарвал алдаатай үгсийг давхардалгүй хуулна", async () => {

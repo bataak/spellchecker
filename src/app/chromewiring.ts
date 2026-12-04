@@ -23,6 +23,7 @@ export interface ChromeWiringDeps {
   readonly marks: MarkLayer;
   readonly fixers: Fixers;
   readonly lastCaret: LastCaret;
+  readonly pasteTarget: () => string;
   readonly hasOpenFile: () => boolean;
   readonly forgetFile: () => void;
   readonly afterClear: (cleared: boolean) => void;
@@ -46,6 +47,7 @@ export function bindAppChrome(deps: ChromeWiringDeps): void {
 
   initToolbar({
     editor: port,
+    pasteTarget: deps.pasteTarget,
     status,
     office: { active: () => office.active() !== null, close: office.close },
     forgetFile: deps.forgetFile,

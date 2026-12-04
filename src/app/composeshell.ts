@@ -41,6 +41,7 @@ type ShellReads =
   | "previewCtl"
   | "previewMode"
   | "projectLink"
+  | "projectStore"
   | "saveChain"
   | "status"
   | "writeMode";
@@ -83,6 +84,15 @@ export function composeShell(app: Scope<ShellReads, ShellGives>): void {
     fixers: app.fixers,
     lastCaret: app.lastCaret,
     hasOpenFile: () => doc.fileName() !== null,
+    pasteTarget: () => {
+      const slot = mdBar.slot();
+      if (slot !== PROJECT_SLOT) return slot;
+      return JSON.stringify([
+        slot,
+        app.projectStore.projectFiles()?.uid,
+        projectLink.path(),
+      ]);
+    },
     invite: async (text) => (await app.collab.invite(text)) || offerLink(text),
     forgetFile: () => {
       app.previewMode.cleared();

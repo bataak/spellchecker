@@ -18,6 +18,7 @@ export interface ToolbarDeps {
   readonly editor: EditorPort;
   readonly status: StatusPort;
   readonly office: OfficeSwitch;
+  readonly pasteTarget: () => string;
   readonly forgetFile: () => void;
   readonly afterClear: (cleared: boolean) => void;
   readonly confirmClear?: () => boolean | Promise<boolean>;
@@ -269,6 +270,7 @@ function initButtons({
   editor: port,
   status,
   office,
+  pasteTarget,
   forgetFile,
   hasOpenFile,
   badTokens,
@@ -324,7 +326,7 @@ function initButtons({
 
   const pasteBtn = requireEl<HTMLElement>("#pasteBtn");
   pasteBtn.addEventListener("click", async () => {
-    if (office.active()) {
+    if (office.active() || editor.readOnly) {
       flash(pasteBtn, "Боломжгүй");
       return;
     }
@@ -332,18 +334,22 @@ function initButtons({
       pasteManually(editor, setStatus, pasteBtn);
       return;
     }
+    const target = pasteTarget();
+    const stillEditable = (): boolean =>
+      !editor.readOnly && !office.active() && pasteTarget() === target;
     let text: string;
     try {
       text = await navigator.clipboard.readText();
     } catch {
-      pasteManually(editor, setStatus, pasteBtn);
+      if (stillEditable()) pasteManually(editor, setStatus, pasteBtn);
       return;
     }
+    if (!stillEditable()) return;
     if (!text) {
       editor.focus();
       return;
     }
-    if (!editor.readOnly && (await invite(text))) return;
+    if ((await invite(text)) || !stillEditable()) return;
     const fixed = standardLetters(text);
     insertAtCaret(fixed);
     if (fixed !== text) lettersFixed();
