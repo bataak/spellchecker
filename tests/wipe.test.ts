@@ -82,13 +82,18 @@ test("requestWipe тэмдэг тавиад reload хийж, устгалтыг 
 });
 
 test("тэмдэг байвал ачаалахад бүх өгөгдлийг устгаж, тэмдгийг арилгана", async () => {
-  localStorage.setItem("doc", "бичвэр");
+  localStorage.setItem("other-app:draft", "keep");
+  sessionStorage.setItem("other-app:session", "keep");
+  localStorage.setItem("mdDraft:work", "бичвэр");
   write(KEYS.wipe, "1");
   await finishWipe();
-  assert.equal(localStorage.length, 0);
+  assert.equal(localStorage.getItem("mdDraft:work"), null);
+  assert.equal(localStorage.getItem("other-app:draft"), "keep");
+  assert.equal(sessionStorage.getItem("other-app:session"), "keep");
   assert.equal(read(KEYS.wipe), null);
   assert.ok(databases.includes("bichig-collab"));
-  assert.ok(databases.includes("other"));
+  assert.ok(databases.includes("bichig-project"));
+  assert.ok(!databases.includes("other"));
   assert.equal(databases.filter((name) => name === "mn-spell").length, 1);
   assert.deepEqual(cachesDropped, ["tex-preview", "tex-packages"]);
 });
@@ -105,7 +110,7 @@ test("тэмдэг бичиж чадахгүй бол шууд устгаад re
   sessionStorage.setItem = () => {
     throw new Error("quota");
   };
-  localStorage.setItem("doc", "бичвэр");
+  localStorage.setItem("mdDraft:work", "бичвэр");
   try {
     requestWipe();
   } finally {

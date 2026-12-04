@@ -1,6 +1,6 @@
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { strToU8, zipSync } from "fflate";
 import { chromium, firefox } from "playwright";
 import type { Browser, BrowserContext, Page } from "playwright";
@@ -123,11 +123,12 @@ export async function startApp(): Promise<App> {
   await server.warmupRequest("/src/main.ts");
   const url = server.resolvedUrls!.local[0]!;
   const browser = await launch();
+  const files = fixtures();
   const contexts: BrowserContext[] = [];
   return {
     url,
     browser,
-    files: fixtures(),
+    files,
     async context(options = {}) {
       const context = await browser.newContext({
         viewport: { width: 1600, height: 950 },
@@ -148,9 +149,16 @@ export async function startApp(): Promise<App> {
     },
     async close() {
       for (const context of contexts) await context.close().catch(() => {});
-      await browser.close();
-      await server.close();
-      rmSync(cacheDir, { recursive: true, force: true });
+      try {
+        await browser.close();
+      } finally {
+        try {
+          await server.close();
+        } finally {
+          rmSync(dirname(files.a), { recursive: true, force: true });
+          rmSync(cacheDir, { recursive: true, force: true });
+        }
+      }
     },
   };
 }

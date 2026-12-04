@@ -15,6 +15,11 @@ export interface CollabServer {
 }
 
 const WORKER = fileURLToPath(new URL("../../worker/", import.meta.url));
+const compatibilityDate = /^compatibility_date\s*=\s*"([^"]+)"/m.exec(
+  readFileSync(join(WORKER, "collab/wrangler.toml"), "utf8"),
+)?.[1];
+if (!compatibilityDate)
+  throw new Error("Missing collaboration worker compatibility date");
 
 const SOURCES = [
   "collab/src/index.ts",
@@ -67,7 +72,7 @@ function options(port: number, origins: string, extra: CollabOptions) {
     : {};
   return {
     modules: MODULES,
-    compatibilityDate: "2026-08-01",
+    compatibilityDate,
     host: "127.0.0.1",
     port,
     durableObjects: {

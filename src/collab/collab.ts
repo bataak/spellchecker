@@ -1,5 +1,6 @@
 import type { Html } from "../core/htmlutil.ts";
-import { KEYS, readJson, writeJson } from "../core/store.ts";
+import { KEYS } from "../core/store.ts";
+import { readRooms, saveRooms } from "./roomstorage.ts";
 import { createEmitter, type Emitter } from "../core/emitter.ts";
 import { onSwap, swapOrigin, type SwapOrigin } from "../editor/editortext.ts";
 import { parseLink, parseShort, type InviteLink } from "./collabkey.ts";
@@ -7,7 +8,6 @@ import { offerInvite, pasteInvite } from "./invitepaste.ts";
 import { resolveShort } from "./shortlink.ts";
 import {
   isOwner,
-  parseRooms,
   roomById,
   roomOfSlot,
   withAccess,
@@ -244,13 +244,13 @@ export function initCollab(deps: CollabDeps): Collab {
   const { button, editor } = deps;
   if (!collabAvailable(button)) return DISABLED;
 
-  let rooms = parseRooms(readJson(KEYS.collabRooms));
+  let rooms = readRooms();
   let active: string | null = null;
   let started = false;
 
   const save = (next: RoomEntry[]): void => {
+    saveRooms(rooms, next);
     rooms = next;
-    writeJson(KEYS.collabRooms, rooms);
   };
 
   const talks = createEmitter();
@@ -320,6 +320,19 @@ export function initCollab(deps: CollabDeps): Collab {
   const whenStarted = (run: () => void) => (): void => {
     if (started) run();
   };
+  window.addEventListener("storage", (event) => {
+    if (
+      event.key !== null &&
+      event.key !== KEYS.collabRooms.name &&
+      !event.key.startsWith(KEYS.collabSlot.name)
+    )
+      return;
+    const previous = rooms;
+    rooms = readRooms();
+    for (const entry of previous)
+      if (!roomById(rooms, entry.room)) registry.close(entry.room);
+    if (started) sync();
+  });
   bindTriggers(button, editor, {
     swapped(origin) {
       if (origin !== "project" || !inProjectRoom(rooms, active)) detach();

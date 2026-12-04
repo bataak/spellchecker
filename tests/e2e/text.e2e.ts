@@ -40,8 +40,10 @@ test("задарсан й, ё-г шивэх, буулгах, чирэх бүх �
       (text) => navigator.clipboard.writeText(text),
       "Ёс ".normalize("NFD"),
     );
-    await page.keyboard.press("Control+End");
-    await page.keyboard.press("Control+V");
+    await page.keyboard.press(
+      process.platform === "darwin" ? "Meta+ArrowDown" : "Control+End",
+    );
+    await page.keyboard.press("ControlOrMeta+V");
   } else
     await page.evaluate((text) => {
       const area = document.querySelector<HTMLTextAreaElement>("#editor")!;

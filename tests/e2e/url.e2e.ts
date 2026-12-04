@@ -136,14 +136,16 @@ test(
     await visit(page, "#plain2");
     await openedAs(page, "Бичвэр 2");
     await page.click("#editor");
-    await page.keyboard.press("Control+Shift+C");
+    await page.keyboard.press("ControlOrMeta+Shift+C");
     assert.equal(
       await until(clip, (text) => text.endsWith("#plain2")),
       app.url + "#plain2",
     );
     assert.match(
       (await page.getAttribute("#copyBtn", "title")) ?? "",
-      /^Бичвэр хуулах · Ctrl\+C\nЭнэ талбарын холбоосыг хуулах · Ctrl\+Shift\+C\n/,
+      process.platform === "darwin"
+        ? /^Бичвэр хуулах · ⌘C\nЭнэ талбарын холбоосыг хуулах · ⌘⇧C\n/
+        : /^Бичвэр хуулах · Ctrl\+C\nЭнэ талбарын холбоосыг хуулах · Ctrl\+Shift\+C\n/,
     );
   },
 );

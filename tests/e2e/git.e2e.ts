@@ -431,7 +431,9 @@ test("татаж нэгтгэсний дараа commit бүтэлгүйдвэл
     (text) => text.includes("шинэ өөрчлөлт"),
     15000,
   );
-  await page.keyboard.press("End");
+  await page.keyboard.press(
+    process.platform === "darwin" ? "Meta+ArrowRight" : "End",
+  );
   await page.keyboard.type("!");
   await commit(page, "Дахин");
   await until(

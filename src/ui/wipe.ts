@@ -9,22 +9,32 @@ const DATABASES = [
   "bichig-tex",
   "bichig-images",
   "bichig-collab",
+  "bichig-project",
 ];
 const USER_CACHES = ["tex-preview", "tex-packages"];
 
+function clearKeys(storage: Storage): void {
+  const keys = Object.values(KEYS);
+  for (let index = storage.length - 1; index >= 0; index--) {
+    const name = storage.key(index);
+    if (
+      name &&
+      (name.startsWith("mn-spell:") ||
+        keys.some((key) =>
+          key.name.endsWith(":")
+            ? name.startsWith(key.name)
+            : name === key.name,
+        ))
+    )
+      storage.removeItem(name);
+  }
+}
+
 function wipeNow(): void {
-  attempt(() => localStorage.clear(), undefined);
-  attempt(() => sessionStorage.clear(), undefined);
+  attempt(() => clearKeys(localStorage), undefined);
+  attempt(() => clearKeys(sessionStorage), undefined);
   attempt(() => {
     for (const name of DATABASES) indexedDB.deleteDatabase(name);
-    void indexedDB
-      .databases?.()
-      .then((list) => {
-        for (const db of list)
-          if (db.name && !DATABASES.includes(db.name))
-            indexedDB.deleteDatabase(db.name);
-      })
-      .catch(() => undefined);
   }, undefined);
   attempt(() => {
     for (const name of USER_CACHES) void caches.delete(name);

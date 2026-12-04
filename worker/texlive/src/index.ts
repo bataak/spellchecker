@@ -84,6 +84,7 @@ async function fromUpstream(
   let status = 502;
   for (const base of bases) {
     let upstream: Response;
+    let checked: Response | null;
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), UPSTREAM_TIMEOUT_MS);
     try {
@@ -91,17 +92,17 @@ async function fromUpstream(
         redirect: "follow",
         signal: controller.signal,
       });
+      if (!upstream.ok) {
+        if (upstream.status === 404) status = 404;
+        void upstream.body?.cancel().catch(() => undefined);
+        continue;
+      }
+      checked = await asXz(upstream);
     } catch {
       continue;
     } finally {
       clearTimeout(timer);
     }
-    if (upstream.status === 404) {
-      status = 404;
-      continue;
-    }
-    if (!upstream.ok) continue;
-    const checked = await asXz(upstream).catch(() => null);
     if (!checked) continue;
     const length = Number(upstream.headers.get("Content-Length") ?? 0);
     const headers = new Headers({

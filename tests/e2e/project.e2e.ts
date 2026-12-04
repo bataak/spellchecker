@@ -70,17 +70,16 @@ test("төслийн файлыг хоосолсны дараа хэвлэх а�
   await openFile(page, app.files.project);
   await page.waitForTimeout(3000);
   await page.click("#editor");
-  await page.keyboard.press("Control+A");
+  await page.keyboard.press("ControlOrMeta+A");
   await page.keyboard.press("Delete");
-  await page.waitForTimeout(1000);
-  await page.click("#printBtn");
-  const label = await until(
-    () =>
-      page.evaluate(() => document.querySelector("#printBtn")!.textContent!),
-    (text) => /чадсангүй/.test(text),
-    30000,
-  );
-  assert.match(label, /Хэвлэж чадсангүй/);
+  assert.equal(await editor(page), "");
+  await Promise.all([
+    page
+      .locator("#printBtn")
+      .filter({ hasText: "Хэвлэж чадсангүй" })
+      .waitFor({ timeout: 30000 }),
+    page.click("#printBtn"),
+  ]);
   assert.match(await status(page), /PDF үүсгэж чадсангүй/);
 });
 
@@ -121,7 +120,7 @@ test("LaTeX горимд $-ийг хос болгож, \\$-ийг ганцаар
     (await editor(page)).endsWith("$x$ $$y$$ \\$5"),
     await editor(page),
   );
-  await page.keyboard.press("Control+z");
+  await page.keyboard.press("ControlOrMeta+z");
   assert.ok(!(await editor(page)).endsWith("\\$5"));
 });
 

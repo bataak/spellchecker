@@ -84,11 +84,13 @@ setTimeout(__showBody, 1500);
 (function () {
   var KEY = "mn-spell:boot-rescue";
   var sw = navigator.serviceWorker;
+  var script = document.currentScript;
+  var scope = script && new URL("./", script.src).href;
   function stuck() {
     return document.documentElement.classList.contains("booting");
   }
   function rescue() {
-    if (!sw || !sw.controller || !stuck()) return;
+    if (!scope || !sw || !sw.controller || sw.controller.scriptURL !== scope + "sw.js" || !stuck()) return;
     try {
       if (sessionStorage.getItem(KEY)) return;
       sessionStorage.setItem(KEY, "1");
@@ -97,7 +99,7 @@ setTimeout(__showBody, 1500);
     }
     var regs = sw.getRegistrations().then(function (list) {
       return Promise.all(
-        list.map(function (reg) {
+        list.filter(function (reg) { return reg.scope === scope; }).map(function (reg) {
           return reg.unregister();
         }),
       );
@@ -107,7 +109,7 @@ setTimeout(__showBody, 1500);
           return Promise.all(
             names
               .filter(function (name) {
-                return name.indexOf("workbox-precache") === 0;
+                return name.indexOf("workbox-precache-") === 0 && name.endsWith("-" + scope);
               })
               .map(function (name) {
                 return caches.delete(name);

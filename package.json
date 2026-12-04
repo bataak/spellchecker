@@ -10,6 +10,7 @@
     "test:coverage": "node --import ./tests/helpers/viteenv.ts --test --experimental-test-coverage --test-coverage-lines=82 --test-coverage-branches=85 --test-coverage-functions=78 --test-coverage-include=\"src/**\" \"tests/*.test.ts\"",
     "test:e2e": "node --test --test-concurrency=4 --test-timeout=1200000 \"tests/e2e/*.e2e.ts\"",
     "test:e2e:firefox": "E2E_ENGINE=firefox node --test --test-concurrency=4 --test-timeout=1200000 \"tests/e2e/*.e2e.ts\"",
+    "test:mobile": "sh scripts/mobile-test.sh",
     "predev": "npm test",
     "dev": "vite",
     "prebuild": "npm test",
@@ -31,6 +32,11 @@
     "pdfjs-dist": "5.4.624",
     "svg2pdf.js": "^2.8.1",
     "yjs": "^13.6.33"
+  },
+  "overrides": {
+    "miniflare": {
+      "workerd": "1.20260901.1"
+    }
   },
   "devDependencies": {
     "@cloudflare/workers-types": "5.20261012.1",

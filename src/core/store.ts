@@ -47,6 +47,7 @@ export const KEYS = {
   gitRepo: shared("git-repo"),
   collabDevice: shared("collab:device"),
   collabRooms: shared("collab:rooms"),
+  collabSlot: shared("collab:slot:"),
   collabName: shared("collab:name"),
   defPin: shared("def-pin"),
   defDock: shared("def-dock"),
