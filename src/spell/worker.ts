@@ -168,7 +168,7 @@ self.onmessage = async (e: MessageEvent<WorkerRequest>) => {
   }
 
   if (msg.type === "define") {
-    const entries = await lookup.define(standardLetters(msg.word));
+    const entries = await lookup.define(msg.word);
     const dicts = store.dicts();
     post({
       type: "define",

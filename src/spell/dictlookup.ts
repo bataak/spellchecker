@@ -27,6 +27,10 @@ export interface DictLookup {
 
 const MAX_DEFINITIONS = 12;
 
+function dictionaryWord(raw: string): string {
+  return standardLetters(raw.replaceAll("\u00ad", ""));
+}
+
 async function inDict<T>(
   dict: StarDict,
   broken: StarDict[],
@@ -84,7 +88,7 @@ export function createDictLookup(deps: DictLookupDeps): DictLookup {
         if (!dicts.length) return null;
         const out: Record<string, string> = {};
         for (const raw of list) {
-          const word = standardLetters(raw);
+          const word = dictionaryWord(raw);
           const mode = words.lookupModeOf(word);
           for (const dict of dicts) {
             const headword = await inDict(
@@ -103,7 +107,8 @@ export function createDictLookup(deps: DictLookupDeps): DictLookup {
       });
     },
 
-    define(word) {
+    define(raw) {
+      const word = dictionaryWord(raw);
       const mode = words.lookupModeOf(word);
       return store.withDicts(async (dicts, broken) => {
         const out: DictEntry[] = [];

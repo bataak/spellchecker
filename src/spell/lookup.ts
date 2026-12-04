@@ -7,7 +7,7 @@ export interface WordSpan {
 const CYRILLIC = /\p{Script=Cyrillic}/u;
 const CYRILLIC_OR_LATIN = /[\p{Script=Cyrillic}\p{Script=Latin}]/u;
 const MARK = /\p{M}/u;
-const CONNECTOR = "-\u2010\u2011\u2019'";
+const CONNECTOR = "-\u00ad\u2010\u2011\u2019'";
 
 export function wordAt(
   text: string,
