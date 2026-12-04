@@ -17,7 +17,10 @@ export interface FixField {
 
 export interface FixFlowDeps {
   readonly editor: FixField;
-  readonly spell: Pick<SpellSession, "correctNow" | "skipFor" | "plainFences">;
+  readonly spell: Pick<
+    SpellSession,
+    "correctNow" | "skipFor" | "plainFences" | "computeBad"
+  >;
   readonly setText: (text: string, caret: number) => void;
   readonly render: () => void;
   readonly commit: (text: string, caret: number) => Promise<void>;
@@ -62,6 +65,7 @@ export function createFixFlow(deps: FixFlowDeps): FixFlow {
           ...spell.skipFor(text),
           ...spell.plainFences(text, fix.original),
         ]),
+        spell.computeBad(text).bad,
       );
       if (!next) return;
       const top = editor.scrollTop;
@@ -78,6 +82,7 @@ export function createFixFlow(deps: FixFlowDeps): FixFlow {
         replacement,
         spell.skipFor(text),
         spell.plainFences(text, token.word),
+        spell.computeBad(text).bad,
       );
       if (!next) {
         deps.cancel();

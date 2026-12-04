@@ -44,7 +44,7 @@ export function fitCase(
   replacement: string,
   primary: CasePattern,
 ): string {
-  if (irregularCase(replacement)) return replacement;
+  if (irregularCase(replacement) || irregularCase(found)) return replacement;
   const own = caseRank(casePattern(replacement));
   const floor = own > caseRank(primary) ? own : 0;
   const seen = casePattern(found);

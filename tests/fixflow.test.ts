@@ -14,6 +14,14 @@ const setup = (known = true) => {
       correctNow: async () => known,
       skipFor: () => [],
       plainFences: () => [],
+      computeBad: (text: string) => ({
+        bad: [...text.matchAll(/байнаа/gi)].map((m) => ({
+          word: m[0],
+          start: m.index,
+          end: m.index + m[0].length,
+        })),
+        total: 0,
+      }),
     },
     setText: (text, caret) => {
       editor.value = text;

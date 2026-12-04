@@ -38,6 +38,14 @@ export interface SpellSession {
   plainFences(text: string, word: string): SkipRange[];
 }
 
+function markSpan(bad: Token[], span: Token): boolean {
+  if (isIgnored(span.word)) return true;
+  const last = bad[bad.length - 1];
+  if (last && last.end > span.start) return false;
+  bad.push(span);
+  return true;
+}
+
 export function createSpellSession(deps: SpellSessionDeps): SpellSession {
   const cache = new Map<string, boolean>();
   const isCorrect = (word: string): boolean => cache.get(word) ?? true;
@@ -119,15 +127,7 @@ export function createSpellSession(deps: SpellSessionDeps): SpellSession {
         if (!checkable(word) || isCorrect(joined ?? word) || isIgnored(word))
           continue;
         const span = dashSpan(text, { word, start: index });
-        const last = bad[bad.length - 1];
-        if (
-          span &&
-          !isIgnored(span.word) &&
-          (!last || last.end <= span.start)
-        ) {
-          bad.push(span);
-          continue;
-        }
+        if (span && markSpan(bad, span)) continue;
         bad.push({ word, start: index, end: index + word.length, joined });
       }
       return { bad, total };

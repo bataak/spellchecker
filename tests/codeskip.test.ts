@@ -1,7 +1,12 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { fencedCode, inRanges, skipRanges } from "../src/spell/codeskip.ts";
+import {
+  fencedCode,
+  inRanges,
+  linkRanges,
+  skipRanges,
+} from "../src/spell/codeskip.ts";
 import { hasTexSyntax, looksLatex } from "../src/spell/texskip.ts";
 import { codeRanges, mergeRanges } from "../src/spell/skipranges.ts";
 
@@ -548,4 +553,11 @@ test("inline code spans consecutive lines of one block quote", () => {
   assert.ok(inRanges(ranges, text.indexOf("код")));
   assert.ok(inRanges(ranges, text.indexOf("үргэлжлэл")));
   assert.ok(!inRanges(ranges, text.indexOf("дахин")));
+});
+
+test("linkRanges: домэйнтэй холбоосын текст доторх бусад үгийг алгасахгүй", () => {
+  const text = "[teh example.com news](/guide)";
+  const ranges = linkRanges(text);
+  assert.equal(inRanges(ranges, text.indexOf("teh")), false);
+  assert.equal(inRanges(ranges, text.indexOf("example.com")), true);
 });

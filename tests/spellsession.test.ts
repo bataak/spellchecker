@@ -77,3 +77,12 @@ test("plainFences: markup горимд эсвэл латин биш үгэнд �
   assert.deepEqual(session([], true).spell.plainFences(text, "code"), []);
   assert.ok(session([]).spell.plainFences(text, "code").length > 0);
 });
+
+test("computeBad: алгассан зураастай товчлолын нөхцөлийг тусад нь тэмдэглэхгүй", async () => {
+  const { spell } = session(["ых", "МУИС–ых", "МУИС-ых"]);
+  const text = "МУИС–ых";
+  await spell.ensureChecked(text);
+  assert.ok(spell.computeBad(text).bad.length > 0);
+  addIgnored("МУИС–ых");
+  assert.deepEqual(spell.computeBad(text).bad, []);
+});
