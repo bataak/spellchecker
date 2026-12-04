@@ -56,12 +56,50 @@ function odfNode(
   };
 }
 
+function pageNavigation(ids: string, depth: number) {
+  const shapes = new Map<string, Paragraph[]>();
+  for (const id of ids.trim().split(/\s+/)) shapes.set(id, []);
+  const other: Paragraph[] = [];
+  let target = other;
+  let shapeDepth = -1;
+
+  return {
+    enter(xml: string, tag: TagInfo, at: number) {
+      if (shapeDepth !== -1 || !tag.name.startsWith("draw:")) return;
+      const id = readAttr(xml, tag, "xml:id") ?? readAttr(xml, tag, "draw:id");
+      const shape = id === null ? undefined : shapes.get(id);
+      if (shape !== undefined) {
+        target = shape;
+        shapeDepth = at;
+      }
+    },
+    add(paragraph: Paragraph) {
+      target.push(paragraph);
+    },
+    close(at: number, paragraphs: Paragraph[]): boolean {
+      if (shapeDepth === at) {
+        target = other;
+        shapeDepth = -1;
+      }
+      if (at !== depth) return false;
+      for (const group of [...shapes.values(), other]) {
+        for (const paragraph of group) {
+          paragraph.index = paragraphs.length;
+          paragraphs.push(paragraph);
+        }
+      }
+      return true;
+    },
+  };
+}
+
 export function parseOdfPart(name: string, xml: string): DocxPart {
   const paragraphs: Paragraph[] = [];
   const stack: string[] = [];
   const skipMarks: number[] = [];
   const styleStack: string[] = [];
 
+  let navigation: ReturnType<typeof pageNavigation> | null = null;
   let paragraphDepth = -1;
   let paragraphStart = -1;
   let buffer = "";
@@ -105,13 +143,17 @@ export function parseOdfPart(name: string, xml: string): DocxPart {
       return;
     }
     if (skipping()) return;
+    if (tagName === "draw:page" && stack.at(-2) === "office:presentation") {
+      const ids = readAttr(xml, tag, "draw:nav-order");
+      if (ids) navigation = pageNavigation(ids, stack.length);
+    } else navigation?.enter(xml, tag, stack.length);
     if (paragraph) openParagraph(tag);
     else if (tagName === "text:span" && paragraphDepth >= 0)
       styleStack.push(spanStyle(xml, tag));
   };
 
   const closeParagraph = (tag: TagInfo): void => {
-    paragraphs.push({
+    const paragraph: Paragraph = {
       part: name,
       index: paragraphs.length,
       rawStart: paragraphStart,
@@ -120,7 +162,9 @@ export function parseOdfPart(name: string, xml: string): DocxPart {
       nodes,
       styleId,
       stale: [],
-    });
+    };
+    if (navigation) navigation.add(paragraph);
+    else paragraphs.push(paragraph);
     paragraphDepth = -1;
     styleStack.length = 0;
   };
@@ -136,6 +180,7 @@ export function parseOdfPart(name: string, xml: string): DocxPart {
       if (tagName === "text:span" && styleStack.length > 0) styleStack.pop();
       else if (PARAGRAPHS.has(tagName) && paragraphDepth === stack.length)
         closeParagraph(tag);
+      if (navigation?.close(stack.length, paragraphs)) navigation = null;
     }
     stack.pop();
   };
