@@ -224,14 +224,19 @@ const SPANS: readonly Span[] = [
   span("_", 2, true),
 ];
 const DEAD_SPAN = "(?!)()";
+const CODE = "`[^`]+`";
 
 const tokenPattern = (link: string, image: string, live: number): RegExp =>
   new RegExp(
     [
       "(`+)([\\s\\S]*?)\\1",
       ...SPANS.map((each, i) => (live & (1 << i) ? each.pattern : DEAD_SPAN)),
-      emphasis("\\*", 1, "(?:[^*]|\\*\\*(?![\\s*])[^*]+?(?<!\\s)\\*\\*)+?"),
-      wordBound(emphasis("_", 1, "[^_]+?")),
+      emphasis(
+        "\\*",
+        1,
+        "(?:" + CODE + "|[^*]|\\*\\*(?![\\s*])[^*]+?(?<!\\s)\\*\\*)+?",
+      ),
+      wordBound(emphasis("_", 1, "(?:" + CODE + "|[^_])+?")),
       link,
       "<((?:[a-z][a-z0-9+.-]*:|[^\\s<>@]+@)[^\\s<>]+)>",
       MATH_HOLD + "(\\d+)" + MATH_HOLD,
@@ -359,6 +364,11 @@ function emphasisNode(
   return null;
 }
 
+function codeText(raw: string): string {
+  const flat = raw.replace(/\n/g, " ");
+  return /^ [\s\S]*\S[\s\S]* $/.test(flat) ? flat.slice(1, -1) : flat;
+}
+
 function tokenNode(
   m: RegExpExecArray,
   held: string[],
@@ -368,7 +378,7 @@ function tokenNode(
   if (m[2] !== undefined)
     return {
       type: "code",
-      value: unmask(m[2].replace(/\n/g, " ").trim(), held, true),
+      value: unmask(codeText(m[2]), held, true),
     };
   const emphasis = emphasisNode(m, inner);
   if (emphasis) return emphasis;
@@ -380,11 +390,12 @@ function tokenNode(
     );
   if (m[13] !== undefined) return lifted[Number(m[13])] ?? null;
   if (m[12] !== undefined) {
-    const url = unmask(m[12], held);
+    const written = unmask(m[12], held);
+    const mail = !/^[a-z][a-z0-9+.-]*:/i.test(written);
     return {
       type: "link",
-      url,
-      children: [{ type: "text", value: url }],
+      url: mail ? "mailto:" + written : written,
+      children: [{ type: "text", value: written }],
       auto: true,
     };
   }
