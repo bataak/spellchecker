@@ -18,7 +18,9 @@ export interface FileSaveDeps {
   readonly project: ProjectFiles;
   readonly pdf: PdfSave;
   readonly defaultExt: () => string;
-  readonly onSaved: (written: boolean) => void;
+  readonly onSaved: (written: boolean, slot?: string, text?: string) => void;
+  readonly slot: () => string;
+  readonly ready: () => boolean;
   readonly deliverText: (text: string, fileName: string) => Promise<boolean>;
   readonly button: HTMLElement | null;
 }
@@ -66,6 +68,7 @@ async function pickAndWrite(
   text: string,
   suggestedName: string,
   saved: (label: string) => void,
+  slot: string,
 ): Promise<boolean> {
   if (!isDesktopApp() || !("showSaveFilePicker" in window)) return false;
   try {
@@ -76,7 +79,7 @@ async function pickAndWrite(
     await writeTo(handle, text);
     d.current.handle = handle;
     saved("Хадгаллаа");
-    d.onSaved(true);
+    d.onSaved(true, slot, text);
     return true;
   } catch (e) {
     if (e instanceof DOMException && e.name === "AbortError") return true;
@@ -113,6 +116,7 @@ export function createFileSave(d: FileSaveDeps): SaveFile {
 
   async function writeOpenFile(
     text: string,
+    slot: string,
     source?: SaveSource,
   ): Promise<boolean> {
     const handle = current.handle;
@@ -129,12 +133,13 @@ export function createFileSave(d: FileSaveDeps): SaveFile {
     );
     if (!written) return false;
     saved("Хадгаллаа");
-    if (!source?.inProject) d.onSaved(true);
+    if (!source?.inProject) d.onSaved(true, slot, text);
     return true;
   }
 
   async function deliverNamed(
     text: string,
+    slot: string,
     source?: SaveSource,
   ): Promise<boolean> {
     const fileName = source?.name ?? current.name;
@@ -146,7 +151,7 @@ export function createFileSave(d: FileSaveDeps): SaveFile {
     try {
       const done = await deliver(text, fileName);
       saved(done ? "Хадгалав" : "Цуцаллаа");
-      if (done && !source?.inProject) d.onSaved(false);
+      if (done && !source?.inProject) d.onSaved(false, slot, text);
     } catch (error) {
       noteError(error);
       saved("Боломжгүй");
@@ -168,10 +173,15 @@ export function createFileSave(d: FileSaveDeps): SaveFile {
     if (await saveOffice(d.office, saved)) return;
     if (await savePdf(source)) return;
     if (await saveProject(source)) return;
+    if (!d.ready()) {
+      saved("Ачаалж байна");
+      return;
+    }
     const text = d.text();
-    if (await writeOpenFile(text, source)) return;
-    if (await deliverNamed(text, source)) return;
-    if (await pickAndWrite(d, text, stamp(), saved)) return;
+    const slot = d.slot();
+    if (await writeOpenFile(text, slot, source)) return;
+    if (await deliverNamed(text, slot, source)) return;
+    if (await pickAndWrite(d, text, stamp(), saved, slot)) return;
     await deliverStamped(text);
   };
 }

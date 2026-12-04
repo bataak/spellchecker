@@ -18,6 +18,7 @@ function placeRemoteFile(s: State, path: string, bytes: Uint8Array): void {
     s.texts.set(path, text);
     s.saved.set(path, text);
   } else s.binaries.set(path, bytes);
+  s.added.delete(path);
   for (const dir of parentDirs(path)) s.dirs.add(dir);
 }
 
@@ -29,11 +30,20 @@ function rebase(seen: string, current: string, incoming: string): string {
   );
 }
 
+function dropRemoteFile(s: State, path: string): void {
+  if (s.dirs.has(path)) {
+    s.saved.delete(path);
+    return;
+  }
+  dropEntries(s, path);
+}
+
 function applyPulled(
   s: State,
   pulled: ReadonlyMap<string, Uint8Array | null>,
 ): void {
-  for (const [path, bytes] of pulled) if (bytes === null) dropEntries(s, path);
+  for (const [path, bytes] of pulled)
+    if (bytes === null) dropRemoteFile(s, path);
   for (const [path, bytes] of pulled)
     if (bytes !== null) placeRemoteFile(s, path, bytes);
 }
@@ -46,13 +56,16 @@ function rebaseTyped(
   for (const [path, current] of before) {
     const base = seen.get(path);
     const incoming = s.texts.get(path);
-    if (
-      current !== undefined &&
-      base !== undefined &&
-      incoming !== undefined &&
-      current !== base
-    )
+    if (current === undefined || base === undefined || current === base)
+      continue;
+    if (incoming !== undefined) {
       s.texts.set(path, rebase(base, current, incoming));
+      continue;
+    }
+    s.texts.set(path, current);
+    s.saved.delete(path);
+    s.added.add(path);
+    for (const dir of parentDirs(path)) s.dirs.add(dir);
   }
 }
 

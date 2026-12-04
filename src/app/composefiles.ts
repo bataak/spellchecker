@@ -9,6 +9,7 @@ import { initTexInput } from "./texinput.ts";
 import { createProjectWiring } from "./projectwiring.ts";
 import { initKeyboardLayout } from "../editor/kblayout.ts";
 import { initImageStore } from "../files/imagestore.ts";
+import { setImageScope } from "../files/images.ts";
 import { initUndoHistory } from "../editor/undohistory.ts";
 import { fileSlot } from "../collab/roomslot.ts";
 
@@ -227,12 +228,20 @@ export function composeProject(app: Scope<ProjectReads, ProjectGives>): void {
     editor: els.editor,
     status: els.status,
   });
+  setImageScope(() => {
+    const path = projectLink.path();
+    const uid = path ? app.projectStore.project()?.uid : undefined;
+    return uid ? uid + "/" + path : app.mdBar.slot();
+  });
   void initImageStore(() => els.editor.value);
   const undoCtl = initUndoHistory({
     editor: els.editor,
     slot: () => {
       const path = projectLink.path();
-      return path ? app.mdBar.slot() + "\u0000" + path : app.mdBar.slot();
+      const uid = path ? app.projectStore.project()?.uid : undefined;
+      return path
+        ? [app.mdBar.slot(), uid ?? "", path].join("\u0000")
+        : app.mdBar.slot();
     },
   });
   app.provide({ kbLayout, undoCtl });

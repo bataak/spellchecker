@@ -75,6 +75,14 @@ function isContiguous(nodes: TextNode[], start: number, end: number): boolean {
   return cursor >= end;
 }
 
+const SPACE_ATTR = /\sxml:space\s*=\s*(["'])[^"']*\1/;
+
+function preservedAttrs(attrs: string): string {
+  return SPACE_ATTR.test(attrs)
+    ? attrs.replace(SPACE_ATTR, ' xml:space="preserve"')
+    : `${attrs} xml:space="preserve"`;
+}
+
 function nodeEdits(node: TextNode, next: string): RawEdit[] {
   const needsPreserve =
     next.length > 0 && (isSpace(next[0]!) || isSpace(next[next.length - 1]!));
@@ -102,9 +110,7 @@ function nodeEdits(node: TextNode, next: string): RawEdit[] {
   if (node.selfClosing) {
     if (next.length === 0 || node.wrap === null) return [];
     const attrs =
-      node.preserve || !needsPreserve
-        ? node.attrs
-        : `${node.attrs} xml:space="preserve"`;
+      node.preserve || !needsPreserve ? node.attrs : preservedAttrs(node.attrs);
     return [
       {
         start: node.tagStart,
@@ -123,11 +129,19 @@ function nodeEdits(node: TextNode, next: string): RawEdit[] {
   ];
 
   if (needsPreserve && !node.preserve) {
-    edits.push({
-      start: node.tagEnd - 1,
-      end: node.tagEnd - 1,
-      text: ' xml:space="preserve"',
-    });
+    edits.push(
+      node.wrap === null
+        ? {
+            start: node.tagEnd - 1,
+            end: node.tagEnd - 1,
+            text: ' xml:space="preserve"',
+          }
+        : {
+            start: node.tagStart,
+            end: node.tagEnd,
+            text: `<${node.wrap}${preservedAttrs(node.attrs)}>`,
+          },
+    );
   }
 
   return edits;

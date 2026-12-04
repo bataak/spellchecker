@@ -79,3 +79,41 @@ test("propagateFix засварыг бусад давталтад тараана
   );
   assert.equal(propagateFix("Сайн байна уу.", 10, fix, "байна", []), null);
 });
+
+test("planSuggestion зөвхөн тэмдэглэсэн давталтыг сольж, зөв үгэнд хүрэхгүй", () => {
+  const brian = { word: "brian", start: 12, end: 17 };
+  assert.equal(
+    planSuggestion("Brian saw a brian scan.", brian, "brain", [], [], [brian])
+      ?.text,
+    "Brian saw a brain scan.",
+  );
+  const dna = { word: "dna", start: 4, end: 7 };
+  assert.equal(
+    planSuggestion(
+      "DNA dna RNA dna",
+      dna,
+      "and",
+      [],
+      [],
+      [dna, { word: "dna", start: 12, end: 15 }],
+    )?.text,
+    "DNA and RNA and",
+  );
+});
+
+test("planSuggestion олон үгтэй тэмдэглэгээг бүхэлд нь солино", () => {
+  const word = "МУИС–ых";
+  assert.equal(
+    planSuggestion(word, { word, start: 0, end: word.length }, "МУИС", [], [])
+      ?.text,
+    "МУИС",
+  );
+});
+
+test("planSuggestion жигд бус том жижиг үсэгтэй үгэнд сонгосон хэлбэрийг хадгална", () => {
+  assert.equal(
+    planSuggestion("tHE", { word: "tHE", start: 0, end: 3 }, "the", [], [])
+      ?.text,
+    "the",
+  );
+});

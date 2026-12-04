@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 
+import "fake-indexeddb/auto";
 import { installDom } from "./helpers/dom.ts";
 
 const dom = installDom('<textarea id="ed"></textarea>');
@@ -10,6 +11,8 @@ const { parse } = await import("../src/markdown.ts");
 const { findTemplate } = await import("../src/doc/templates.ts");
 const { applyTemplate } = await import("../src/office/apply.ts");
 const { buildDocx } = await import("../src/office/docx/create.ts");
+const { loadOfficeFile, saveOfficeFile } =
+  await import("../src/core/storage.ts");
 
 test.after(() => dom.close());
 
@@ -23,12 +26,14 @@ function docx(): File {
   });
 }
 
-function setup() {
+function setup(slot = "file-a") {
   const area = document.querySelector<HTMLTextAreaElement>("#ed")!;
   area.value = "";
   area.readOnly = false;
   const calls: string[] = [];
   const session = createOfficeSession({
+    slot: () => slot,
+    markSaved: () => calls.push("saved"),
     editor: {
       el: area,
       replace: async (text: string) => {
@@ -112,4 +117,26 @@ test("officeSession: queue алдаатай ажлыг алгасаад дара
   });
   await session.settled();
   assert.deepEqual(order, ["a", "b"]);
+});
+
+test("officeSession: нээсэн файлыг слотоор нь хадгалж, хадгалсан төлөв тэмдэглэнэ", async () => {
+  const a = setup("file-a");
+  await a.session.open(docx());
+  await a.session.settled();
+  assert.ok(a.calls.includes("saved"));
+  assert.equal((await loadOfficeFile("file-a"))?.name, "a.docx");
+  assert.equal(await loadOfficeFile(), null);
+  const other = new File([docx()], "b.docx", { type: DOCX_TYPE });
+  await saveOfficeFile(other, "file-b");
+  const b = setup("file-b");
+  assert.equal(await b.session.restore("a.docx"), false);
+  assert.equal(await b.session.restore("b.docx"), true);
+});
+
+test("officeSession: хуучин слотгүй бичлэгийг нэрээр нь шилжүүлж сэргээнэ", async () => {
+  await saveOfficeFile(new File([docx()], "old.docx", { type: DOCX_TYPE }));
+  const { session } = setup("file-old");
+  assert.equal(await session.restore("old.docx"), true);
+  assert.equal((await loadOfficeFile("file-old"))?.name, "old.docx");
+  assert.equal(await loadOfficeFile(), null);
 });

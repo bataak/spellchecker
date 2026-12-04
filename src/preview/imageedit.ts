@@ -87,7 +87,9 @@ export function initImageEdit(
   const { frame, rotate } = buildFrame();
 
   const images = (): HTMLElement[] => [
-    ...body.querySelectorAll<HTMLElement>(".md-image, .md-image-missing"),
+    ...body.querySelectorAll<HTMLElement>(
+      ".md-image, .md-image-missing, .md-image-remote",
+    ),
   ];
 
   const current = (): HTMLImageElement | null => {

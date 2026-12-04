@@ -22,12 +22,16 @@ export function inTable(
   const bare = unquote(line);
   if (!bare.includes("|")) return false;
   if (/^\s*\|/.test(bare)) return true;
-  const prev = from > 0 ? unquote(lineAt(text, from - 1)) : "";
   const next = to < text.length ? unquote(lineAt(text, to + 1)) : "";
-  return (
-    (prev.includes("|") && DIVIDER.test(prev)) ||
-    (next.includes("|") && DIVIDER.test(next))
-  );
+  if (next.includes("|") && DIVIDER.test(next)) return true;
+  for (let at = from; at > 0;) {
+    const start = lineStartAt(text, at - 1);
+    const prev = unquote(text.slice(start, at - 1));
+    if (!prev.includes("|")) return false;
+    if (DIVIDER.test(prev)) return true;
+    at = start;
+  }
+  return false;
 }
 
 export function caretInTable(text: string, caret: number): boolean {

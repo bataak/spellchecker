@@ -9,6 +9,7 @@ import {
 import { MAX_BYTES, budget } from "../projectdisk.ts";
 import { ownValue, pathRecord } from "../../core/pathrecord.ts";
 import {
+  AuthError,
   Cancelled,
   PROJECT_TOO_LARGE,
   ProjectError,
@@ -115,7 +116,7 @@ export function remoteFiles(
     const rel = within(spec, entry.path);
     if (rel === null) continue;
     const path = cleanPath(rel);
-    if (!path || skippedPath(path)) continue;
+    if (!path || skippedPath(path, entry.type === "tree")) continue;
     if (entry.type === "tree") dirs.add(path);
     else if (entry.type === "blob")
       files[path] = { sha: entry.sha, mode: entry.mode };
@@ -125,13 +126,39 @@ export function remoteFiles(
   return { files, dirs };
 }
 
-export async function loadRepo(
+async function resolveRef(
   api: GitHost,
   spec: RepoSpec,
+): Promise<{ spec: RepoSpec; head: string }> {
+  if (spec.branch === null) {
+    const branch = await api.defaultBranch();
+    return { spec: { ...spec, branch }, head: await api.head(branch) };
+  }
+  const parts = [spec.branch, ...spec.dir.split("/").filter(Boolean)];
+  let first: unknown = null;
+  for (let take = 1; take <= parts.length; take++) {
+    const branch = parts.slice(0, take).join("/");
+    try {
+      const head = await api.head(branch);
+      return {
+        spec: { ...spec, branch, dir: parts.slice(take).join("/") },
+        head,
+      };
+    } catch (error) {
+      if (error instanceof AuthError) throw error;
+      first ??= error;
+    }
+  }
+  throw first;
+}
+
+export async function loadRepo(
+  api: GitHost,
+  wanted: RepoSpec,
   watch: LoadWatch = {},
 ): Promise<LoadedRepo> {
-  const branch = spec.branch ?? (await api.defaultBranch());
-  const head = await api.head(branch);
+  const { spec, head } = await resolveRef(api, wanted);
+  const branch = spec.branch!;
   const { tree, entries } = await api.list(head, watch.signal);
   const { files, dirs } = remoteFiles(spec, entries);
   const paths = Object.keys(files);

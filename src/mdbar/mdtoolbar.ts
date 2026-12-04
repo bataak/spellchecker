@@ -67,7 +67,8 @@ export interface MdToolbar {
   setProject: (name: string | null) => void;
   enterProject: () => void;
   leaveProject: () => void;
-  markSaved: (written?: boolean) => void;
+  markSaved: (written?: boolean, slot?: string, text?: string) => void;
+  draftReady: () => boolean;
   fileDirty: (id: string) => boolean;
   addTools: (tools: BarTools) => void;
   destroy: () => void;
@@ -151,6 +152,7 @@ function draftWriters(
   store: DraftStore,
 ) {
   return {
+    draftReady: () => drafts.loadingKey() === null,
     writeDraft(key: string, text: string): void {
       if (key !== drafts.loadingKey()) store.save(key, text);
     },

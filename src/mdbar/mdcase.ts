@@ -2,7 +2,7 @@ import { lineEndAt, lineStartAt } from "../core/text.ts";
 import { fencedCode, skipRanges } from "../spell/codeskip.ts";
 import { divFence, type Edit } from "./mdedit.ts";
 
-const WORD_CHAR = /[\p{L}\p{N}'’]/u;
+const WORD_CHAR = /[\p{L}\p{M}\p{N}'’]/u;
 
 const TITLE_START = /(^|[\s\-–—(«"„/*_~[])(\p{L})/gu;
 

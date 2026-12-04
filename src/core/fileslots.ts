@@ -29,7 +29,8 @@ const FNV_PRIME = 16777619;
 const fnvOut = (hash: number, length: number): string =>
   (hash >>> 0).toString(36) + ":" + length.toString(36);
 
-export function textSum(text: string): string {
+export function textSum(raw: string): string {
+  const text = raw.includes("\r") ? raw.replace(/\r\n?/g, "\n") : raw;
   let hash = FNV_SEED;
   for (let i = 0; i < text.length; i += 1) {
     hash ^= text.charCodeAt(i);
@@ -58,12 +59,8 @@ export function sameFile(
   text: string | null,
 ): boolean {
   if (slot.name !== name) return false;
-  if (slot.hash === hash) return true;
-  return (
-    text !== null &&
-    slot.sum !== null &&
-    slot.sum === textSum(text.replace(/\r\n?/g, "\n"))
-  );
+  if (text !== null && slot.sum !== null) return slot.sum === textSum(text);
+  return slot.hash === hash;
 }
 
 export function parseSlots(raw: string | null): FileSlot[] {

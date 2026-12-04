@@ -8,6 +8,27 @@ const FENCE_CLOSE = /^\s{0,3}:{3,}\s*$/;
 const ALIGN_OPEN =
   /^\s{0,3}(:{3,})\s*(?:\{\s*\.(left|center|right|signature)\s*\}|(left|center|right|signature))\s*:*\s*$/;
 
+const CODE_FENCE = /^\s{0,3}(`{3,}|~{3,})/;
+
+function outsideCode(lines: readonly string[]): string[] {
+  let fence: string | null = null;
+  return lines.map((line) => {
+    const mark = CODE_FENCE.exec(line)?.[1];
+    if (fence === null) {
+      if (mark === undefined) return line;
+      fence = mark;
+      return "";
+    }
+    if (
+      mark !== undefined &&
+      mark[0] === fence[0] &&
+      mark.length >= fence.length
+    )
+      fence = null;
+    return "";
+  });
+}
+
 interface AlignDiv {
   readonly kind: AlignKind;
   readonly fence: string;
@@ -72,7 +93,7 @@ function enclosingAlign(
 
 export function alignAt(text: string, pos: number): AlignKind | null {
   const row = rowAt(text, pos);
-  return enclosingAlign(text.split("\n"), row, row)?.kind ?? null;
+  return enclosingAlign(outsideCode(text.split("\n")), row, row)?.kind ?? null;
 }
 
 interface Change {
@@ -109,7 +130,6 @@ function applyChanges(
 }
 
 const HEADING_LINE = /^\s{0,3}#{1,6}(?:\s|$)/;
-const CODE_FENCE = /^\s{0,3}(`{3,}|~{3,})/;
 
 function codeBlocks(lines: readonly string[]): [number, number][] {
   const out: [number, number][] = [];
@@ -177,7 +197,7 @@ export function toggleAlign(
     end > start && text[end - 1] === "\n" ? end - 1 : end,
   );
 
-  const found = enclosingAlign(lines, first, last);
+  const found = enclosingAlign(outsideCode(lines), first, last);
   if (found !== null) {
     if (found.kind !== kind)
       return applyChanges(text, start, end, [

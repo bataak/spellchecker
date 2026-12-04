@@ -119,11 +119,10 @@ export function imagePath(name: string): string {
   );
 }
 
-function sameImage(a: Blob, b: Blob): boolean {
-  if (a === b) return true;
-  if (a.size !== b.size || a.type !== b.type) return false;
-  if (!(a instanceof File && b instanceof File)) return true;
-  return a.lastModified === b.lastModified;
+export const SCOPE_MARK = "\u0000";
+
+export function scopedSource(key: string): string {
+  return key.slice(key.indexOf(SCOPE_MARK) + 1);
 }
 
 export function pickImage(): Promise<File | null> {
@@ -151,8 +150,15 @@ export interface ImageStore {
   freePath(name: string, blob: Blob): string;
 }
 
-export function createImageStore(): ImageStore {
+function scopedKey(scope: string, src: string): string {
+  return scope ? scope + SCOPE_MARK + src : src;
+}
+
+export function createImageStore(scope: () => string = () => ""): ImageStore {
   const store = new Map<string, Stored>();
+  const own = (src: string): string => scopedKey(scope(), src);
+  const find = (src: string): Stored | undefined =>
+    store.get(own(src)) ?? store.get(src);
   const listeners = new Set<() => void>();
   const prepared = new Map<string, Promise<PreparedImage | null>>();
   const allowed = new Set<string>();
@@ -175,10 +181,10 @@ export function createImageStore(): ImageStore {
   const url = (src: string): string | null => {
     if (isBlockedRemote(src)) return null;
     if (isRemoteImage(src)) return src;
-    return store.get(src)?.url ?? null;
+    return find(src)?.url ?? null;
   };
   const context: PrepareContext = {
-    blob: (src) => store.get(src)?.blob ?? null,
+    blob: (src) => find(src)?.blob ?? null,
     url,
     own(blob) {
       const made = URL.createObjectURL(blob);
@@ -200,8 +206,9 @@ export function createImageStore(): ImageStore {
     },
     put(src, blob) {
       dropPrepared();
-      keep(src, blob);
-      persist?.(src, blob);
+      const key = own(src);
+      keep(key, blob);
+      persist?.(key, blob);
       notify();
     },
     restore(images) {
@@ -227,7 +234,7 @@ export function createImageStore(): ImageStore {
       return () => listeners.delete(listener);
     },
     prepare(image) {
-      const key = imageKey(image);
+      const key = own(imageKey(image));
       let ready = prepared.get(key);
       if (!ready) {
         ready = prepareOne(image, context);
@@ -241,14 +248,20 @@ export function createImageStore(): ImageStore {
       const ext = dot > 0 ? name.slice(dot) : "";
       for (let n = 1; ; n++) {
         const src = imagePath(n === 1 ? name : stem + "-" + n + ext);
-        const taken = store.get(src);
-        if (!taken || sameImage(taken.blob, blob)) return src;
+        const taken = find(src);
+        if (!taken || taken.blob === blob) return src;
       }
     },
   };
 }
 
-const shared = createImageStore();
+let imageScope = (): string => "";
+
+export function setImageScope(scope: () => string): void {
+  imageScope = scope;
+}
+
+const shared = createImageStore(() => imageScope());
 
 export const isBlockedRemote = (src: string): boolean =>
   shared.isBlockedRemote(src);

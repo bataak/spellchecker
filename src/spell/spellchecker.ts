@@ -343,10 +343,8 @@ function* splitMixed(word: string, index: number): Generator<RawToken> {
 }
 
 export function* tokenize(text: string): Generator<RawToken> {
-  WORD_RE.lastIndex = 0;
-  let match;
   let prev: RawToken | null = null;
-  while ((match = WORD_RE.exec(text)) !== null) {
+  for (const match of text.matchAll(WORD_RE)) {
     for (const token of splitMixed(match[0], match.index)) {
       if (prev) {
         const gap = text.slice(prev.index + prev.word.length, token.index);

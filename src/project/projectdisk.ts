@@ -52,7 +52,7 @@ export async function readDir(
   ): Promise<void> => {
     for await (const entry of (handle as IterableDir).values()) {
       const path = joinPath(prefix, entry.name);
-      if (skippedPath(path)) continue;
+      if (skippedPath(path, entry.kind === "directory")) continue;
       if (entry.kind === "directory") {
         dirs.push(path);
         await walk(entry as FileSystemDirectoryHandle, path);
@@ -108,6 +108,30 @@ export async function readEntry(
   } catch {
     return null;
   }
+}
+
+export async function entryExists(
+  root: FileSystemDirectoryHandle,
+  path: string,
+): Promise<boolean> {
+  let dir: FileSystemDirectoryHandle;
+  try {
+    dir = await dirHandleFor(root, dirName(path), false);
+  } catch {
+    return false;
+  }
+  for (const probe of [
+    () => dir.getFileHandle(baseName(path)),
+    () => dir.getDirectoryHandle(baseName(path)),
+  ]) {
+    try {
+      await probe();
+      return true;
+    } catch (error) {
+      if (!(error instanceof DOMException)) throw error;
+    }
+  }
+  return false;
 }
 
 export async function removeEntry(
@@ -170,10 +194,6 @@ export async function moveEntry(
   for (const [path, data] of files) {
     const next = movedPath(path, from, target);
     if (next === null) continue;
-    if (typeof data !== "string") {
-      await writeEntry(root, next, data);
-      continue;
-    }
     const bytes = await readEntry(root, movedPath(path, from, source) ?? path);
     await writeEntry(root, next, bytes ?? data);
   }

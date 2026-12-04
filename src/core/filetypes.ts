@@ -6,6 +6,10 @@ export const BIG_NOTICE_BYTES = 2 * 1024 * 1024;
 const OFFICE_EXT = /\.(docx|pptx|odt|odp|pdf)$/i;
 export const TEXT_EXT = /\.(txt|md|markdown|mdown|text|tex|ltx)$/i;
 const MD_EXT = /\.(md|markdown|mdown)$/i;
+const NAMED_TEXT =
+  /\.(txt|md|markdown|mdown|text|tex|ltx|csv|tsv|json|xml|ya?ml|html?|css|js|ts|bib|sty|cls|log|ini|cfg|conf|srt|rst|org)$/i;
+const TEXT_MIME =
+  /^(?:text\/|application\/(?:json|xml|(?:x-)?yaml|x-tex|x-latex|javascript)\b|application\/[\w.+-]+\+(?:json|xml)\b)/i;
 const TEX_EXT = /\.(tex|ltx)$/i;
 const PDF_MIME = "application/pdf";
 
@@ -89,7 +93,7 @@ export function textName(
 ): string {
   const trimmed = (name || "").trim();
   if (!trimmed) return stamp();
-  return TEXT_EXT.test(trimmed) ? trimmed : trimmed + "." + ext;
+  return NAMED_TEXT.test(trimmed) ? trimmed : trimmed + "." + ext;
 }
 
 type FileLike = Pick<File, "name" | "type">;
@@ -104,8 +108,16 @@ export function looksOffice(file: FileLike | null | undefined): boolean {
 export function isTextFile(file: FileLike | null | undefined): boolean {
   return (
     !!file &&
-    (file.type.indexOf("text/") === 0 || TEXT_EXT.test(file.name) || !file.type)
+    (TEXT_MIME.test(file.type) || TEXT_EXT.test(file.name) || !file.type)
   );
+}
+
+export function looksBinary(bytes: Uint8Array): boolean {
+  if (bytes[0] === 0x50 && bytes[1] === 0x4b && bytes[2] === 0x03) return true;
+  const bom =
+    (bytes[0] === 0xff && bytes[1] === 0xfe) ||
+    (bytes[0] === 0xfe && bytes[1] === 0xff);
+  return !bom && bytes.subarray(0, 8192).includes(0);
 }
 
 export function isZip(name: string): boolean {

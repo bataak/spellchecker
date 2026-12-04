@@ -7,7 +7,9 @@ import {
   OPEN_TYPES,
   isTextFile,
   isZip,
+  looksBinary,
   looksOffice,
+  TEXT_EXT,
   sizeVerdict,
   toMb,
 } from "../core/filetypes.ts";
@@ -36,11 +38,16 @@ export interface FileOpenDeps {
     hash: string,
     text: string | null,
     handle?: FileSystemFileHandle | null,
+    fresh?: boolean,
   ) => Promise<OpenChoice>;
   readonly onLoaded: () => void;
 }
 
-type Entry = { file: File; handle: FileSystemFileHandle | null };
+type Entry = {
+  file: File;
+  handle: FileSystemFileHandle | null;
+  fresh?: boolean;
+};
 
 function sizeOk(
   file: File,
@@ -64,11 +71,47 @@ function sizeOk(
   return true;
 }
 
-export type OpenEntries = (entries: readonly Entry[]) => Promise<void>;
+export type OpenEntries = (entries: readonly Entry[]) => Promise<boolean>;
+
+function binaryText(file: File, bytes: Uint8Array | null): boolean {
+  return !!bytes && !TEXT_EXT.test(file.name) && looksBinary(bytes);
+}
+
+async function openEach(
+  entries: readonly Entry[],
+  openOne: (
+    file: File,
+    handle: FileSystemFileHandle | null,
+    fresh?: boolean,
+  ) => Promise<boolean>,
+  opened: (label: string) => void,
+): Promise<boolean> {
+  let failed = false;
+  const seen = new Set<string>();
+  for (const { file, handle, fresh } of entries) {
+    const repeat = seen.has(file.name);
+    seen.add(file.name);
+    try {
+      if (!(await openOne(file, handle, fresh || repeat))) return false;
+    } catch (error) {
+      noteError(error);
+      opened("Боломжгүй");
+      failed = true;
+    }
+  }
+  return !failed;
+}
 
 export function initFileOpen(d: FileOpenDeps): OpenEntries {
   const { current, editor, buttons } = d;
   const opened = (label: string): void => flash(buttons.open, label);
+  let refused = false;
+  const refuse = (): boolean => {
+    refused = true;
+    d.status.set(html`Файлыг нээх боломжгүй`, true);
+    opened("Нээх боломжгүй");
+    return true;
+  };
 
   async function loadFileContent(
     content: string,
@@ -99,19 +142,20 @@ export function initFileOpen(d: FileOpenDeps): OpenEntries {
   async function openOne(
     file: File,
     handle: FileSystemFileHandle | null,
+    fresh?: boolean,
   ): Promise<boolean> {
     if (isZip(file.name)) {
       await d.project.openZip(file);
       return true;
     }
     const office = looksOffice(file);
-    if (!office && !isTextFile(file)) {
-      d.status.set(html`Файлыг нээх боломжгүй`, true);
-      opened("Нээх боломжгүй");
+    if (!office && !isTextFile(file)) return refuse();
+    if (!office && !sizeOk(file, d.status.set, opened)) {
+      refused = true;
       return true;
     }
-    if (!office && !sizeOk(file, d.status.set, opened)) return true;
     const bytes = office ? null : new Uint8Array(await file.arrayBuffer());
+    if (binaryText(file, bytes)) return refuse();
     const text = bytes ? decodeFileBytes(bytes) : "";
     if (!office && d.project.openExisting(file.name, text)) {
       opened("Нээлээ");
@@ -122,6 +166,7 @@ export function initFileOpen(d: FileOpenDeps): OpenEntries {
       bytes ? bytesSum(bytes) : await fileSum(file),
       office ? null : text,
       handle,
+      fresh,
     );
     if (prepared === "reload") {
       await loadFileContent(text, file.name, handle, file.lastModified);
@@ -132,7 +177,7 @@ export function initFileOpen(d: FileOpenDeps): OpenEntries {
       return true;
     }
     if (prepared === "open") {
-      if (handle) {
+      if (handle && !office) {
         current.handle = handle;
         current.name = file.name;
         current.stamp = file.lastModified;
@@ -146,20 +191,14 @@ export function initFileOpen(d: FileOpenDeps): OpenEntries {
     return true;
   }
 
-  async function openAll(entries: readonly Entry[]): Promise<void> {
-    for (const { file, handle } of entries) {
-      try {
-        if (!(await openOne(file, handle))) return;
-      } catch (error) {
-        noteError(error);
-        opened("Боломжгүй");
-      }
-    }
+  async function openAll(entries: readonly Entry[]): Promise<boolean> {
+    refused = false;
+    return (await openEach(entries, openOne, opened)) && !refused;
   }
 
   bindPicker(buttons, openAll, opened);
   initFileDrop(editor.el, {
-    openFiles: openAll,
+    openFiles: async (entries) => void (await openAll(entries)),
     openDir: d.project.openDir,
   });
   return openAll;

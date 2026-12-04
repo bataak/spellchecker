@@ -127,3 +127,18 @@ test("findAll: хязгааргүй үед 10 000-аас олон олдоцыг
   assert.equal(every.length, MATCH_LIMIT + 5);
   assert.equal(replaceAll(text, every, "ном", "дэвтэр").includes("ном"), false);
 });
+
+test("findAll: каноник ижил бичлэгийг (й ба и+breve) олно", () => {
+  const text = "Сайн байна уу? Сайн";
+  assert.equal(findAll(text, "Сайн").length, 2);
+  assert.equal(findAll(text, "Сайн").length, 2);
+});
+
+test("findAll: өгсөн байрлалаас эхэлж хайна", () => {
+  const text = "a ".repeat(10_001);
+  assert.equal(findAll(text, "a").length, 10_000);
+  assert.deepEqual(findAll(text, "a", false, false, 10_000, 19_999)[0], {
+    from: 20_000,
+    to: 20_001,
+  });
+});

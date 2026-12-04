@@ -15,16 +15,16 @@ import {
 
 const files = ["main.tex", "ch/intro.tex", "a/b/intro.tex", "img/fig.png"];
 
-test("locateFile ижил агуулгатай файлыг илүүд үзнэ", () => {
+test("locateFile зөвхөн ижил агуулгатай файлыг сонгоно", () => {
   const texts: Record<string, string> = {
     "ch/intro.tex": "A",
     "a/b/intro.tex": "B",
   };
   const textOf = (path: string) => texts[path] ?? null;
   assert.equal(locateFile(files, "intro.tex", "B", textOf), "a/b/intro.tex");
-  assert.equal(locateFile(files, "intro.tex", "C", textOf), "ch/intro.tex");
+  assert.equal(locateFile(files, "intro.tex", "C", textOf), null);
   assert.equal(locateFile(files, "none.tex", "B", textOf), null);
-  assert.equal(locateFile(files, "main.tex", "", textOf), "main.tex");
+  assert.equal(locateFile(files, "main.tex", "", textOf), null);
 });
 
 test("findSameFile нэр болон нөхцөлөөр хайна", () => {

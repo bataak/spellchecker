@@ -147,3 +147,40 @@ test("buildPptx ба buildOdp: холимог догол дахь зургийг
   const odp = unzipSync(buildOdp(deck, { images }));
   assert.match(strFromU8(odp["content.xml"]!), /<draw:image /);
 });
+
+test("deckDoc: жагсаалт ба хүснэгт доторх зураг зургийн хэсэг болно", () => {
+  const md =
+    "## Жагсаалт\n\n- нэг ![](a.png)\n- хоёр\n\n## Хүснэгт\n\n| А | Б |\n|---|---|\n| ![](b.png) | х |\n";
+  const deck = deckDoc(splitSlides(parse(md)));
+  assert.deepEqual(
+    deck.slides.map((slide) => slide.parts.map((part) => part.kind)),
+    [
+      ["text", "image"],
+      ["table", "image"],
+    ],
+  );
+  assert.deepEqual(
+    deckImages(deck).map((image) => image.src),
+    ["a.png", "b.png"],
+  );
+});
+
+test("deckDoc: bullet доторх дугаарласан алхмыг дугаартай, доголтой үлдээнэ", () => {
+  const md = "## Алхам\n\n- Set up\n  1. Align\n  2. Tighten\n- Done\n";
+  const deck = deckDoc(splitSlides(parse(md)));
+  const part = deck.slides[0]!.parts[0]!;
+  assert.equal(part.kind, "text");
+  const lines = part.kind === "text" ? part.lines : [];
+  assert.deepEqual(
+    lines.map((line) => [line.kind, line.depth ?? 0, line.start ?? null]),
+    [
+      ["bullet", 0, null],
+      ["number", 1, 1],
+      ["number", 1, null],
+      ["bullet", 0, null],
+    ],
+  );
+  const html = deckPrintHtml(deck, new Map());
+  assert.match(html, /1\.<\/span>/);
+  assert.match(html, /2\.<\/span>/);
+});

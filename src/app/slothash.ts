@@ -8,7 +8,7 @@ export type SlotTarget =
       readonly example?: string;
     }
   | { readonly kind: "project"; readonly path: string | null }
-  | { readonly kind: "file"; readonly name: string };
+  | { readonly kind: "file"; readonly name: string; readonly nth?: number };
 
 const MAX_HASH = 2048;
 const FILE = "file";
@@ -36,7 +36,13 @@ export function slotHash(target: SlotTarget): string {
       (target.example && exampleInHash(target.id) ? "/" + target.example : "")
     );
   if (target.kind === "file")
-    return "#" + FILE + "/" + encodeURIComponent(target.name);
+    return (
+      "#" +
+      FILE +
+      "/" +
+      encodeURIComponent(target.name) +
+      (target.nth && target.nth > 1 ? "/" + String(target.nth) : "")
+    );
   return (
     "#" + PROJECT_SLOT + (target.path ? "/" + encodePath(target.path) : "")
   );
@@ -51,6 +57,16 @@ function cleanPath(raw: string): string | null {
     : null;
 }
 
+function fileTarget(rest: string | null): SlotTarget | null {
+  const [raw = "", count, ...extra] = rest === null ? [] : rest.split("/");
+  const name = decode(raw);
+  const nth = count === undefined ? 1 : Number(count);
+  if (!name || name.includes("/") || name.length > 255 || extra.length)
+    return null;
+  if (!Number.isInteger(nth) || nth < 1 || nth > 99) return null;
+  return nth > 1 ? { kind: "file", name, nth } : { kind: "file", name };
+}
+
 export function parseSlotHash(hash: string): SlotTarget | null {
   if (!hash.startsWith("#") || hash.length > MAX_HASH) return null;
   const body = hash.slice(1);
@@ -62,12 +78,7 @@ export function parseSlotHash(hash: string): SlotTarget | null {
     const path = cleanPath(rest);
     return path === null ? null : { kind: "project", path };
   }
-  if (head === FILE) {
-    const name = rest === null ? null : decode(rest);
-    return name && !name.includes("/") && name.length <= 255
-      ? { kind: "file", name }
-      : null;
-  }
+  if (head === FILE) return fileTarget(rest);
   const template = findTemplate(head);
   if (!template) return null;
   if (rest === null) return { kind: "template", id: head };

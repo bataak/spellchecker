@@ -2,6 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   isTextFile,
+  looksBinary,
   looksOffice,
   restoredName,
   saveTypes,
@@ -26,6 +27,7 @@ test("textName өргөтгөлгүй нэрт өргөтгөл нэмж, хоо
   assert.equal(textName("тайлан", "md", stamp), "тайлан.md");
   assert.equal(textName(" a.tex ", "md", stamp), "a.tex");
   assert.equal(textName("  ", "md", stamp), "огноо.txt");
+  assert.equal(textName("terms.csv", "md", stamp), "terms.csv");
 });
 
 test("textMime өргөтгөлөөр төрөл сонгоно", () => {
@@ -47,6 +49,10 @@ test("looksOffice болон isTextFile файлын төрлийг ялгана
   assert.equal(isTextFile(file("a.md")), true);
   assert.equal(isTextFile(file("a.bin", "text/csv")), true);
   assert.equal(isTextFile(file("a.png", "image/png")), false);
+  assert.equal(isTextFile(file("terms.json", "application/json")), true);
+  assert.equal(isTextFile(file("a.xml", "application/xml")), true);
+  assert.equal(isTextFile(file("a.yaml", "application/x-yaml")), true);
+  assert.equal(isTextFile(file("a.svg", "image/svg+xml")), false);
   assert.equal(isTextFile(null), false);
 });
 
@@ -70,4 +76,11 @@ test("OPEN_LABEL: жагсаасан өргөтгөл бүрийг файл со
   );
   for (const ext of OPEN_LABEL.split(", "))
     assert.ok(accepted.has("." + ext), ext);
+});
+
+test("looksBinary: zip болон NUL байттай файлыг таньж, UTF-16 BOM-той бичвэрийг зөвшөөрнө", () => {
+  assert.equal(looksBinary(new Uint8Array([0x50, 0x4b, 0x03, 0x04, 1])), true);
+  assert.equal(looksBinary(new Uint8Array([0x61, 0x00, 0x62])), true);
+  assert.equal(looksBinary(new Uint8Array([0xff, 0xfe, 0x61, 0x00])), false);
+  assert.equal(looksBinary(new TextEncoder().encode("Сайн байна уу")), false);
 });

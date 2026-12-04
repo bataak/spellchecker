@@ -1,4 +1,3 @@
-import { escapeHtml } from "../core/htmlutil.ts";
 import { initDownloadHint } from "../ui/download.ts";
 import type { SaveChain } from "../ui/savechain.ts";
 import { restoredName } from "../core/filetypes.ts";
@@ -32,9 +31,12 @@ export interface FileIODeps {
     hash: string,
     text: string | null,
     handle?: FileSystemFileHandle | null,
+    fresh?: boolean,
   ) => Promise<OpenChoice>;
   readonly onLoaded: () => void;
-  readonly onSaved: (written: boolean) => void;
+  readonly onSaved: (written: boolean, slot?: string, text?: string) => void;
+  readonly slot?: () => string;
+  readonly ready?: () => boolean;
   readonly saveChain: SaveChain;
   readonly deliverText?: (text: string, fileName: string) => Promise<boolean>;
   readonly fileDirty?: () => boolean;
@@ -80,10 +82,12 @@ export function initFileIO(deps: FileIODeps): FileIOControl {
     project,
     pdf: deps.pdf,
     defaultExt: deps.defaultExt,
-    onSaved: (written) => {
+    onSaved: (written, slot, text) => {
       if (written) restamp();
-      deps.onSaved(written);
+      deps.onSaved(written, slot, text);
     },
+    slot: deps.slot ?? (() => ""),
+    ready: deps.ready ?? (() => true),
     deliverText: deps.deliverText ?? deliverText,
     button: deps.buttons.save,
   });
@@ -107,16 +111,20 @@ export function initFileIO(deps: FileIODeps): FileIOControl {
       current,
       dirty: deps.fileDirty ?? (() => false),
       reopen: (file, handle) => openAll([{ file, handle }]),
-      notify: (message) => status.hold(escapeHtml(message), 6000, false),
+      notify: (message) => status.hold(message, 6000, false),
       onReturn: deps.onReturn,
     });
 
   return {
     saveSource: (name, inProject) => save({ name, inProject }),
-    openText: (name, text) =>
-      openAll([
-        { file: new File([text], name, { type: "text/plain" }), handle: null },
-      ]),
+    openText: async (name, text) =>
+      void (await openAll([
+        {
+          file: new File([text], name, { type: "text/plain" }),
+          handle: null,
+          fresh: true,
+        },
+      ])),
     forgetFile() {
       current.handle = null;
       current.name = null;

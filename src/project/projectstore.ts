@@ -67,15 +67,22 @@ function viewOf(s: State): ProjectView {
 function createReaders(core: StoreCore) {
   let digestMemo: { id: number; version: number; value: string } | null = null;
 
-  async function projectDigest(): Promise<string | null> {
+  function projectDigest(): () => Promise<string | null> {
     const s = core.state();
-    if (!s || s.pending || !s.main) return null;
-    if (digestMemo?.id === s.id && digestMemo.version === s.version)
-      return digestMemo.value;
+    if (!s || s.pending || !s.main) return () => Promise.resolve(null);
     const { id, version } = s;
-    const value = await digestOf(s);
-    if (value !== null) digestMemo = { id, version, value };
-    return value;
+    const snap = {
+      main: s.main,
+      texts: new Map(s.texts),
+      binaries: new Map(s.binaries),
+    };
+    return async () => {
+      if (digestMemo?.id === id && digestMemo.version === version)
+        return digestMemo.value;
+      const value = await digestOf(snap);
+      if (value !== null) digestMemo = { id, version, value };
+      return value;
+    };
   }
 
   return {

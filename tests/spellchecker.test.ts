@@ -123,3 +123,13 @@ test("tokenize: салгасан токенуудын байрлал эх бич
     assert.equal(text.slice(index, index + word.length), word);
   }
 });
+
+test("tokenize: зэрэг ажиллах хоёр давталт бие биеийнхээ байрлалыг өөрчлөхгүй", () => {
+  const first = tokenize("one two three");
+  first.next();
+  assert.equal([...tokenize("x y z")].length, 3);
+  assert.deepEqual(
+    [...first].map((t) => t.word),
+    ["two", "three"],
+  );
+});

@@ -28,8 +28,10 @@ export function putFile(s: State, path: string, bytes: Uint8Array): void {
     const { text, crlf } = readText(bytes);
     noteEol(s, path, crlf);
     s.texts.set(path, text);
-    s.saved.set(path, text);
-    s.added.delete(path);
+    if (s.kind !== "git") {
+      s.saved.set(path, text);
+      s.added.delete(path);
+    }
   } else s.binaries.set(path, bytes);
   if (s.kind === "folder") s.fresh.add(path);
   for (const dir of parentDirs(path)) s.dirs.add(dir);
@@ -43,9 +45,28 @@ export function putDir(s: State, path: string): void {
   recountDirty(s);
 }
 
-export function moveEntries(s: State, from: string, target: string): void {
+function movedTexts(s: State, from: string, target: string): void {
+  if (s.kind !== "git") {
+    movedKeys(s.texts, from, target);
+    movedKeys(s.saved, from, target);
+    return;
+  }
+  const moved = [...s.texts.keys()].filter((path) => within(path, from));
   movedKeys(s.texts, from, target);
-  movedKeys(s.saved, from, target);
+  for (const path of moved) {
+    s.saved.delete(path);
+    s.added.add(movedPath(path, from, target) ?? path);
+  }
+}
+
+export function moveEntries(s: State, from: string, target: string): void {
+  const moved =
+    s.kind === "folder"
+      ? [...s.texts.keys(), ...s.binaries.keys()]
+          .filter((path) => within(path, from))
+          .map((path) => movedPath(path, from, target) ?? path)
+      : [];
+  movedTexts(s, from, target);
   s.crlf = new Set(
     [...s.crlf].map((path) => movedPath(path, from, target) ?? path),
   );
@@ -53,9 +74,10 @@ export function moveEntries(s: State, from: string, target: string): void {
   s.added = new Set(
     [...s.added].map((path) => movedPath(path, from, target) ?? path),
   );
-  s.fresh = new Set(
-    [...s.fresh].map((path) => movedPath(path, from, target) ?? path),
-  );
+  s.fresh = new Set([
+    ...[...s.fresh].map((path) => movedPath(path, from, target) ?? path),
+    ...moved,
+  ]);
   s.dirs = new Set(
     [...s.dirs].map((dir) => movedPath(dir, from, target) ?? dir),
   );
@@ -162,6 +184,10 @@ export function applyEdits(
   next.twin = meta.twin ?? false;
   next.uid = meta.uid ?? next.uid;
   next.persisted = pathRecord(edits);
+  const known = (path: string): boolean =>
+    next.texts.has(path) || next.binaries.has(path);
+  next.fresh = new Set((meta.fresh ?? []).filter(known));
+  next.unsynced = meta.unsynced ?? next.unsynced;
   next.active =
     meta.active && next.texts.has(meta.active) ? meta.active : next.main;
   recountDirty(next);

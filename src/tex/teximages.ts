@@ -3,6 +3,7 @@ import {
   INCLUDE_GRAPHICS,
   expandMacros,
   GRAPHIC_EXTS,
+  graphicsPaths,
   pathMacros,
   runtimePath,
 } from "./texproject.ts";
@@ -102,10 +103,15 @@ export function imageCandidates(path: string): string[] {
 async function resolveImage(
   path: string,
   dir: FileSystemDirectoryHandle | null,
+  searchDirs: readonly string[] = [],
 ): Promise<{ blob: Blob; path: string } | null> {
-  for (const candidate of imageCandidates(path)) {
-    const blob = await resolveFile(candidate, dir);
-    if (blob) return { blob, path: candidate };
+  for (const prefix of ["", ...searchDirs]) {
+    const base = normalizeTexPath(prefix + path);
+    if (UNSAFE_PATH.test(base)) continue;
+    for (const candidate of imageCandidates(base)) {
+      const blob = await resolveFile(candidate, dir);
+      if (blob) return { blob, path: candidate };
+    }
   }
   return null;
 }
@@ -200,7 +206,7 @@ export async function texImageFiles(text: string): Promise<TexImages> {
   const files: Record<string, Uint8Array> = {};
   const missing: string[] = [];
   for (const path of paths) {
-    const found = await resolveImage(path, dir);
+    const found = await resolveImage(path, dir, graphicsPaths(text));
     const file = found ? await encode(found.blob, found.path) : null;
     if (!file) {
       missing.push(path);
@@ -266,7 +272,7 @@ export async function texImageSources(text: string): Promise<TexImages> {
   const bytes = async (blob: Blob): Promise<Uint8Array> =>
     new Uint8Array(await blob.arrayBuffer());
   for (const path of paths) {
-    const found = await resolveImage(path, dir);
+    const found = await resolveImage(path, dir, graphicsPaths(text));
     if (
       found &&
       PDFLATEX_IMAGE.test(found.path) &&
@@ -323,7 +329,7 @@ export async function imageStamp(text: string): Promise<string | null> {
   const dir = await readableDir();
   const parts: string[] = [];
   for (const path of paths) {
-    const found = await resolveImage(path, dir);
+    const found = await resolveImage(path, dir, graphicsPaths(text));
     if (!found) return null;
     parts.push(blobStamp(found.path, found.blob));
   }

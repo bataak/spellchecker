@@ -3,7 +3,7 @@ import { place, watchLayout } from "../ui/overlay.ts";
 import { makeFindDrag, type Corner } from "./finddrag.ts";
 import {
   findAll,
-  matchAfter,
+  locate,
   matchAt,
   matchBefore,
   matchesIn,
@@ -417,11 +417,14 @@ function createFindCore(deps: FindBarDeps, parts: Parts) {
     if (reveal) revealMatch(deps, matches[current], bar);
     marks.soon();
   };
+  const locateAt = (from: number, known?: Match[]): void => {
+    const spec = { text: searched, query: query.value };
+    const flags = { whole: pressed(parts.word), exact: pressed(parts.exact) };
+    ({ matches, current } = locate({ ...spec, ...flags }, from, known));
+  };
   const search = (from: number, reveal = true): void => {
     searched = editor.value;
-    const { word, exact } = parts;
-    matches = findAll(searched, query.value, pressed(word), pressed(exact));
-    current = matchAfter(matches, from);
+    locateAt(from);
     paint(reveal);
   };
   const anchor = (): number => matches[current]?.from ?? editor.selectionStart;
@@ -446,10 +449,9 @@ function createFindCore(deps: FindBarDeps, parts: Parts) {
     step(forward: boolean): void {
       fresh();
       if (!matches.length) return;
-      if (!realign(forward))
-        current = forward
-          ? matchAfter(matches, anchor() + 1)
-          : matchBefore(matches, anchor());
+      if (realign(forward)) return paint(true);
+      if (forward) locateAt(anchor() + 1, matches);
+      else current = matchBefore(matches, anchor());
       paint(true);
     },
     replaceOne(): void {

@@ -64,6 +64,19 @@ test("docx: w:t-д xml:space шинж хэвээр нэмэгдэнэ", () => {
   );
 });
 
+test("docx: байгаа xml:space шинжийг давхардуулалгүй сольж бичнэ", () => {
+  const bytes = docx(
+    "<w:p><w:r><w:t xml:space='default'>New</w:t></w:r><w:r><w:t>York</w:t></w:r></w:p>",
+  );
+  const doc = openDocx(bytes);
+  const result = saveDocx(doc, [
+    { start: 0, end: doc.text.length, text: "New York" },
+  ]);
+  const xml = partOf(result, DOCX_PART);
+  assert.ok(!/xml:space=[^>]*xml:space/.test(xml), xml);
+  assert.equal(openDocx(result.bytes).text.replace(/\s+/g, " "), "New York");
+});
+
 test("odt: үгийн төгсгөлд нэмэхэд дараах таб хэвээр үлдэнэ", () => {
   const bytes = odt("<text:p>Нэг<text:tab/>хоёр</text:p>");
   const result = replaceWord(openOdf(bytes), saveOdf, "Нэг", "Нэгэн");
@@ -241,4 +254,105 @@ test("CDATA дотор энгийн бичвэрийн entity тайлагдах
     "<w:p><w:r><w:t><![CDATA[а&#13;б\r\nв]]></w:t></w:r></w:p>",
   );
   assert.equal(openDocx(bytes).text, "а&#13;б\nв");
+});
+
+test("pptx: слайдыг presentation.xml-ийн дарааллаар уншина", () => {
+  const slide = (text: string) =>
+    strToU8(
+      `<p:sld><p:txBody><a:p><a:r><a:t>${text}</a:t></a:r></a:p></p:txBody></p:sld>`,
+    );
+  const bytes = zipSync({
+    "ppt/presentation.xml": strToU8(
+      '<p:presentation><p:sldIdLst><p:sldId id="256" r:id="rId2"/><p:sldId id="257" r:id="rId1"/></p:sldIdLst></p:presentation>',
+    ),
+    "ppt/_rels/presentation.xml.rels": strToU8(
+      '<Relationships><Relationship Id="rId1" Target="slides/slide1.xml"/><Relationship Id="rId2" Target="slides/slide2.xml"/></Relationships>',
+    ),
+    "ppt/slides/slide1.xml": slide("Introduction"),
+    "ppt/slides/slide2.xml": slide("Results"),
+  });
+  const text = openPptx(bytes).text;
+  assert.ok(text.indexOf("Results") < text.indexOf("Introduction"), text);
+});
+
+test("odt: хос таг бүхий таб, мөр шилжилт, зайг уншина", () => {
+  const doc = openOdf(
+    odt(
+      '<text:p>Column<text:tab></text:tab>Price<text:line-break></text:line-break>Next<text:s text:c="3"></text:s>Item</text:p>',
+    ),
+  );
+  assert.equal(doc.text, "Column\tPrice\nNext   Item");
+  const result = replaceWord(doc, saveOdf, "Item", "Items");
+  assert.equal(openOdf(result.bytes).text, "Column\tPrice\nNext   Items");
+});
+
+test("docx: UTF-16 XML-ийг уншиж, засварыг UTF-16-аар хадгална", async () => {
+  const { encodeXml } = await import("../src/office/xmltext.ts");
+  const xml =
+    '<?xml version="1.0" encoding="UTF-16"?><w:document><w:body><w:p><w:r><w:t>Монгол</w:t></w:r></w:p></w:body></w:document>';
+  const bom = new Uint8Array([0xff, 0xfe]);
+  const bytes = zipSync({ [DOCX_PART]: encodeXml(xml, bom) });
+  const doc = openDocx(bytes);
+  assert.equal(doc.text, "Монгол");
+  const result = replaceWord(doc, saveDocx, "Монгол", "Монголын");
+  const part = unzipSync(result.bytes)[DOCX_PART]!;
+  assert.deepEqual([...part.subarray(0, 2)], [0xff, 0xfe]);
+  assert.equal(openDocx(result.bytes).text, "Монголын");
+});
+
+const W_NS = "http://schemas.openxmlformats.org/wordprocessingml/2006/main";
+
+test("docx: өөр prefix-тэй ижил namespace-ийг уншиж, тэр prefix-ээр засна", () => {
+  const bytes = zipSync({
+    [DOCX_PART]: strToU8(
+      `<x:document xmlns:x="${W_NS}"><x:body><x:p><x:r><x:t>Quarterly</x:t></x:r><x:r><x:tab/><x:t>report.</x:t></x:r></x:p></x:body></x:document>`,
+    ),
+  });
+  const doc = openDocx(bytes);
+  assert.equal(doc.text, "Quarterly\treport.");
+  const result = replaceWord(doc, saveDocx, "report.", "reports.");
+  const xml = partOf(result, DOCX_PART);
+  assert.ok(!xml.includes("<w:"), xml);
+  assert.equal(openDocx(result.bytes).text, "Quarterly\treports.");
+});
+
+test("docx: дотроо w prefix-ийг өөр namespace-д холбосон хэсгийг текст гэж уншихгүй", () => {
+  const bytes = zipSync({
+    [DOCX_PART]: strToU8(
+      `<w:document xmlns:w="${W_NS}"><w:body><w:p><w:r><w:t>Actual</w:t></w:r>` +
+        `<v:meta xmlns:v="urn:vendor" xmlns:w="urn:vendor:w"><w:r><w:t>Metadata</w:t></w:r></v:meta>` +
+        `<w:r><w:t>Last</w:t></w:r></w:p></w:body></w:document>`,
+    ),
+  });
+  assert.equal(openDocx(bytes).text, "ActualLast");
+});
+
+test("odt: өөр prefix-тэй text namespace-ийг уншина", () => {
+  const ns = "urn:oasis:names:tc:opendocument:xmlns:text:1.0";
+  const bytes = zipSync({
+    mimetype: strToU8("application/vnd.oasis.opendocument.text"),
+    [ODF_PART]: strToU8(
+      `<office:text xmlns:tx="${ns}"><tx:p>Монгол.</tx:p></office:text>`,
+    ),
+  });
+  assert.equal(openOdf(bytes).text, "Монгол.");
+});
+
+test("odt: холбоосын хоёр талын үгийг засахад холбоосын текст хэвээр", () => {
+  const doc = openOdf(
+    odt(
+      '<text:p>speling <text:a xlink:href="https://x">Support</text:a> speling</text:p>',
+    ),
+  );
+  const edits = syncEdits(
+    doc.text,
+    [],
+    doc.text,
+    doc.text.replaceAll("speling", "spelling"),
+  );
+  assert.ok(edits);
+  const result = saveOdf(doc, edits);
+  const xml = partOf(result, ODF_PART);
+  assert.match(xml, /<text:a xlink:href="https:\/\/x">Support<\/text:a>/);
+  assert.equal(openOdf(result.bytes).text, "spelling Support spelling");
 });

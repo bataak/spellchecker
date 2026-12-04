@@ -33,3 +33,34 @@ test("зургийн store-ууд бие биеэсээ тусдаа төлөв�
   assert.equal(first.blob("a.png"), null);
   assert.equal(heard, 3);
 });
+
+test("баримт бүрийн зураг тусдаа, хуучин слотгүй зураг бүгдэд харагдана", () => {
+  let scope = "A";
+  const store = createImageStore(() => scope);
+  const saved: string[] = [];
+  store.persistTo((key) => saved.push(key));
+  const a = new Blob(["a"], { type: "image/png" });
+  const legacy = new Blob(["old"], { type: "image/png" });
+  store.restore([["old.png", legacy]]);
+  store.put("logo.png", a);
+  assert.deepEqual(saved, ["A\u0000logo.png"]);
+  assert.equal(store.blob("logo.png"), a);
+  scope = "B";
+  assert.equal(store.blob("logo.png"), null);
+  assert.equal(store.blob("old.png"), legacy);
+  assert.equal(store.freePath("logo.png", a), "logo.png");
+});
+
+test("ижил хэмжээ, огноотой өөр зургийг дарж бичихгүй", () => {
+  const store = createImageStore();
+  const first = new File(["aa"], "p.png", {
+    type: "image/png",
+    lastModified: 1,
+  });
+  const second = new File(["bb"], "p.png", {
+    type: "image/png",
+    lastModified: 1,
+  });
+  store.put("p.png", first);
+  assert.equal(store.freePath("p.png", second), "p-2.png");
+});

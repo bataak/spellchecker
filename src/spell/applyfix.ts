@@ -1,3 +1,4 @@
+import { tokenize } from "./spellchecker.ts";
 import { casePattern, type CasePattern } from "./caseform.ts";
 import { inRanges } from "./codeskip.ts";
 import { mergeRanges, type SkipRange } from "./skipranges.ts";
@@ -21,14 +22,47 @@ export interface PendingFix {
   readonly start: number;
 }
 
+function unmarked(
+  text: string,
+  word: string,
+  marked: readonly Token[] | undefined,
+  keep: number | null,
+): SkipRange[] {
+  if (!marked) return [];
+  const lower = word.toLowerCase();
+  const starts = new Set(marked.map((token) => token.start));
+  const out: SkipRange[] = [];
+  for (const { word: seen, index } of tokenize(text))
+    if (seen.toLowerCase() === lower && index !== keep && !starts.has(index))
+      out.push({ start: index, end: index + seen.length });
+  return out;
+}
+
+function replaceSpan(
+  text: string,
+  token: Token,
+  replacement: string,
+): Replaced | null {
+  if (text.slice(token.start, token.end) !== token.word) return null;
+  const next = text.slice(0, token.start) + replacement + text.slice(token.end);
+  return next === text
+    ? null
+    : { text: next, caret: token.start + replacement.length };
+}
+
 export function planSuggestion(
   text: string,
   token: Token,
   replacement: string,
   base: SkipRange[],
   fences: SkipRange[],
+  marked?: readonly Token[],
 ): Replaced | null {
-  const skip = mergeRanges([...base, ...fences]);
+  const skip = mergeRanges([
+    ...base,
+    ...fences,
+    ...unmarked(text, token.word, marked, token.start),
+  ]);
 
   const dashFix = dashNormalizeApply(text, token, replacement, skip);
   if (dashFix) return dashFix;
@@ -56,7 +90,8 @@ export function planSuggestion(
     onlyAt,
     inFence ? base : skip,
   );
-  return next.text === text ? null : next;
+  if (next.text !== text) return next;
+  return replaceSpan(text, token, replacement);
 }
 
 export function pendingFixFor(text: string, token: Token): PendingFix {
@@ -101,6 +136,7 @@ export function propagateFix(
   fix: PendingFix,
   word: string,
   skip: SkipRange[],
+  marked?: readonly Token[],
 ): Replaced | null {
   const next = replaceAllWord(
     text,
@@ -109,7 +145,7 @@ export function propagateFix(
     pos,
     fix.originalPattern || "lower",
     null,
-    skip,
+    mergeRanges([...skip, ...unmarked(text, fix.original, marked, null)]),
   );
   return next.text === text ? null : next;
 }

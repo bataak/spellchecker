@@ -131,6 +131,8 @@ function session() {
   const area = document.querySelector<HTMLTextAreaElement>("#ed")!;
   const holds: string[] = [];
   const office = createOfficeSession({
+    slot: () => "file-a",
+    markSaved: () => undefined,
     editor: { el: area, settle: async () => undefined } as never,
     status: {
       set: () => undefined,

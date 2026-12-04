@@ -80,3 +80,20 @@ test("өргөтгөлгүй замд зургийн өргөтгөлүүдий�
     "img.v2/a.SVG",
   ]);
 });
+
+test("graphicspath-ийн хавтсаас зургийг олно", async () => {
+  const { local, texImageFiles } = await import("../src/tex/teximages.ts");
+  local.set(
+    "figures/sample.png",
+    new Blob([new Uint8Array([1, 2, 3])], { type: "image/png" }),
+  );
+  try {
+    const images = await texImageFiles(
+      "\\graphicspath{{figures/}}\n\\includegraphics{sample.png}\n",
+    );
+    assert.deepEqual(images.missing, []);
+    assert.equal(Object.keys(images.files).length, 1);
+  } finally {
+    local.delete("figures/sample.png");
+  }
+});

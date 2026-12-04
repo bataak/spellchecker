@@ -94,7 +94,10 @@ export function createFileWiring(deps: FileWiringDeps): FileWiring {
       deps.undo().reset();
       deps.mdBar().markSaved();
     },
-    onSaved: (written) => deps.mdBar().markSaved(written),
+    slot: () => deps.mdBar().slot(),
+    ready: () => deps.mdBar().draftReady(),
+    onSaved: (written, slot, text) =>
+      deps.mdBar().markSaved(written, slot, text),
   });
 
   const slots = initSlotSwitch({

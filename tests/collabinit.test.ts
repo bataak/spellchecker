@@ -220,3 +220,39 @@ test("богино урилгын холбоосоор орж ирэхэд нэ�
   assert.equal(await owner.session.end(false), true);
   await owner.session.stop(true);
 });
+
+test("хоёр таб дараалан хуваалцахад өрөө бүр бүртгэлд үлдэнэ", async () => {
+  const { KEYS, readJson } = await import("../src/core/store.ts");
+  const slots = (): string[] =>
+    ((readJson(KEYS.collabRooms) ?? []) as { slot: string }[]).map(
+      (room) => room.slot,
+    );
+  for (const id of ["e", "f"]) {
+    const button = document.createElement("button");
+    button.id = id;
+    const editor = document.createElement("textarea");
+    editor.id = "e" + id;
+    document.body.append(button, editor);
+  }
+  const first = device("e", fileSlot("e"));
+  const second = device("f", fileSlot("f"));
+  first.collab.start();
+  second.collab.start();
+  for (const tab of [first, second]) {
+    tab.editor.value = "Бичвэр";
+    tab.button.click();
+    dialogButton("Урилга өгөх").click();
+    await until(() => slots().includes(tab === first ? "e" : "f"), "room");
+    await until(() => !!document.querySelector(".collab-link"), "invite link");
+    dialogButton("Хаах").click();
+    for (const dialog of document.querySelectorAll("dialog")) dialog.remove();
+  }
+  assert.ok(slots().includes("e") && slots().includes("f"), String(slots()));
+  first.collab.forget(fileSlot("e"));
+  second.collab.forget(fileSlot("f"));
+  await until(
+    () => !slots().includes("e") && !slots().includes("f"),
+    "rooms cleared",
+  );
+  await new Promise((resolve) => nativeTimeout(resolve, 200));
+});

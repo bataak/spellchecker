@@ -67,7 +67,8 @@ function inlineNode(n: Inline): string {
       );
     default:
       if (!safeHref(n.url)) return inline(n.children);
-      if (n.auto) return "\\url{" + escapeUrl(n.url) + "}";
+      if (n.auto && !n.url.startsWith("mailto:"))
+        return "\\url{" + escapeUrl(n.url) + "}";
       return "\\href{" + escapeUrl(n.url) + "}{" + inline(n.children) + "}";
   }
 }

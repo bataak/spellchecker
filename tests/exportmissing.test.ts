@@ -13,3 +13,17 @@ test("missingImages: өгөгдөлгүй дотоод зургийг давха
   assert.deepEqual(missingImages(text), ["b.jpg"]);
   clearImages();
 });
+
+test("verbatim доторх \\includegraphics жишээг PDF-д хэвээр үлдээнэ", async () => {
+  const { rewritePdfImages } = await import("../src/export/exportformats.ts");
+  const code =
+    "\\begin{verbatim}\nа\n\\includegraphics[width=1cm]{logo.png}\nб\n\\end{verbatim}\n";
+  assert.equal(rewritePdfImages(code, new Map()), code);
+  assert.equal(
+    rewritePdfImages(
+      "\\includegraphics[w]{x.png}",
+      new Map([["x.png", "image1.png"]]),
+    ),
+    "\\includegraphics[w]{image1.png}",
+  );
+});

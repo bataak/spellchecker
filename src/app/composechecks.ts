@@ -175,7 +175,10 @@ export function composeEditing(app: Scope<EditingReads, EditingGives>): void {
     editor: els.editor,
     host: els.editorWrap,
     tools: () => els.editorWrap.querySelector<HTMLElement>(".editor-tools"),
-    rangeRects: app.backdrop.rangeRects,
+    rangeRects: (start, end) => {
+      app.view.syncScroll();
+      return app.backdrop.rangeRects(start, end);
+    },
     offsetAtY: app.backdrop.offsetAtY,
     onRender: app.backdrop.onRender,
     commit: (text, caret) => void app.loop.commit(text, caret),

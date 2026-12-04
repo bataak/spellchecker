@@ -18,6 +18,7 @@ test("талбарын хэш англи нэрээр бичигдэж, буца
     { kind: "project", path: null },
     { kind: "project", path: "бүлэг/оршил.tex" },
     { kind: "file", name: "тайлан 1.md" },
+    { kind: "file", name: "notes.txt", nth: 2 },
   ] as const)
     assert.deepEqual(parseSlotHash(slotHash(target)), target);
   assert.equal(slotHash({ kind: "template", id: "plain2" }), "#plain2");
@@ -43,6 +44,9 @@ test("танихгүй эсвэл аюултай талбарын хэшийг �
     "#project/a//b",
     "#project/%E0%A4%A",
     "#file/a/b.md",
+    "#file/a.md/0",
+    "#file/a.md/2/3",
+    "#file/a%2Fb.md",
     "#file/",
     "#j=abc.def",
     "#text=abc",

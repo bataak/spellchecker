@@ -68,6 +68,7 @@ export function renderTree(
   tree.replaceChildren(...rows);
   const first =
     rows.find((row) => row.dataset.path === focusPath) ??
+    rows.find((row) => focusPath && row.dataset.path === state.selected) ??
     rows.find((row) => row.classList.contains("is-active")) ??
     rows[0];
   if (first) first.tabIndex = 0;

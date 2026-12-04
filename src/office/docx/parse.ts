@@ -158,6 +158,13 @@ function closeParagraph(p: PartState, tag: TagInfo): void {
   p.pending = null;
 }
 
+function wrapFor(p: PartState, tag: TagInfo): string {
+  const raw = p.xml.slice(tag.start + 1, tag.attrStart);
+  const colon = raw.indexOf(":");
+  const local = p.vocab.text.slice(p.vocab.text.indexOf(":") + 1);
+  return colon < 0 ? local : raw.slice(0, colon + 1) + local;
+}
+
 function openTextNode(p: PartState, tag: TagInfo): void {
   const preserve =
     !p.vocab.spaceAttr || readAttr(p.xml, tag, "xml:space") === "preserve";
@@ -169,7 +176,7 @@ function openTextNode(p: PartState, tag: TagInfo): void {
     contentEnd: tag.end,
     selfClosing: tag.kind === "self",
     glyph: false,
-    wrap: p.vocab.text,
+    wrap: wrapFor(p, tag),
     attrs: p.xml.slice(tag.attrStart, attrEnd),
     preserve,
     runProps: p.runProps,
@@ -198,7 +205,7 @@ function pushGlyph(p: PartState, tag: TagInfo, char: string): void {
     contentEnd: tag.end,
     selfClosing: true,
     glyph: true,
-    wrap: p.vocab.text,
+    wrap: wrapFor(p, tag),
     attrs: "",
     preserve: false,
     runProps: p.runProps,

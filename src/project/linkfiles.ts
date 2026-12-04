@@ -79,11 +79,8 @@ export function locateFile(
   text: string,
   textOf: (path: string) => string | null,
 ): string | null {
-  const matches = files.filter((path) => named(path, name));
   return (
-    matches.find((path) => textOf(path) === text) ??
-    matches.sort((a, b) => a.split("/").length - b.split("/").length)[0] ??
-    null
+    files.find((path) => named(path, name) && textOf(path) === text) ?? null
   );
 }
 

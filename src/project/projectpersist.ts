@@ -1,5 +1,5 @@
 import { ownValue, pathRecord } from "../core/pathrecord.ts";
-import { dbGet, dbPut } from "./projectdb.ts";
+import { dbGet, dbPut, dbUpdate } from "./projectdb.ts";
 import {
   editsOf,
   metaOf,
@@ -30,11 +30,14 @@ interface Merged {
   readonly edits: Record<string, string>;
 }
 
-async function mergedEdits(s: State): Promise<Merged> {
+function mergedEdits(
+  s: State,
+  stored: Meta | undefined,
+  saved: Record<string, string> | undefined,
+): Merged {
   const mine = editsOf(s);
-  const stored = await storedMeta();
   if (stored?.uid !== s.uid) return { mine, edits: mine };
-  const out = pathRecord(await storedEdits());
+  const out = pathRecord(saved ?? {});
   for (const path of new Set([
     ...Object.keys(mine),
     ...Object.keys(s.persisted),
@@ -62,14 +65,23 @@ export function createPersist(current: () => State | null): Persist {
     const run = async (): Promise<void> => {
       const s = current();
       if (!s) return;
-      const { mine, edits } = await mergedEdits(s);
-      if (current() !== s) return;
-      const entries: Record<string, unknown> = {
-        [META_KEY]: metaOf(s),
-        [EDITS_KEY]: edits,
-      };
-      if (withFiles && s.kind !== "dir") entries[FILES_KEY] = savedFilesOf(s);
-      if (await dbPut(entries)) s.persisted = mine;
+      let mine: Record<string, string> | null = null;
+      const done = await dbUpdate([META_KEY, EDITS_KEY], ([meta, saved]) => {
+        if (current() !== s) return null;
+        const merged = mergedEdits(
+          s,
+          meta as Meta | undefined,
+          saved as Record<string, string> | undefined,
+        );
+        mine = merged.mine;
+        const entries: Record<string, unknown> = {
+          [META_KEY]: metaOf(s),
+          [EDITS_KEY]: merged.edits,
+        };
+        if (withFiles && s.kind !== "dir") entries[FILES_KEY] = savedFilesOf(s);
+        return entries;
+      });
+      if (done && mine) s.persisted = mine;
     };
     writing = writing.then(run, run);
     return writing;

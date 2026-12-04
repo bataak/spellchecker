@@ -38,8 +38,16 @@ export interface SpellSession {
   plainFences(text: string, word: string): SkipRange[];
 }
 
+function markSpan(bad: Token[], span: Token): boolean {
+  if (isIgnored(span.word)) return true;
+  const last = bad[bad.length - 1];
+  if (last && last.end > span.start) return false;
+  bad.push(span);
+  return true;
+}
+
 export function createSpellSession(deps: SpellSessionDeps): SpellSession {
-  const cache = new Map<string, boolean>();
+  let cache = new Map<string, boolean>();
   const isCorrect = (word: string): boolean => cache.get(word) ?? true;
 
   const skipFor = (text: string): SkipRange[] => {
@@ -52,7 +60,9 @@ export function createSpellSession(deps: SpellSessionDeps): SpellSession {
   };
 
   return {
-    clear: () => cache.clear(),
+    clear: () => {
+      cache = new Map();
+    },
 
     async ensureChecked(text, tokens = tokenize(text)) {
       const need = new Set<string>();
@@ -66,6 +76,7 @@ export function createSpellSession(deps: SpellSessionDeps): SpellSession {
         prev = token;
       }
       if (!need.size) return;
+      const target = cache;
       const words = [...need];
       const notify = words.length > CHECK_NOTICE_MIN;
       if (notify) await deps.progress("Алдааг шалгаж байна… 0%", true);
@@ -79,15 +90,16 @@ export function createSpellSession(deps: SpellSessionDeps): SpellSession {
           await deps.progress("Алдааг шалгаж байна… " + pct + "%", false);
         },
       );
-      for (const [word, correct] of results) cache.set(word, correct);
+      for (const [word, correct] of results) target.set(word, correct);
     },
 
     async correctNow(word) {
-      const known = cache.get(word);
+      const target = cache;
+      const known = target.get(word);
       if (known !== undefined) return known;
       const checkResults = await deps.checker.checkWords([word]);
       const correct = checkResults[word] === true;
-      cache.set(word, correct);
+      target.set(word, correct);
       return correct;
     },
 
@@ -119,15 +131,7 @@ export function createSpellSession(deps: SpellSessionDeps): SpellSession {
         if (!checkable(word) || isCorrect(joined ?? word) || isIgnored(word))
           continue;
         const span = dashSpan(text, { word, start: index });
-        const last = bad[bad.length - 1];
-        if (
-          span &&
-          !isIgnored(span.word) &&
-          (!last || last.end <= span.start)
-        ) {
-          bad.push(span);
-          continue;
-        }
+        if (span && markSpan(bad, span)) continue;
         bad.push({ word, start: index, end: index + word.length, joined });
       }
       return { bad, total };

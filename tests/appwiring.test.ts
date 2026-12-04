@@ -362,3 +362,13 @@ test("status: shown нь дэлгэцэд харагдаж буй мөрийг �
   status.set(trustedHtml("c"), false);
   assert.equal(status.shown(), "<b>b</b>");
 });
+
+test("openPolicy: холбоосоос нээсэн ижил нэртэй өөр бичвэрийг шинэ файлд нээнэ", async () => {
+  globals.document = { querySelector: () => null };
+  const policy = createOpenPolicy({
+    slots: () => slots({ found: null, named: "file-1" }),
+    hold: () => assert.fail("hold"),
+    ask: async () => assert.fail("ask"),
+  });
+  assert.equal(await policy("notes.txt", "h", "Visitor", null, true), "new");
+});

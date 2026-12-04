@@ -110,17 +110,34 @@ function readMath(lines: readonly string[], i: number): Read | null {
   return MATH_RE.test(lines[i]!.trimEnd()) ? displayMath(lines, i) : null;
 }
 
-function readTable(lines: readonly string[], start: number): Read | null {
+function tableStart(lines: readonly string[], start: number): boolean {
   const line = lines[start]!.trimEnd();
-  if (!line.includes("|") || !isDivider(lines[start + 1])) return null;
-  const header = splitCells(line);
+  if (!line.includes("|") || !isDivider(lines[start + 1])) return false;
+  return splitCells(lines[start + 1]!).length === splitCells(line).length;
+}
+
+function leavesTable(line: string): boolean {
+  const text = line.trimEnd();
+  return (
+    !text.trim() ||
+    !text.includes("|") ||
+    HEADING_RE.test(text) ||
+    QUOTE_RE.test(text) ||
+    BULLET_RE.test(text) ||
+    ORDERED_RE.test(text) ||
+    FENCE_RE.test(text)
+  );
+}
+
+function readTable(lines: readonly string[], start: number): Read | null {
+  if (!tableStart(lines, start)) return null;
+  const header = splitCells(lines[start]!.trimEnd());
   const dividers = splitCells(lines[start + 1]!);
-  if (dividers.length !== header.length) return null;
   const align = dividers.map(alignOf);
   const rule = dividers.map((cell) => cell.replace(/[^-]/g, "").length);
   const rows: Inline[][][] = [header.map(parseInline)];
   let i = start + 2;
-  while (i < lines.length && lines[i]!.includes("|")) {
+  while (i < lines.length && !leavesTable(lines[i]!)) {
     rows.push(splitCells(lines[i]!).map(parseInline));
     i += 1;
   }
@@ -234,6 +251,7 @@ function endsParagraph(
     QUOTE_RE.test(line) ||
     FENCE_RE.test(line) ||
     (i > start && MATH_RE.test(line) && displayMath(lines, i) !== null) ||
+    (i > start && tableStart(lines, i)) ||
     (DIV_OPEN.test(line) && divEnd(lines, i) >= 0)
   );
 }

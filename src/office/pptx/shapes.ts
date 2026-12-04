@@ -61,7 +61,12 @@ const BULLET_FONT = '<a:buFont typeface="' + FONT + '"/>';
 function linePPr(line: DeckLine, start: number): string {
   if (line.kind === "para")
     return '<a:pPr marL="0" indent="0">' + SPACE_AFTER + "<a:buNone/></a:pPr>";
-  const indent = ' marL="457200" indent="-457200"';
+  const depth = line.depth ?? 0;
+  const indent =
+    (depth ? ' lvl="' + String(depth) + '"' : "") +
+    ' marL="' +
+    String(457200 * (depth + 1)) +
+    '" indent="-457200"';
   if (line.kind === "bullet")
     return (
       "<a:pPr" +
