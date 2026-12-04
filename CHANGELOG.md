@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.134.2](https://github.com/bataak/spellchecker/compare/v1.134.1...v1.134.2) (2026-12-04)
+
+
+### Bug Fixes
+
+* **mdbar:** keep math blocks, quoted code and nested quotes intact ([#382](https://github.com/bataak/spellchecker/issues/382)-[#386](https://github.com/bataak/spellchecker/issues/386)) ([fba7cfb](https://github.com/bataak/spellchecker/commit/fba7cfbdb4cfd7743be470f2003c960cb629b752))
+
 ## [1.134.1](https://github.com/bataak/spellchecker/compare/v1.134.0...v1.134.1) (2026-12-02)
 
 
