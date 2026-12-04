@@ -52,6 +52,7 @@ export interface DeckDoc {
   readonly title: readonly IrRun[] | null;
   readonly subtitle: readonly (readonly IrRun[])[];
   readonly slides: readonly DeckSlide[];
+  readonly coverNotes: readonly DeckLine[];
 }
 
 function runs(children: readonly Inline[]): IrRun[] {
@@ -255,6 +256,7 @@ export function deckDoc(deck: Deck): DeckDoc {
   return {
     title: deck.title === null ? null : runs(deck.title),
     subtitle: [...deck.subtitle.map(runs), ...meta],
+    coverNotes: lines(deck.coverNotes),
     slides: deck.slides.map((slide) => ({
       title: slide.title === null ? null : runs(slide.title),
       lines: lines(slide.blocks),

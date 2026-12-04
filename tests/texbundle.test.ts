@@ -152,3 +152,21 @@ test("LaTeX экспорт: сонговол тэмдэглэлийг хоёр �
     /show notes on second screen/,
   );
 });
+
+test("LaTeX экспорт нүүр болон бүлгийн эхний слайдын тэмдэглэлийг хадгална", async () => {
+  const { FORMATS, hasNotes } = await import("../src/export/exportformats.ts");
+  const md =
+    "---\ntitle: Илтгэл\n---\n\n::: notes\nНээлтийн үг\n:::\n\n# Аргачлал\n\n::: notes\nБүлгийн тайлбар\n:::\n";
+  assert.equal(hasNotes(md, "slides"), true);
+  const tex = FORMATS.find((format) => format.id === "tex")!;
+  const built = String(
+    await tex.build(md, "slides", { toc: false, notesScreen: true }),
+  );
+  assert.match(built, /show notes on second screen/);
+  const frames = [
+    ...built.matchAll(/\\begin\{frame\}([\s\S]*?)\\end\{frame\}/g),
+  ];
+  assert.equal(frames.length, 2);
+  assert.match(frames[0]![1]!, /\\titlepage\s*\\note\{Нээлтийн үг\}/);
+  assert.match(frames[1]![1]!, /\\sectionpage\s*\\note\{Бүлгийн тайлбар\}/);
+});

@@ -22,6 +22,7 @@ export interface DeckMeta {
 export interface Deck {
   readonly title: Inline[] | null;
   readonly subtitle: Inline[][];
+  readonly coverNotes: Block[];
   readonly meta: DeckMeta;
   readonly slides: Slide[];
 }
@@ -32,6 +33,7 @@ function isNotes(block: Block): boolean {
 
 interface DeckBuilder {
   readonly hasMeta: boolean;
+  readonly coverNotes: Block[];
   title: Inline[] | null;
   readonly subtitle: Inline[][];
   readonly slides: Slide[];
@@ -78,7 +80,9 @@ function placeBlock(d: DeckBuilder, b: Block): void {
     return;
   }
   if (b.type === "div" && isNotes(b)) {
-    d.current?.notes.push(...b.children);
+    const slide = d.current ?? d.slides.at(-1);
+    if (slide) slide.notes.push(...b.children);
+    else if (d.title !== null) d.coverNotes.push(...b.children);
     return;
   }
   if (b.type === "paragraph" && isSubtitle(d, b)) {
@@ -98,6 +102,7 @@ export function splitSlides(blocks: readonly Block[]): Deck {
     title: metaTitle === undefined ? null : parseInline(metaTitle),
     subtitle: metaSubtitle === undefined ? [] : [parseInline(metaSubtitle)],
     slides: [],
+    coverNotes: [],
     current: null,
   };
   for (const b of fitBlanks(hasMeta ? blocks.slice(1) : blocks))
@@ -107,5 +112,11 @@ export function splitSlides(blocks: readonly Block[]): Deck {
     institute: metaValue(head, "institute"),
     date: metaValue(head, "date"),
   };
-  return { title: d.title, subtitle: d.subtitle, meta, slides: d.slides };
+  return {
+    title: d.title,
+    subtitle: d.subtitle,
+    meta,
+    coverNotes: d.coverNotes,
+    slides: d.slides,
+  };
 }

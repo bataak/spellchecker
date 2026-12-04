@@ -225,8 +225,11 @@ function contentSlide(
 
 function deckSlides(doc: DeckDoc, media: Media): BuiltSlide[] {
   return mapDeck<BuiltSlide>(doc, {
-    cover: (title) => coverSlide(doc, title),
-    section: (slide) => sectionSlide(slide.title ?? []),
+    cover: (title) => ({ ...coverSlide(doc, title), notes: doc.coverNotes }),
+    section: (slide) => ({
+      ...sectionSlide(slide.title ?? []),
+      notes: slide.notes,
+    }),
     content: (slide) => ({
       ...contentSlide(slide.title, slide.parts, media),
       notes: slide.notes,

@@ -24,12 +24,24 @@ function hasOverlay(blocks: readonly Block[]): boolean {
   });
 }
 
+function speakerNotes(notes: readonly Block[]): string {
+  return notes.length
+    ? "\n\\note{" +
+        noteBlocks(notes)
+          .map((b) => block(b, BEAMER_BLOCK))
+          .join("\n\n") +
+        "}"
+    : "";
+}
+
 function frame(slide: Slide): string {
   if (slide.section)
     return (
       "\\section{" +
       oneLine(slide.title ?? []) +
-      "}\n\\begin{frame}\n\\sectionpage\n\\end{frame}"
+      "}\n\\begin{frame}\n\\sectionpage" +
+      speakerNotes(slide.notes) +
+      "\n\\end{frame}"
     );
   const fragile = hasVerbatim(slide.blocks)
     ? hasOverlay(slide.blocks)
@@ -44,20 +56,13 @@ function frame(slide: Slide): string {
     )
     .filter((text) => text !== "")
     .join("\n\n");
-  const notes = slide.notes.length
-    ? "\n\\note{" +
-      noteBlocks(slide.notes)
-        .map((b) => block(b, BEAMER_BLOCK))
-        .join("\n\n") +
-      "}"
-    : "";
   return (
     "\\begin{frame}" +
     fragile +
     (slide.title === null ? "" : "{" + oneLine(slide.title) + "}") +
     "\n" +
     body +
-    notes +
+    speakerNotes(slide.notes) +
     "\n\\end{frame}"
   );
 }
@@ -89,7 +94,11 @@ export function toBeamer(
   }
   parts.push("\\begin{document}\n");
   if (deck.title !== null)
-    parts.push("\\begin{frame}\n\\titlepage\n\\end{frame}\n");
+    parts.push(
+      "\\begin{frame}\n\\titlepage" +
+        speakerNotes(deck.coverNotes) +
+        "\n\\end{frame}\n",
+    );
   for (const slide of deck.slides) parts.push(frame(slide) + "\n");
   parts.push("\\end{document}\n");
   if (preamble === BEAMER_PREAMBLE)
