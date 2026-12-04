@@ -110,6 +110,30 @@ export async function readEntry(
   }
 }
 
+export async function entryExists(
+  root: FileSystemDirectoryHandle,
+  path: string,
+): Promise<boolean> {
+  let dir: FileSystemDirectoryHandle;
+  try {
+    dir = await dirHandleFor(root, dirName(path), false);
+  } catch {
+    return false;
+  }
+  for (const probe of [
+    () => dir.getFileHandle(baseName(path)),
+    () => dir.getDirectoryHandle(baseName(path)),
+  ]) {
+    try {
+      await probe();
+      return true;
+    } catch (error) {
+      if (!(error instanceof DOMException)) throw error;
+    }
+  }
+  return false;
+}
+
 export async function removeEntry(
   root: FileSystemDirectoryHandle,
   path: string,
@@ -170,10 +194,6 @@ export async function moveEntry(
   for (const [path, data] of files) {
     const next = movedPath(path, from, target);
     if (next === null) continue;
-    if (typeof data !== "string") {
-      await writeEntry(root, next, data);
-      continue;
-    }
     const bytes = await readEntry(root, movedPath(path, from, source) ?? path);
     await writeEntry(root, next, bytes ?? data);
   }

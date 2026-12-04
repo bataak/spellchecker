@@ -3,9 +3,15 @@ import {
   isEditablePath,
   isLatexDocument,
   isTexSource,
+  sameOnDisk,
   within,
 } from "../tex/texproject.ts";
-import { dirHandleFor, removeEntry, writeEntry } from "./projectdisk.ts";
+import {
+  dirHandleFor,
+  entryExists,
+  removeEntry,
+  writeEntry,
+} from "./projectdisk.ts";
 import { dropEntries, moveEntries, putDir, putFile } from "./projectedit.ts";
 import { ProjectError } from "../core/projecterror.ts";
 import { moveOnDisk } from "./projectsave.ts";
@@ -75,9 +81,15 @@ export function createEditors(core: StoreCore) {
     core.changed(true);
   }
 
+  async function requireFree(path: string): Promise<void> {
+    const root = core.diskRoot();
+    if (root && (await entryExists(root, path))) throw new ProjectError(TAKEN);
+  }
+
   async function createFile(path: string): Promise<void> {
     const s = core.require();
     const clean = freePath(s, path, "Файлын нэр буруу байна");
+    await requireFree(clean);
     await storeFile(s, clean, new Uint8Array(0));
   }
 
@@ -111,6 +123,7 @@ export function createEditors(core: StoreCore) {
     const target = validPath(to, "Нэр буруу байна");
     if (target === from) return;
     checkRename(s, from, target);
+    if (!sameOnDisk(from, target)) await requireFree(target);
     const root = core.diskRoot();
     if (root) await moveOnDisk(s, root, from, target);
     moveEntries(s, from, target);

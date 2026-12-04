@@ -225,3 +225,28 @@ test("хуваалцсан төслийг өгсөн uid ба үндсэн фа�
   assert.ok(files?.dirs.has("fig"));
   assert.equal(store.project()?.kind, "memory");
 });
+
+test("шинэ файл болон нэр солилт дискэн дээрх далд файлыг дарж бичихгүй", async () => {
+  const { createFile, openDirHandle, renamePath } = createProjectStore();
+  const root = new FakeDir("төсөл");
+  root.put("main.tex", MAIN);
+  root.put("a.tex", "а");
+  root.put(".gitignore", "*.aux");
+  await openDirHandle(root.asHandle());
+  await assert.rejects(createFile(".gitignore"));
+  await assert.rejects(renamePath("a.tex", ".gitignore"));
+  assert.equal(root.read(".gitignore"), "*.aux");
+  assert.equal(root.read("a.tex"), "а");
+});
+
+test("зургийн нэр солиход дискэн дээрх шинэ хувилбарыг зөөнө", async () => {
+  const { openDirHandle, renamePath } = createProjectStore();
+  const root = new FakeDir("төсөл");
+  root.put("main.tex", MAIN);
+  root.put("fig.png", new Uint8Array([1, 1]));
+  await openDirHandle(root.asHandle());
+  root.put("fig.png", new Uint8Array([2, 2, 2]));
+  await renamePath("fig.png", "figure.png");
+  assert.equal(root.read("figure.png"), "\u0002\u0002\u0002");
+  assert.equal(root.read("fig.png"), null);
+});

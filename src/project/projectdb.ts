@@ -35,3 +35,37 @@ export async function dbPut(
     return false;
   }
 }
+
+export async function dbUpdate(
+  keys: readonly string[],
+  build: (values: readonly unknown[]) => Record<string, unknown> | null,
+): Promise<boolean> {
+  try {
+    const db = await openDb();
+    const tx = db.transaction(DB_STORE, "readwrite");
+    const store = tx.objectStore(DB_STORE);
+    const values: unknown[] = [];
+    let left = keys.length;
+    const write = (): void => {
+      const entries = build(values);
+      if (!entries) return;
+      for (const [key, value] of Object.entries(entries))
+        if (value === undefined) store.delete(key);
+        else store.put(value, key);
+    };
+    keys.forEach((key, index) => {
+      const request = store.get(key);
+      request.onsuccess = () => {
+        values[index] = request.result;
+        left -= 1;
+        if (left === 0) write();
+      };
+    });
+    if (!keys.length) write();
+    await transactionDone(tx);
+    return true;
+  } catch (error) {
+    noteError(error);
+    return false;
+  }
+}

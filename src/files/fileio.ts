@@ -34,7 +34,9 @@ export interface FileIODeps {
     handle?: FileSystemFileHandle | null,
   ) => Promise<OpenChoice>;
   readonly onLoaded: () => void;
-  readonly onSaved: (written: boolean) => void;
+  readonly onSaved: (written: boolean, slot?: string, text?: string) => void;
+  readonly slot?: () => string;
+  readonly ready?: () => boolean;
   readonly saveChain: SaveChain;
   readonly deliverText?: (text: string, fileName: string) => Promise<boolean>;
   readonly fileDirty?: () => boolean;
@@ -80,10 +82,12 @@ export function initFileIO(deps: FileIODeps): FileIOControl {
     project,
     pdf: deps.pdf,
     defaultExt: deps.defaultExt,
-    onSaved: (written) => {
+    onSaved: (written, slot, text) => {
       if (written) restamp();
-      deps.onSaved(written);
+      deps.onSaved(written, slot, text);
     },
+    slot: deps.slot ?? (() => ""),
+    ready: deps.ready ?? (() => true),
     deliverText: deps.deliverText ?? deliverText,
     button: deps.buttons.save,
   });

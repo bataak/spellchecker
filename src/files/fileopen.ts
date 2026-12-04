@@ -143,7 +143,7 @@ export function initFileOpen(d: FileOpenDeps): OpenEntries {
       return true;
     }
     if (prepared === "open") {
-      if (handle) {
+      if (handle && !office) {
         current.handle = handle;
         current.name = file.name;
         current.stamp = file.lastModified;

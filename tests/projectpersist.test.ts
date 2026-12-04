@@ -35,3 +35,27 @@ test("бичилт бүтэлгүйтсэн засварыг дараагийн 
   assert.deepEqual({ ...(await storedEdits()) }, { "a.tex": "two" });
   assert.deepEqual({ ...state.persisted }, { "a.tex": "two" });
 });
+
+test("хоёр таб зэрэг хадгалахад бие биеийн засварыг дарж бичихгүй", async () => {
+  const bytes = new TextEncoder().encode("zero");
+  const files: [string, Uint8Array][] = [
+    ["a.tex", bytes],
+    ["b.tex", bytes],
+  ];
+  const first = newState(1, "memory", "p", null, files, []);
+  const second = newState(2, "memory", "p", null, files, []);
+  second.uid = first.uid;
+  await createPersist(() => first).save();
+  first.texts.set("a.tex", "A");
+  markDirty(first, "a.tex");
+  second.texts.set("b.tex", "B");
+  markDirty(second, "b.tex");
+  await Promise.all([
+    createPersist(() => first).save(),
+    createPersist(() => second).save(),
+  ]);
+  assert.deepEqual(
+    { ...(await storedEdits()) },
+    { "a.tex": "A", "b.tex": "B" },
+  );
+});
