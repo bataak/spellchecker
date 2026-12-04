@@ -122,3 +122,9 @@ test("keepHistory: хаагдсан файл, төсөлд байхгүй фай
     true,
   );
 });
+
+test("сонголтын зааг emoji-ийн дотор байвал засварын түүх бүтэн тэмдэгтийг хадгална", () => {
+  const h = record(emptyHistory(), "a😀b", "a😃b", [2, 3], [3, 3], 0);
+  assert.equal(h.undo[0]?.removed, "😀");
+  assert.equal(h.undo[0]?.inserted, "😃");
+});

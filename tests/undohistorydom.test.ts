@@ -239,3 +239,56 @@ test("IME бичлэгийн дараах undo анхны курсорыг сэ�
   assert.equal(editor.value, "ABCDE");
   assert.deepEqual([editor.selectionStart, editor.selectionEnd], [1, 1]);
 });
+
+function replaceSelection(
+  editor: HTMLTextAreaElement,
+  text: string,
+  inputType: string,
+): void {
+  const { selectionStart, selectionEnd } = editor;
+  editor.dispatchEvent(new InputEvent("beforeinput", { inputType }));
+  editor.setRangeText(text, selectionStart, selectionEnd);
+  const caret = selectionStart + text.length;
+  editor.setSelectionRange(caret, caret);
+  editor.dispatchEvent(new InputEvent("input", { inputType }));
+}
+
+test("давхардсан үгийн өмнөх засварыг бусдын оруулгын дараа зөв газраас буцаана", () => {
+  for (const paste of [true, false]) {
+    const editor = editorWith(paste ? "red red" : "red red red");
+    initUndoHistory({ editor, slot: () => "repeat-" + paste });
+    editor.focus();
+    editor.setSelectionRange(0, paste ? 0 : 4);
+    replaceSelection(
+      editor,
+      paste ? "red " : "",
+      paste ? "insertFromPaste" : "deleteByCut",
+    );
+    applyRemote(editor, [{ from: 4, to: 4, insert: "blue " }]);
+    const edited = editor.value;
+    key(editor, "z");
+    assert.equal(editor.value, paste ? "blue red red" : "red red blue red");
+    key(editor, "y");
+    assert.equal(editor.value, edited);
+  }
+});
+
+test("сонголт дотор давтагдсан үгийг солиход хажуугийн үгийн засварыг undo хадгална", () => {
+  for (const expand of [true, false]) {
+    const editor = editorWith(expand ? "red red" : "red red red");
+    initUndoHistory({ editor, slot: () => "replace-repeat-" + expand });
+    editor.focus();
+    const end = expand ? 4 : 8;
+    const insert = expand ? "red red " : "red ";
+    editor.setSelectionRange(0, end);
+    replaceSelection(editor, insert, "insertFromPaste");
+    applyRemote(editor, [
+      { from: insert.length, to: editor.value.length, insert: "blue" },
+    ]);
+    const edited = editor.value;
+    key(editor, "z");
+    assert.equal(editor.value, expand ? "red blue" : "red red blue");
+    key(editor, "y");
+    assert.equal(editor.value, edited);
+  }
+});
