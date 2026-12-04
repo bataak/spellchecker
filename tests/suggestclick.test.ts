@@ -6,6 +6,14 @@ const click = await import("../src/spellui/suggestclick.ts");
 
 const KEY = "mn-spell:suggest-click";
 
+test("storage from a different application preserves first-use spelling hints", () => {
+  resetStorage();
+  rawSet("another-editor:recent", "welcome");
+  click.settleSuggestClick();
+  assert.equal(click.takeClickHint(), true);
+  assert.equal(click.takeClickAsk(), false);
+});
+
 test("suggestClick: шинэ хэрэглэгчид баруун товч, гурван удаа сануулна", () => {
   resetStorage();
   click.settleSuggestClick();

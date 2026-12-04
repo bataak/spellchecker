@@ -1,5 +1,5 @@
 import { askChoice } from "./ask.ts";
-import { KEYS, read, write } from "../core/store.ts";
+import { KEYS, ownsStorageKey, read, write } from "../core/store.ts";
 import { attempt } from "../core/attempt.ts";
 const DATABASES = [
   "mn-spell",
@@ -14,19 +14,9 @@ const DATABASES = [
 const USER_CACHES = ["tex-preview", "tex-packages"];
 
 function clearKeys(storage: Storage): void {
-  const keys = Object.values(KEYS);
   for (let index = storage.length - 1; index >= 0; index--) {
     const name = storage.key(index);
-    if (
-      name &&
-      (name.startsWith("mn-spell:") ||
-        keys.some((key) =>
-          key.name.endsWith(":")
-            ? name.startsWith(key.name)
-            : name === key.name,
-        ))
-    )
-      storage.removeItem(name);
+    if (name && ownsStorageKey(name)) storage.removeItem(name);
   }
 }
 

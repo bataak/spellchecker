@@ -65,6 +65,7 @@ export const KEYS = {
   texMeta: shared("tex-packages:meta"),
   texOffline: shared("tex-offline:"),
   texRecent: shared("tex-recent"),
+  undoPending: session("mn-spell:undo-pending:"),
   wipe: session("mn-spell:wipe"),
   hasText: session("mn-spell:has-text"),
   layoutSnapshot: session("mn-spell:layout-snapshot"),
@@ -109,8 +110,27 @@ function drop(storage: Storage | null, name: string): void {
   attempt(() => storage?.removeItem(name), undefined);
 }
 
+const ownedKeys = Object.values(KEYS);
+
+export function ownsStorageKey(name: string): boolean {
+  return (
+    name.startsWith("mn-spell:") ||
+    ownedKeys.some((key) =>
+      key.name.endsWith(":") ? name.startsWith(key.name) : name === key.name,
+    )
+  );
+}
+
 export function hasSharedData(): boolean {
-  return attempt(() => (local()?.length ?? 0) > 0, false);
+  return attempt(() => {
+    const storage = local();
+    if (!storage) return false;
+    for (let index = 0; index < storage.length; index++) {
+      const name = storage.key(index);
+      if (name && ownsStorageKey(name)) return true;
+    }
+    return false;
+  }, false);
 }
 
 export function read(key: StoreKey): string | null {

@@ -62,7 +62,11 @@ function reply(status: number, origin: string | null): Response {
   return new Response(null, { status, headers: corsHeaders(origin) });
 }
 
-function withCors(response: Response, origin: string | null): Response {
+function withCors(
+  response: Response,
+  origin: string | null,
+  head: boolean,
+): Response {
   const headers = corsHeaders(origin);
   for (const name of [
     "Content-Type",
@@ -74,14 +78,18 @@ function withCors(response: Response, origin: string | null): Response {
     const value = response.headers.get(name);
     if (value) headers.set(name, value);
   }
-  return new Response(response.body, { status: response.status, headers });
+  if (head) void response.body?.cancel().catch(() => undefined);
+  return new Response(head ? null : response.body, {
+    status: response.status,
+    headers,
+  });
 }
 
 async function fromUpstream(
   bases: readonly string[],
   name: string,
 ): Promise<{ status: number; response?: Response }> {
-  let status = 502;
+  let missing = 0;
   for (const base of bases) {
     let upstream: Response;
     let checked: Response | null;
@@ -93,7 +101,7 @@ async function fromUpstream(
         signal: controller.signal,
       });
       if (!upstream.ok) {
-        if (upstream.status === 404) status = 404;
+        if (upstream.status === 404) missing++;
         void upstream.body?.cancel().catch(() => undefined);
         continue;
       }
@@ -119,7 +127,7 @@ async function fromUpstream(
       response: new Response(checked.body, { status: 200, headers }),
     };
   }
-  return { status };
+  return { status: missing === bases.length ? 404 : 502 };
 }
 
 export default {
@@ -147,18 +155,20 @@ export default {
       method: "GET",
     });
     const cache = caches.default;
+    const head = request.method === "HEAD";
     const hit = await cache.match(key);
     if (hit) {
       const checked = await asXz(hit).catch(() => null);
-      if (checked) return withCors(checked, origin);
+      if (checked) return withCors(checked, origin, head);
       ctx.waitUntil(cache.delete(key).catch(() => undefined));
     }
 
     const result = await fromUpstream(bases, name);
     if (!result.response) return reply(result.status, origin);
-    ctx.waitUntil(
-      cache.put(key, result.response.clone()).catch(() => undefined),
-    );
-    return withCors(result.response, origin);
+    if (!head)
+      ctx.waitUntil(
+        cache.put(key, result.response.clone()).catch(() => undefined),
+      );
+    return withCors(result.response, origin, head);
   },
 };
