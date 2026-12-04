@@ -112,12 +112,13 @@ function linesHtml(lines: readonly DeckLine[], size: number): string {
       }
       let marker = "•";
       if (line.kind === "number") {
-        number = line.start ?? number + 1;
+        number = line.ordinal ?? line.start ?? number + 1;
         marker = String(number) + ".";
       } else number = 0;
       return (
         '<p class="li" data-style="font-size:' +
         pt(size) +
+        (line.depth ? ";margin-left:" + cm(line.depth * 1.27) : "") +
         '"><span class="mk">' +
         marker +
         "</span>" +

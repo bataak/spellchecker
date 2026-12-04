@@ -1,3 +1,4 @@
+import type { TexProject } from "../tex/projectbuild.ts";
 import { isEditOf } from "../editor/samedoc.ts";
 import { tidyTex } from "../tex/textidy.ts";
 import { onTexImagesChange } from "../tex/teximages.ts";
@@ -71,6 +72,7 @@ interface Job {
   readonly key: string;
   readonly text: string;
   readonly project: string | null;
+  readonly source: TexProject | null;
   readonly force: boolean;
 }
 
@@ -193,7 +195,14 @@ function begin(c: TexCtx): Job | null {
   const force = st.forced;
   st.forced = false;
   deps.compileBtn.disabled = true;
-  return { seq, key, text, project, force };
+  return {
+    seq,
+    key,
+    text,
+    project,
+    source: project === null ? null : deps.texProject(),
+    force,
+  };
 }
 
 async function showPooled(
@@ -288,7 +297,7 @@ async function compileJob(
     });
     const started = performance.now();
     const { pdf, missing } = await c.pool.compile(key, () =>
-      compileTexDocument(text, deps.texProject()),
+      compileTexDocument(text, job.source),
     );
     const took = performance.now() - started;
     if (!fetched) st.lastCompileMs = took;
@@ -310,10 +319,7 @@ export async function render(c: TexCtx): Promise<void> {
   const job = begin(c);
   if (!job) return;
   if ((await showPooled(c, job)) !== "miss") return;
-  const id = await pdfIdOf(
-    job.text,
-    job.project === null ? null : c.deps.texProject(),
-  );
+  const id = await pdfIdOf(job.text, job.source);
   if (!current(c, job.seq)) return;
   if (await showCached(c, job, id)) return;
   if (!(await prepareCompile(c, job))) return;

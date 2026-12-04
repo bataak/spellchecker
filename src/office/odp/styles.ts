@@ -50,19 +50,37 @@ export function fixedStyles(images: boolean): string {
 }
 
 export function listStyles(): string {
-  const listLevel =
-    '<style:list-level-properties text:space-before="0cm" text:min-label-width="0.9cm"/>' +
-    '<style:text-properties fo:font-family="' +
-    FONT +
-    '" fo:font-size="100%"/>';
-  return (
-    '<text:list-style style:name="L_bullet">' +
-    '<text:list-level-style-bullet text:level="1" text:bullet-char="•">' +
-    listLevel +
-    "</text:list-level-style-bullet></text:list-style>" +
-    '<text:list-style style:name="L_number">' +
-    '<text:list-level-style-number text:level="1" style:num-format="1" style:num-suffix=".">' +
-    listLevel +
-    "</text:list-level-style-number></text:list-style>"
-  );
+  return ["bullet", "number"]
+    .map((kind) => {
+      const levels = Array.from(
+        { length: 9 },
+        (_, i) =>
+          "<text:list-level-style-" +
+          kind +
+          ' text:level="' +
+          (i + 1) +
+          '" ' +
+          (kind === "bullet"
+            ? 'text:bullet-char="•"'
+            : 'style:num-format="1" style:num-suffix="."') +
+          ">" +
+          '<style:list-level-properties text:space-before="' +
+          i * 0.9 +
+          'cm" text:min-label-width="0.9cm"/>' +
+          '<style:text-properties fo:font-family="' +
+          FONT +
+          '" fo:font-size="100%"/>' +
+          "</text:list-level-style-" +
+          kind +
+          ">",
+      );
+      return (
+        '<text:list-style style:name="L_' +
+        kind +
+        '">' +
+        levels.join("") +
+        "</text:list-style>"
+      );
+    })
+    .join("");
 }

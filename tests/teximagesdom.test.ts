@@ -116,3 +116,17 @@ test("макроны аргументаар өгсөн зургийг нэрээ
   assert.deepEqual(Object.keys(sources.files), ["macro.png"]);
   assert.equal(sources.rewrite(text), text);
 });
+
+test("standalone graphics search declared directories for compiling and source export", async () => {
+  const { local, imageStamp } = await import("../src/tex/teximages.ts");
+  local.set("figures/sample.png", new Blob([PNG], { type: "image/png" }));
+  const src = String.raw`\graphicspath{{unavailable/}{figures/}}\includegraphics{sample}`;
+  const ready = await texImageFiles(src);
+  assert.deepEqual(ready.missing, []);
+  assert.deepEqual(ready.files["image1.png"], PNG);
+  assert.match(ready.rewrite(src), /includegraphics\{image1.png\}/);
+  const archive = await texImageSources(src);
+  assert.deepEqual(archive.files["figures/sample.png"], PNG);
+  assert.equal(archive.rewrite(src), src);
+  assert.match((await imageStamp(src)) ?? "", /figures\/sample.png/);
+});

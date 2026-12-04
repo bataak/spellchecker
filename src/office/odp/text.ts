@@ -109,36 +109,38 @@ export function linesXml(
   keys: Set<string>,
   style = "P_body",
 ): string {
+  const stack: string[] = [];
   let out = "";
-  let open: "bullet" | "number" | null = null;
-  const close = (): void => {
-    if (open !== null) out += "</text:list>";
-    open = null;
+  const close = (depth: number): void => {
+    while (stack.length > depth) {
+      out += "</text:list-item></text:list>";
+      stack.pop();
+    }
   };
   for (const line of lines) {
     if (line.kind === "para") {
-      close();
+      close(0);
       out += para(style, line.runs, keys);
       continue;
     }
-    if (open !== line.kind || line.start !== undefined) {
-      close();
+    const depth = Math.min(line.depth ?? 0, stack.length);
+    close(depth + 1);
+    if (stack[depth] !== line.kind || line.start !== undefined) close(depth);
+    if (stack.length === depth) {
       out +=
         '<text:list text:style-name="' +
-        (line.kind === "bullet" ? "L_bullet" : "L_number") +
+        (line.kind === "number" ? "L_number" : "L_bullet") +
         '">';
-      open = line.kind;
-    }
+      stack.push(line.kind);
+    } else out += "</text:list-item>";
+    const first = line.ordinal ?? line.start;
     out +=
       "<text:list-item" +
-      (line.start !== undefined && line.start !== 1
-        ? ' text:start-value="' + String(line.start) + '"'
-        : "") +
+      (first && first !== 1 ? ' text:start-value="' + first + '"' : "") +
       ">" +
-      para(style, line.runs, keys) +
-      "</text:list-item>";
+      para(style, line.runs, keys);
   }
-  close();
+  close(0);
   return out;
 }
 

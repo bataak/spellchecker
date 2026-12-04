@@ -100,6 +100,7 @@ async function exportPdf(c: TexCtx): Promise<CompiledPdf> {
   const shown = deps.pane.shown();
   if (st.texMode && shown && !deps.downloadBtn.disabled && st.texShown === key)
     return { pdf: shown, missing: st.shownMissing };
+  const source = project === null ? null : deps.texProject();
   st.savingPdf++;
   try {
     const running = pool.running(key);
@@ -107,12 +108,12 @@ async function exportPdf(c: TexCtx): Promise<CompiledPdf> {
       const result = await running.catch(() => null);
       if (result) return result;
     }
-    const id = await pdfIdOf(text, project === null ? null : deps.texProject());
+    const id = await pdfIdOf(text, source);
     const cached = id === null ? null : await cachedPdf(id);
     if (cached) return { pdf: cached, missing: [] };
     const { compileTexDocument } = await import("../tex/texpdf.ts");
     const { pdf, missing } = await pool.compile(key, () =>
-      compileTexDocument(text, deps.texProject()),
+      compileTexDocument(text, source),
     );
     pool.keep(key, { text, pdf, missing }, id, project);
     return { pdf, missing };

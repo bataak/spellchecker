@@ -61,7 +61,10 @@ const BULLET_FONT = '<a:buFont typeface="' + FONT + '"/>';
 function linePPr(line: DeckLine, start: number): string {
   if (line.kind === "para")
     return '<a:pPr marL="0" indent="0">' + SPACE_AFTER + "<a:buNone/></a:pPr>";
-  const indent = ' marL="457200" indent="-457200"';
+  const depth = Math.min(line.depth ?? 0, 8);
+  const indent =
+    ` marL="${457200 * (depth + 1)}" indent="-457200"` +
+    (depth ? ` lvl="${depth}"` : "");
   if (line.kind === "bullet")
     return (
       "<a:pPr" +
@@ -88,13 +91,15 @@ export function linesXml(
   state: SlideState,
   size = TEXT_PT * 100,
 ): string {
-  let start = 1;
   return lines
-    .map((line) => {
-      if (line.kind === "number" && line.start !== undefined)
-        start = line.start;
-      return paraXml(linePPr(line, start), line.runs, size, state);
-    })
+    .map((line) =>
+      paraXml(
+        linePPr(line, line.ordinal ?? line.start ?? 1),
+        line.runs,
+        size,
+        state,
+      ),
+    )
     .join("");
 }
 

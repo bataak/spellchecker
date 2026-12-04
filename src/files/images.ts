@@ -119,13 +119,6 @@ export function imagePath(name: string): string {
   );
 }
 
-function sameImage(a: Blob, b: Blob): boolean {
-  if (a === b) return true;
-  if (a.size !== b.size || a.type !== b.type) return false;
-  if (!(a instanceof File && b instanceof File)) return true;
-  return a.lastModified === b.lastModified;
-}
-
 export function pickImage(): Promise<File | null> {
   return new Promise<File | null>((resolve) => {
     const input = document.createElement("input");
@@ -242,41 +235,74 @@ export function createImageStore(): ImageStore {
       for (let n = 1; ; n++) {
         const src = imagePath(n === 1 ? name : stem + "-" + n + ext);
         const taken = store.get(src);
-        if (!taken || sameImage(taken.blob, blob)) return src;
+        if (!taken || taken.blob === blob) return src;
       }
     },
   };
 }
 
-const shared = createImageStore();
+const stores = new Map<string, ImageStore>();
+const listeners = new Set<() => void>();
+let scope = () => "";
+type Persist = (src: string, blob: Blob, scope: string) => void;
+let persist: Persist | null = null;
+
+export function setImageScope(current: () => string): void {
+  scope = current;
+}
+
+export function currentImages(key = scope()): ImageStore {
+  const known = stores.get(key);
+  if (known) return known;
+  const store = createImageStore();
+  store.persistTo((src, blob) => persist?.(src, blob, key));
+  store.onChange(() => {
+    if (key === scope()) listeners.forEach((listener) => listener());
+  });
+  stores.set(key, store);
+  return store;
+}
+
+export function releaseImages(key: string): void {
+  stores.get(key)?.clear();
+  stores.delete(key);
+}
 
 export const isBlockedRemote = (src: string): boolean =>
-  shared.isBlockedRemote(src);
+  currentImages().isBlockedRemote(src);
 export const allowRemoteImages = (srcs: Iterable<string>): void =>
-  shared.allowRemote(srcs);
-export const imageUrl = (src: string): string | null => shared.url(src);
-export const imageBlob = (src: string): Blob | null => shared.blob(src);
-export const persistImages = (save: (src: string, blob: Blob) => void): void =>
-  shared.persistTo(save);
+  currentImages().allowRemote(srcs);
+export const imageUrl = (src: string): string | null =>
+  currentImages().url(src);
+export const imageBlob = (src: string): Blob | null =>
+  currentImages().blob(src);
+export const persistImages = (save: Persist): void => {
+  persist = save;
+};
 export const putImage = (src: string, blob: Blob): void =>
-  shared.put(src, blob);
-export const restoreImages = (images: Iterable<[string, Blob]>): void =>
-  shared.restore(images);
-export const clearImages = (): void => shared.clear();
-export const onImagesChange = (listener: () => void): (() => void) =>
-  shared.onChange(listener);
+  currentImages().put(src, blob);
+export const restoreImages = (
+  images: Iterable<[string, Blob]>,
+  key = scope(),
+): void => currentImages(key).restore(images);
+export const clearImages = (): void => currentImages().clear();
+export function onImagesChange(listener: () => void): () => void {
+  listeners.add(listener);
+  return () => listeners.delete(listener);
+}
 export const prepareImage = (image: IrImage): Promise<PreparedImage | null> =>
-  shared.prepare(image);
+  currentImages().prepare(image);
 export const freeImagePath = (name: string, blob: Blob): string =>
-  shared.freePath(name, blob);
+  currentImages().freePath(name, blob);
 
 export async function prepareImages(
   images: readonly IrImage[],
+  store = currentImages(),
 ): Promise<ImageSet> {
   const out = new Map<string, PreparedImage>();
   await Promise.all(
     images.map(async (image) => {
-      const ready = await prepareImage(image);
+      const ready = await store.prepare(image);
       if (ready) out.set(imageKey(image), ready);
     }),
   );
@@ -285,11 +311,12 @@ export async function prepareImages(
 
 export async function imageFiles(
   images: readonly IrImage[],
+  store = currentImages(),
 ): Promise<ImageFiles> {
   const out = new Map<string, EmbeddedImage>();
   await Promise.all(
     images.map(async (image) => {
-      const ready = await prepareImage(image);
+      const ready = await store.prepare(image);
       if (!ready?.blob) return;
       const file = await encodable(ready.blob, !!image.rotate);
       if (!file) return;

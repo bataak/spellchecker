@@ -1,6 +1,8 @@
 import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
-import { startApp, type App } from "./harness.ts";
+import { readFile } from "node:fs/promises";
+import { strToU8, zipSync } from "fflate";
+import { openFile, openPage, startApp, type App } from "./harness.ts";
 
 let app: App;
 
@@ -436,4 +438,110 @@ test("Markdown-ын зураастай текст LaTeX-ээр PDF болно", 
   assert.match(await pdfText({ markdown }), /нүд/);
   const slide = await pdfText({ slides: "# Г\n\n## Х\n\n~~устсан~~\n" });
   assert.match(slide, /устсан/);
+});
+
+test("Markdown PDF keeps literal includegraphics in fenced examples", async () => {
+  const context = await app.context();
+  try {
+    const page = await context.newPage();
+    await page.route("**/pdf-probe.html", (route) =>
+      route.fulfill({
+        contentType: "text/html",
+        body: "<!doctype html><title>PDF</title>",
+      }),
+    );
+    await page.goto(new URL("pdf-probe.html", app.url).href);
+    const result = await page.evaluate(async () => {
+      const { FORMATS } = (await import(
+        new URL("src/export/exportformats.ts", location.href).href
+      )) as typeof import("../../src/export/exportformats.ts");
+      const { extractPdfText } = (await import(
+        new URL("src/office/pdf/pdftext.ts", location.href).href
+      )) as typeof import("../../src/office/pdf/pdftext.ts");
+      const md = [
+        "```",
+        "Before",
+        String.raw`\includegraphics[width=1cm]{logo.png}`,
+        "After",
+        "```",
+      ].join("\n");
+      const data = await FORMATS.find((f) => f.id === "pdf")!.build(
+        md,
+        "report",
+        { toc: false, notesScreen: false },
+      );
+      return extractPdfText(
+        new File([data], "example.pdf", { type: "application/pdf" }),
+      );
+    });
+    assert.match(result, /includegraphics/);
+    assert.match(result, /logo\.png/);
+  } finally {
+    await context.close();
+  }
+});
+
+test("an in-flight project PDF exports the revision selected in the dialog", async (t) => {
+  const context = await app.context();
+  t.after(() => context.close());
+  const page = await openPage(app, context);
+  const source = (body: string) =>
+    "\\documentclass{article}\n\\begin{document}\n" +
+    body +
+    "\n\\end{document}\n";
+  await openFile(page, {
+    name: "revision.zip",
+    mimeType: "application/zip",
+    buffer: Buffer.from(
+      zipSync({ "main.tex": strToU8(source("Initial example.")) }),
+    ),
+  });
+  await page.evaluate(() => {
+    const digest = crypto.subtle.digest.bind(crypto.subtle);
+    const gate = new Promise<void>((resolve) =>
+      window.addEventListener("release-test-digest", () => resolve(), {
+        once: true,
+      }),
+    );
+    crypto.subtle.digest = async (algorithm, bytes) => {
+      if (new TextDecoder().decode(bytes).includes("Captured source.")) {
+        document.documentElement.dataset.digestPending = "yes";
+        await gate;
+      }
+      return digest(algorithm, bytes);
+    };
+  });
+  const editor = page.locator("#editor");
+  await editor.fill(source("Captured source."));
+  await page.click("#saveBtn", { modifiers: ["Shift"] });
+  await page.locator('.export-format[data-format="tex-pdf"]').click();
+  const [download] = await Promise.all([
+    page.waitForEvent("download"),
+    (async () => {
+      await page.locator(".export-confirm").click();
+      await page.waitForFunction(
+        () => document.documentElement.dataset.digestPending === "yes",
+      );
+      await editor.fill(source("Later revision."));
+      await page.evaluate(() =>
+        window.dispatchEvent(new Event("release-test-digest")),
+      );
+    })(),
+  ]);
+  const saved = await readFile((await download.path())!);
+  const text = await page.evaluate(
+    async (bytes) => {
+      const { extractPdfText } = (await import(
+        new URL("src/office/pdf/pdftext.ts", location.href).href
+      )) as typeof import("../../src/office/pdf/pdftext.ts");
+      return extractPdfText(
+        new File([new Uint8Array(bytes)], "revision.pdf", {
+          type: "application/pdf",
+        }),
+      );
+    },
+    [...saved],
+  );
+  assert.match(text, /Captured source\./);
+  assert.doesNotMatch(text, /Later revision\./);
 });

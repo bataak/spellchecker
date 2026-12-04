@@ -1,3 +1,4 @@
+import { attributes } from "../xmlnames.ts";
 import { verbatimText } from "../sanitize.ts";
 import { encodeXmlText } from "./xml.ts";
 import type { Paragraph, TextNode } from "./parse.ts";
@@ -75,6 +76,18 @@ function isContiguous(nodes: TextNode[], start: number, end: number): boolean {
   return cursor >= end;
 }
 
+function preserveSpace(attrs: string): string {
+  for (const match of attributes(attrs)) {
+    if (match[1] !== "xml:space") continue;
+    return (
+      attrs.slice(0, match.index) +
+      'xml:space="preserve"' +
+      attrs.slice(match.index + match[0].length)
+    );
+  }
+  return attrs + ' xml:space="preserve"';
+}
+
 function nodeEdits(node: TextNode, next: string): RawEdit[] {
   const needsPreserve =
     next.length > 0 && (isSpace(next[0]!) || isSpace(next[next.length - 1]!));
@@ -85,7 +98,11 @@ function nodeEdits(node: TextNode, next: string): RawEdit[] {
 
     if (node.wrap === null) {
       return [
-        { start: node.tagStart, end: node.tagEnd, text: verbatimText(next) },
+        {
+          start: node.tagStart,
+          end: node.tagEnd,
+          text: verbatimText(next, node.odfPrefix),
+        },
       ];
     }
 
@@ -99,12 +116,10 @@ function nodeEdits(node: TextNode, next: string): RawEdit[] {
     ];
   }
 
+  const attrs =
+    needsPreserve && !node.preserve ? preserveSpace(node.attrs) : node.attrs;
   if (node.selfClosing) {
     if (next.length === 0 || node.wrap === null) return [];
-    const attrs =
-      node.preserve || !needsPreserve
-        ? node.attrs
-        : `${node.attrs} xml:space="preserve"`;
     return [
       {
         start: node.tagStart,
@@ -118,15 +133,18 @@ function nodeEdits(node: TextNode, next: string): RawEdit[] {
     {
       start: node.contentStart,
       end: node.contentEnd,
-      text: node.wrap === null ? verbatimText(next) : encodeXmlText(next),
+      text:
+        node.wrap === null
+          ? verbatimText(next, node.odfPrefix)
+          : encodeXmlText(next),
     },
   ];
 
-  if (needsPreserve && !node.preserve) {
+  if (attrs !== node.attrs) {
     edits.push({
-      start: node.tagEnd - 1,
+      start: node.tagEnd - 1 - node.attrs.length,
       end: node.tagEnd - 1,
-      text: ' xml:space="preserve"',
+      text: attrs,
     });
   }
 
@@ -158,8 +176,12 @@ function placeEdit(
   narrowed: ParagraphEdit,
 ): ParagraphEdit[] | SkipReason {
   const failure = placePiece(paragraph, narrowed);
-  if (failure === null) return [narrowed];
-  if (failure !== "mixed-format") return failure;
+  if (
+    failure === null &&
+    coveredNodes(paragraph, narrowed.start, narrowed.end).length <= 1
+  )
+    return [narrowed];
+  if (failure === "crosses-boundary") return failure;
   const pieces = splitEdit(current, edit.text, edit.start);
   for (const piece of pieces) {
     const reason = placePiece(paragraph, piece);

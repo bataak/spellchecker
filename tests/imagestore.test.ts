@@ -33,3 +33,33 @@ test("зургийн store-ууд бие биеэсээ тусдаа төлөв�
   assert.equal(first.blob("a.png"), null);
   assert.equal(heard, 3);
 });
+
+test("different Markdown slots keep distinct bytes for the same relative image", async () => {
+  const images = await import("../src/files/images.ts");
+  let slot = "A";
+  images.setImageScope(() => slot);
+  const a = new Blob(["image A"]);
+  const b = new Blob(["image B"]);
+  images.putImage("logo.png", a);
+  slot = "B";
+  assert.equal(images.imageBlob("logo.png"), null);
+  images.putImage("logo.png", b);
+  slot = "A";
+  assert.equal(images.imageBlob("logo.png"), a);
+  slot = "B";
+  assert.equal(images.imageBlob("logo.png"), b);
+});
+
+test("two equal-size photos with identical filenames and timestamps remain separate", () => {
+  const store = createImageStore();
+  const first = new File(["red"], "photo.png", {
+    type: "image/png",
+    lastModified: 123,
+  });
+  const second = new File(["tan"], "photo.png", {
+    type: "image/png",
+    lastModified: 123,
+  });
+  store.put(first.name, first);
+  assert.equal(store.freePath(second.name, second), "photo-2.png");
+});

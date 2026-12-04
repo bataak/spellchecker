@@ -19,6 +19,8 @@ export const SKIPPED_ELEMENTS: ReadonlySet<string> = new Set([
   "text:table-of-content",
 ]);
 
+const WHITESPACE = new Set(["text:s", "text:tab", "text:line-break"]);
+
 const SEPARATORS: Record<string, string> = {
   "text:line-break": "\n",
 };
@@ -34,20 +36,25 @@ function spaces(xml: string, tag: TagInfo): string {
 
 function odfNode(
   tag: { start: number; end: number },
-  content: { start: number; end: number },
   glyph: boolean,
   runProps: string,
   text: string,
   textStart: number,
+  namespace: TagInfo,
 ): TextNode {
   return {
     tagStart: tag.start,
-    tagEnd: tag.end,
-    contentStart: content.start,
-    contentEnd: content.end,
+    tagEnd: glyph ? tag.end : tag.start,
+    contentStart: glyph ? tag.end : tag.start,
+    contentEnd: tag.end,
     selfClosing: glyph,
     glyph,
     wrap: null,
+    odfPrefix:
+      [...namespace.namespaces.prefixes].find(
+        ([raw, semantic]) => raw && semantic === "text",
+      )?.[0] ??
+      (namespace.namespaces.prefixes.get("") === "text" ? "" : "text"),
     attrs: "",
     preserve: true,
     runProps,
@@ -58,7 +65,7 @@ function odfNode(
 
 export function parseOdfPart(name: string, xml: string): DocxPart {
   const paragraphs: Paragraph[] = [];
-  const stack: string[] = [];
+  const stack: TagInfo[] = [];
   const skipMarks: number[] = [];
   const styleStack: string[] = [];
 
@@ -67,15 +74,14 @@ export function parseOdfPart(name: string, xml: string): DocxPart {
   let buffer = "";
   let nodes: TextNode[] = [];
   let styleId: string | null = null;
+  let pairedGlyph: TagInfo | null = null;
 
   const skipping = (): boolean => skipMarks.length > 0;
   const collecting = (): boolean => paragraphDepth >= 0 && !skipping();
-  const currentStyle = (): string =>
-    styleStack.length > 0 ? styleStack[styleStack.length - 1]! : "";
+  const currentStyle = (): string => styleStack.at(-1) ?? "";
 
   const pushGlyph = (tag: TagInfo, char: string): void => {
-    const at = { start: tag.end, end: tag.end };
-    nodes.push(odfNode(tag, at, true, currentStyle(), char, buffer.length));
+    nodes.push(odfNode(tag, true, currentStyle(), char, buffer.length, tag));
     buffer += char;
   };
 
@@ -98,14 +104,17 @@ export function parseOdfPart(name: string, xml: string): DocxPart {
 
   const onOpen = (tag: TagInfo): void => {
     const tagName = tag.name;
-    stack.push(tagName);
+    stack.push(tag);
     const paragraph = PARAGRAPHS.has(tagName);
     if (SKIPPED_ELEMENTS.has(tagName) || (paragraph && paragraphDepth >= 0)) {
       skipMarks.push(stack.length);
       return;
     }
     if (skipping()) return;
-    if (paragraph) openParagraph(tag);
+    if (collecting() && WHITESPACE.has(tagName)) {
+      pairedGlyph = tag;
+      skipMarks.push(stack.length);
+    } else if (paragraph) openParagraph(tag);
     else if (tagName === "text:span" && paragraphDepth >= 0)
       styleStack.push(spanStyle(xml, tag));
   };
@@ -129,6 +138,10 @@ export function parseOdfPart(name: string, xml: string): DocxPart {
     const tagName = tag.name;
     if (skipMarks[skipMarks.length - 1] === stack.length) {
       skipMarks.pop();
+      if (pairedGlyph && pairedGlyph.name === tagName) {
+        onSelf({ ...pairedGlyph, end: tag.end });
+        pairedGlyph = null;
+      }
       stack.pop();
       return;
     }
@@ -140,25 +153,26 @@ export function parseOdfPart(name: string, xml: string): DocxPart {
     stack.pop();
   };
 
-  const onTag = (tag: TagInfo): void => {
-    if (tag.kind === "self") onSelf(tag);
-    else if (tag.kind === "open") onOpen(tag);
-    else onClose(tag);
-  };
+  const handlers = { self: onSelf, open: onOpen, close: onClose };
 
   const onText = (start: number, end: number, text: string): void => {
     if (!collecting() || text === "") return;
 
-    const tag = { start, end: start };
-    const content = { start, end };
+    const parent = stack.at(-1)!;
     nodes.push(
-      odfNode(tag, content, false, currentStyle(), text, buffer.length),
+      odfNode(
+        { start, end },
+        false,
+        currentStyle(),
+        text,
+        buffer.length,
+        parent,
+      ),
     );
-
     buffer += text;
   };
 
-  scanXml(xml, onTag, onText);
+  scanXml(xml, (tag) => handlers[tag.kind](tag), onText);
 
   return { name, xml, paragraphs };
 }

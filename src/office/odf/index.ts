@@ -1,3 +1,4 @@
+import { decodeXml } from "../xmlencoding.ts";
 import { readZip, writeZip } from "../zip.ts";
 import type { ZipPackage } from "../zip.ts";
 import { applyEdits, buildIndex } from "../textdoc.ts";
@@ -61,7 +62,7 @@ export function writeOdf(pkg: OdfPackage): Uint8Array<ArrayBuffer> {
 export function openOdf(bytes: Uint8Array): OdfDoc {
   const pkg = readOdf(bytes);
   const parts = [
-    parseOdfPart("content.xml", decoder.decode(pkg.entries["content.xml"])),
+    parseOdfPart("content.xml", decodeXml(pkg.entries["content.xml"]!)),
   ];
   return { pkg, ...buildIndex(parts, 2) };
 }

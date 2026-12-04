@@ -1,6 +1,8 @@
 import {
   isBlankRow,
   isFigure,
+  listTree,
+  type ListTree,
   parseInline,
   type Block,
   type Inline,
@@ -21,6 +23,8 @@ export type LineKind = "para" | "bullet" | "number";
 export interface DeckLine {
   readonly kind: LineKind;
   readonly start?: number;
+  readonly depth?: number;
+  readonly ordinal?: number;
   readonly runs: readonly IrRun[];
 }
 
@@ -133,8 +137,15 @@ function parts(blocks: readonly Block[]): DeckPart[] {
   const out: DeckPart[] = [];
   let pending: Block[] = [];
   const flush = (): void => {
-    const text = lines(pending);
-    if (text.length) out.push({ kind: "text", lines: text });
+    let group: DeckLine[] = [];
+    for (const line of lines(pending)) {
+      group.push(line);
+      const images = runImages(line.runs);
+      if (!images.length) continue;
+      out.push({ kind: "text", lines: group }, { kind: "image", images });
+      group = [];
+    }
+    if (group.length) out.push({ kind: "text", lines: group });
     pending = [];
   };
   const visit = (list: readonly Block[], look: TableLook | null): void => {
@@ -166,19 +177,21 @@ function lines(blocks: readonly Block[]): DeckLine[] {
       out.push({ kind: "para", runs: runs(b.children) });
     else if (b.type === "heading")
       out.push({ kind: "para", runs: mark(runs(b.children), { bold: true }) });
-    else if (b.type === "list")
-      b.items.forEach((item, index) =>
-        out.push(
-          b.ordered
-            ? {
-                kind: "number",
-                runs: runs(item),
-                ...(index === 0 ? { start: b.start } : {}),
-              }
-            : { kind: "bullet", runs: runs(item) },
-        ),
-      );
-    else if (b.type === "div") {
+    else if (b.type === "list") {
+      const add = (tree: ListTree, depth: number): void => {
+        tree.entries.forEach(({ item, sub }, i) => {
+          out.push({
+            kind: tree.ordered ? "number" : "bullet",
+            runs: runs(item),
+            ...(depth ? { depth } : {}),
+            ...(tree.ordered ? { ordinal: tree.start + i } : {}),
+            ...(tree.ordered && i === 0 ? { start: tree.start } : {}),
+          });
+          if (sub) add(sub, depth + 1);
+        });
+      };
+      add(listTree(b), 0);
+    } else if (b.type === "div") {
       if (!b.classes.includes("notes")) out.push(...lines(b.children));
     } else if (b.type === "quote")
       for (const line of lines(b.children))
@@ -217,9 +230,19 @@ export function mapDeck<T>(doc: DeckDoc, visit: DeckVisitor<T>): T[] {
   return out;
 }
 
+export function runImages(runs: readonly IrRun[]): IrImage[] {
+  return runs.flatMap((run) => (run.image ? [run.image] : []));
+}
+
 export function deckImages(doc: DeckDoc): IrImage[] {
   return doc.slides.flatMap((slide) =>
-    slide.parts.flatMap((part) => (part.kind === "image" ? part.images : [])),
+    slide.parts.flatMap((part) =>
+      part.kind === "image"
+        ? part.images
+        : part.kind === "table"
+          ? part.table.rows.flatMap((row) => row.flatMap(runImages))
+          : [],
+    ),
   );
 }
 

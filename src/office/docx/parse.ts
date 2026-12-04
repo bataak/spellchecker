@@ -10,6 +10,7 @@ export interface TextNode {
   glyph: boolean;
   wrap: string | null;
   attrs: string;
+  odfPrefix?: string;
   preserve: boolean;
   runProps: string;
   text: string;
@@ -169,7 +170,7 @@ function openTextNode(p: PartState, tag: TagInfo): void {
     contentEnd: tag.end,
     selfClosing: tag.kind === "self",
     glyph: false,
-    wrap: p.vocab.text,
+    wrap: tag.rawName,
     attrs: p.xml.slice(tag.attrStart, attrEnd),
     preserve,
     runProps: p.runProps,
@@ -198,7 +199,7 @@ function pushGlyph(p: PartState, tag: TagInfo, char: string): void {
     contentEnd: tag.end,
     selfClosing: true,
     glyph: true,
-    wrap: p.vocab.text,
+    wrap: tag.rawName.slice(0, tag.rawName.lastIndexOf(":") + 1) + "t",
     attrs: "",
     preserve: false,
     runProps: p.runProps,

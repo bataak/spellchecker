@@ -1,5 +1,5 @@
 import { setHtml } from "../core/htmlutil.ts";
-import { onImagesChange, pickImage, putImage } from "../files/images.ts";
+import { onImagesChange, pickImage, currentImages } from "../files/images.ts";
 import { downloadBlob } from "../ui/download.ts";
 import type { SaveChain } from "../ui/savechain.ts";
 import { createPrinter } from "./exportprint.ts";
@@ -134,8 +134,9 @@ function bindMissingPick(list: HTMLElement): void {
     const button = closestTarget(event, ".export-pick");
     const src = button?.dataset.src;
     if (!src) return;
+    const store = currentImages();
     void pickImage().then((file) => {
-      if (file) putImage(src, file);
+      if (file) store.put(src, file);
     });
   });
 }
@@ -266,7 +267,18 @@ function bindDialogKeys(
   run: () => void,
 ): void {
   parts.overlay.addEventListener("keydown", (event) => {
-    if (event.key === "Escape") {
+    if (event.key === "Tab") {
+      const first = parts.nameInput;
+      const last =
+        parts.overlay.querySelector<HTMLButtonElement>(".export-confirm")!;
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
+      }
+    } else if (event.key === "Escape") {
       event.preventDefault();
       close();
     } else if (event.key === "Enter" && event.target === parts.nameInput) {
@@ -306,13 +318,14 @@ export function initExport(options: ExportOptions): ExportControl {
   const syncFormat = (): void => paintFormat(parts, options, chosen);
 
   bindMissingPick(parts.missingList);
-  onImagesChange(() => {
+  const offImages = onImagesChange(() => {
     if (!overlay.hidden) syncMissing();
   });
 
   function open(): void {
     if (openRefused(options)) return;
-    restoreFocus = document.activeElement as HTMLElement | null;
+    if (overlay.hidden)
+      restoreFocus = document.activeElement as HTMLElement | null;
     resetDialog(parts);
     const offered = available();
     if (!userPicked || !offered.includes(chosen))
@@ -322,11 +335,13 @@ export function initExport(options: ExportOptions): ExportControl {
     nameInput.value = baseFrom();
     syncFormat();
     overlay.hidden = false;
+    if (!overlay.open) overlay.showModal();
     focusName(nameInput, chosen.ext);
   }
 
   function close(): void {
     if (overlay.hidden) return;
+    overlay.close();
     overlay.hidden = true;
     restoreFocus?.focus();
     restoreFocus = null;
@@ -386,6 +401,7 @@ export function initExport(options: ExportOptions): ExportControl {
     open,
     syncPrint: triggers.syncPrint,
     destroy(): void {
+      offImages();
       triggers.destroy();
       overlay.remove();
     },

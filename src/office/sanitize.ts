@@ -23,15 +23,19 @@ export function xmlAttr(value: string): string {
   return xmlText(value).replace(/"/g, "&quot;");
 }
 
-export function verbatimText(text: string): string {
+export function verbatimText(text: string, prefix = "text"): string {
+  const qname = prefix || "text";
+  const namespace = prefix
+    ? ""
+    : ' xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0"';
   return xmlText(text)
-    .replace(/\t/g, "<text:tab/>")
+    .replace(/\t/g, "<" + qname + ":tab" + namespace + "/>")
     .replace(/^ +| {2,}/g, (spaces, at: number) => {
       const lead = at === 0 ? 0 : 1;
       const count = spaces.length - lead;
+      const attribute = count > 1 ? " " + qname + ':c="' + count + '"' : "";
       return (
-        " ".repeat(lead) +
-        (count === 1 ? "<text:s/>" : '<text:s text:c="' + count + '"/>')
+        " ".repeat(lead) + "<" + qname + ":s" + namespace + attribute + "/>"
       );
     });
 }

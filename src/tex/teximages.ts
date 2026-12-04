@@ -2,6 +2,7 @@ import { TexSource } from "./texsource.ts";
 import {
   INCLUDE_GRAPHICS,
   expandMacros,
+  graphicsPaths,
   GRAPHIC_EXTS,
   pathMacros,
   runtimePath,
@@ -102,10 +103,13 @@ export function imageCandidates(path: string): string[] {
 async function resolveImage(
   path: string,
   dir: FileSystemDirectoryHandle | null,
+  search: readonly string[],
 ): Promise<{ blob: Blob; path: string } | null> {
-  for (const candidate of imageCandidates(path)) {
-    const blob = await resolveFile(candidate, dir);
-    if (blob) return { blob, path: candidate };
+  for (const prefix of ["", ...search]) {
+    for (const candidate of imageCandidates(normalizeTexPath(prefix + path))) {
+      const blob = await resolveFile(candidate, dir);
+      if (blob) return { blob, path: candidate };
+    }
   }
   return null;
 }
@@ -191,6 +195,7 @@ async function addRuntimeImages(
 
 export async function texImageFiles(text: string): Promise<TexImages> {
   const paths = texImagePaths(text);
+  const search = graphicsPaths(text);
   const runtime = runtimeImagePaths(text);
   const dir =
     paths.length || runtime.length || svgRefs(text).length
@@ -200,7 +205,7 @@ export async function texImageFiles(text: string): Promise<TexImages> {
   const files: Record<string, Uint8Array> = {};
   const missing: string[] = [];
   for (const path of paths) {
-    const found = await resolveImage(path, dir);
+    const found = await resolveImage(path, dir, search);
     const file = found ? await encode(found.blob, found.path) : null;
     if (!file) {
       missing.push(path);
@@ -256,6 +261,7 @@ function svgImagePaths(text: string): Set<string> {
 
 export async function texImageSources(text: string): Promise<TexImages> {
   const paths = texImagePaths(text);
+  const search = graphicsPaths(text);
   const svgs = svgImagePaths(text);
   const runtime = runtimeImagePaths(text);
   const dir =
@@ -266,7 +272,7 @@ export async function texImageSources(text: string): Promise<TexImages> {
   const bytes = async (blob: Blob): Promise<Uint8Array> =>
     new Uint8Array(await blob.arrayBuffer());
   for (const path of paths) {
-    const found = await resolveImage(path, dir);
+    const found = await resolveImage(path, dir, search);
     if (
       found &&
       PDFLATEX_IMAGE.test(found.path) &&
@@ -318,12 +324,13 @@ function blobStamp(path: string, blob: Blob): string {
 
 export async function imageStamp(text: string): Promise<string | null> {
   const paths = texImagePaths(text);
+  const search = graphicsPaths(text);
   const svgs = svgImagePaths(text);
   if (!paths.length && !svgs.size) return "";
   const dir = await readableDir();
   const parts: string[] = [];
   for (const path of paths) {
-    const found = await resolveImage(path, dir);
+    const found = await resolveImage(path, dir, search);
     if (!found) return null;
     parts.push(blobStamp(found.path, found.blob));
   }

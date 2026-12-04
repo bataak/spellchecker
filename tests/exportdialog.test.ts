@@ -131,3 +131,33 @@ test("exportDialog: нэрийг арилгаад зөвхөн өргөтгөл 
   assert.deepEqual(done, ["тайлан.md", "тайлан.md", "тайлан.md"]);
   control.destroy();
 });
+
+test("backward and forward Tab stay within the open export dialog", () => {
+  const { control, overlay, saveButton } = setup();
+  saveButton.focus();
+  control.open();
+  const first = overlay.querySelector<HTMLInputElement>(".export-name")!;
+  const last = overlay.querySelector<HTMLButtonElement>(".export-confirm")!;
+  first.dispatchEvent(
+    new KeyboardEvent("keydown", {
+      key: "Tab",
+      shiftKey: true,
+      bubbles: true,
+      cancelable: true,
+    }),
+  );
+  assert.equal(document.activeElement === last, true);
+  last.dispatchEvent(
+    new KeyboardEvent("keydown", {
+      key: "Tab",
+      bubbles: true,
+      cancelable: true,
+    }),
+  );
+  assert.equal(document.activeElement === first, true);
+  first.dispatchEvent(
+    new KeyboardEvent("keydown", { key: "Escape", bubbles: true }),
+  );
+  assert.equal(document.activeElement === saveButton, true);
+  control.destroy();
+});

@@ -242,3 +242,134 @@ test("CDATA дотор энгийн бичвэрийн entity тайлагдах
   );
   assert.equal(openDocx(bytes).text, "а&#13;б\nв");
 });
+
+test("Word preserves a single xml:space attribute when inserting a run-boundary space", () => {
+  const result = replaceWord(
+    openDocx(
+      docx(
+        "<w:p><w:r><w:t xml:space='default'>New</w:t></w:r><w:r><w:t>York</w:t></w:r></w:p>",
+      ),
+    ),
+    saveDocx,
+    "NewYork",
+    "New York",
+  );
+  const xml = partOf(result, DOCX_PART);
+  assert.equal(xml.match(/xml:space=/g)?.length, 1);
+  assert.match(xml, /xml:space=["']preserve["']/);
+});
+
+test("ODF keeps a hyperlink label between two spelling corrections", () => {
+  const link = '<text:a xlink:href="https://example.org">Support</text:a>';
+  const original = openOdf(
+    odt("<text:p>speling " + link + " speling</text:p>"),
+  );
+  const result = replaceWord(
+    original,
+    saveOdf,
+    original.text,
+    "spelling Support spelling",
+  );
+  assert.ok(partOf(result, ODF_PART).includes(link));
+  assert.equal(openOdf(result.bytes).text, "spelling Support spelling");
+});
+
+test("ODF reads and edits paired whitespace elements as complete glyphs", () => {
+  const original = openOdf(
+    odt(
+      '<text:p>Column<text:tab></text:tab>Price<text:line-break></text:line-break>Next<text:s text:c="3"></text:s>Item</text:p>',
+    ),
+  );
+  assert.equal(original.text, "Column\tPrice\nNext   Item");
+  const result = replaceWord(original, saveOdf, "Next   Item", "Next  Item");
+  assert.doesNotMatch(partOf(result, ODF_PART), /<\/text:s>/);
+  assert.equal(openOdf(result.bytes).text, "Column\tPrice\nNext  Item");
+});
+
+const wordNs = "http://schemas.openxmlformats.org/wordprocessingml/2006/main";
+const odfNs = "urn:oasis:names:tc:opendocument:xmlns:text:1.0";
+
+for (const format of ["docx", "odf"] as const) {
+  const open = (bytes: Uint8Array) =>
+    format === "docx" ? openDocx(bytes) : openOdf(bytes);
+  const part = format === "docx" ? DOCX_PART : ODF_PART;
+  const xml =
+    format === "docx"
+      ? '<x:document xmlns:x="' +
+        wordNs +
+        '"><x:p><x:r><x:t>Монгол</x:t></x:r></x:p></x:document>'
+      : '<x:p xmlns:x="' + odfNs + '">Монгол</x:p>';
+  test(format + " imports alternate namespace prefixes", () => {
+    assert.equal(open(zipSync({ [part]: strToU8(xml) })).text, "Монгол");
+  });
+  for (const bigEndian of [false, true]) {
+    test(
+      format +
+        " reads and preserves UTF-16 " +
+        (bigEndian ? "BE" : "LE") +
+        " through a correction",
+      () => {
+        const typical = xml
+          .replaceAll("x:", format === "docx" ? "w:" : "text:")
+          .replace("xmlns:x=", format === "docx" ? "xmlns:w=" : "xmlns:text=");
+        const buffer = Buffer.from(
+          '\ufeff<?xml version="1.0" encoding="UTF-16"?>' + typical,
+          "utf16le",
+        );
+        if (bigEndian) buffer.swap16();
+        const pkg = zipSync({ [part]: buffer });
+        const doc = open(pkg);
+        assert.equal(doc.text, "Монгол");
+        const edit = [{ start: 6, end: 6, text: " улс" }];
+        const saved =
+          format === "docx"
+            ? saveDocx(openDocx(pkg), edit)
+            : saveOdf(openOdf(pkg), edit);
+        const raw = unzipSync(saved.bytes)[part]!;
+        assert.deepEqual([...raw.slice(0, 2)], [...buffer.slice(0, 2)]);
+        assert.equal(open(saved.bytes).text, "Монгол улс");
+      },
+    );
+  }
+}
+
+test("PPTX follows presentation relationships after slide reordering", () => {
+  const contents = (s: string) =>
+    strToU8("<a:p><a:r><a:t>" + s + "</a:t></a:r></a:p>");
+  const bytes = zipSync({
+    "ppt/slides/slide1.xml": contents("Intro"),
+    "ppt/slides/slide2.xml": contents("Results"),
+    "ppt/slides/slide3.xml": contents("Removed"),
+    "ppt/presentation.xml": strToU8(
+      '<p:presentation><p:sldIdLst><p:sldId id="234" r:id="rIdB"/><p:sldId id="256" r:id="rIdA"/></p:sldIdLst></p:presentation>',
+    ),
+    "ppt/_rels/presentation.xml.rels": strToU8(
+      '<Relationships><Relationship Id="rIdA" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/slide" Target="slides/slide1.xml"/><Relationship Id="rIdB" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/slide" Target="slides/slide2.xml"/></Relationships>',
+    ),
+  });
+  assert.equal(openPptx(bytes).text, "Results\n\nIntro");
+});
+
+test("an edited ODF paragraph creates whitespace in its own namespace", () => {
+  const bytes = zipSync({
+    [ODF_PART]: strToU8('<d:p xmlns:d="' + odfNs + '">Alpha Beta</d:p>'),
+  });
+  const result = replaceWord(
+    openOdf(bytes),
+    saveOdf,
+    "Alpha Beta",
+    "Alpha   Beta",
+  );
+  const xml = partOf(result, ODF_PART);
+  assert.match(xml, /<d:s d:c="2"\/>/);
+  assert.equal(openOdf(result.bytes).text, "Alpha   Beta");
+});
+
+test("a nested foreign namespace cannot introduce an editable Word paragraph", () => {
+  const source =
+    '<w:document xmlns:w="' +
+    wordNs +
+    '"><w:body><w:p><w:r><w:t>Actual</w:t></w:r></w:p><vendor xmlns:w="urn:example:report-metadata"><w:p><w:r><w:t>Metadata</w:t></w:r></w:p></vendor><w:p><w:r><w:t>Last</w:t></w:r></w:p></w:body></w:document>';
+  const bytes = zipSync({ [DOCX_PART]: strToU8(source) });
+  assert.equal(openDocx(bytes).text, "Actual\n\nLast");
+});

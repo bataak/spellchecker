@@ -1,6 +1,16 @@
 import { dropControls } from "../sanitize.ts";
 
+import {
+  attributes,
+  canonical,
+  declarations,
+  EMPTY_NAMESPACES,
+  type NamespaceMap,
+} from "../xmlnames.ts";
+
 export interface TagInfo {
+  rawName: string;
+  namespaces: NamespaceMap;
   name: string;
   kind: "open" | "close" | "self";
   start: number;
@@ -55,7 +65,7 @@ function tagEnd(xml: string, from: number): number {
   return xml.length;
 }
 
-function readTag(xml: string, lt: number): TagInfo {
+function readTag(xml: string, lt: number, parent: NamespaceMap): TagInfo {
   let pointer = lt + 1;
   const closing = xml.charCodeAt(pointer) === 47;
   if (closing) pointer += 1;
@@ -68,8 +78,12 @@ function readTag(xml: string, lt: number): TagInfo {
     : xml.charCodeAt(end - 2) === 47
       ? "self"
       : "open";
+  const rawName = xml.slice(nameStart, pointer);
+  const namespaces = declarations(xml.slice(pointer, end), parent);
   return {
-    name: xml.slice(nameStart, pointer),
+    rawName,
+    namespaces,
+    name: canonical(rawName, namespaces),
     kind,
     start: lt,
     end,
@@ -93,6 +107,7 @@ export function scanXml(
 ): void {
   const length = xml.length;
   let cursor = 0;
+  const scopes: NamespaceMap[] = [EMPTY_NAMESPACES];
   while (cursor < length) {
     const lt = xml.indexOf("<", cursor);
     if (lt < 0) {
@@ -105,7 +120,9 @@ export function scanXml(
       cursor = skipped;
       continue;
     }
-    const tag = readTag(xml, lt);
+    const tag = readTag(xml, lt, scopes.at(-1)!);
+    if (tag.kind === "open") scopes.push(tag.namespaces);
+    if (tag.kind === "close" && scopes.length > 1) scopes.pop();
     onTag(tag);
     cursor = tag.end;
   }
@@ -117,29 +134,10 @@ export function readAttr(
   name: string,
 ): string | null {
   const region = xml.slice(tag.attrStart, tag.end);
-  let from = 0;
-
-  for (;;) {
-    const found = region.indexOf(name, from);
-    if (found < 0) return null;
-
-    const before = found === 0 ? 32 : region.charCodeAt(found - 1);
-    const after = region.charCodeAt(found + name.length);
-    const boundary =
-      before === 32 || before === 9 || before === 10 || before === 13;
-
-    if (boundary && after === 61) {
-      const quote = region.charCodeAt(found + name.length + 1);
-      if (quote === 34 || quote === 39) {
-        const valueStart = found + name.length + 2;
-        const valueEnd = region.indexOf(String.fromCharCode(quote), valueStart);
-        if (valueEnd < 0) return null;
-        return decodeXmlText(region.slice(valueStart, valueEnd));
-      }
-    }
-
-    from = found + name.length;
-  }
+  for (const [, raw, double, single] of attributes(region))
+    if (canonical(raw!, tag.namespaces, true) === name)
+      return decodeXmlText((double ?? single)!);
+  return null;
 }
 
 const NAMED_ENTITIES: Record<string, string> = {

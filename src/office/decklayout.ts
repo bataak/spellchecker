@@ -1,4 +1,9 @@
-import type { DeckLine, DeckPart, DeckTable } from "./deck.ts";
+import {
+  runImages,
+  type DeckLine,
+  type DeckPart,
+  type DeckTable,
+} from "./deck.ts";
 import { runsText, type IrImage } from "./docir.ts";
 import { ARIAL_BOLD, ARIAL_REGULAR } from "./arial.ts";
 import {
@@ -59,7 +64,10 @@ function imageRow(
       ? [{ image, ratio: size.heightPx / size.widthPx }]
       : [];
   });
-  const room = widthCm - IMAGE_GAP_CM * Math.max(0, known.length - 1);
+  const room = Math.max(
+    0,
+    widthCm - IMAGE_GAP_CM * Math.max(0, known.length - 1),
+  );
   const fixed = known.reduce(
     (sum, { image }) => sum + (widthCm * (image.widthPercent ?? 0)) / 100,
     0,
@@ -122,7 +130,9 @@ function textHeight(
   return (
     BOX_PAD_CM +
     lines.reduce((sum, line) => {
-      const room = widthCm - (line.kind === "para" ? 0 : LIST_INDENT_CM);
+      const room =
+        widthCm -
+        (line.kind === "para" ? 0 : LIST_INDENT_CM * ((line.depth ?? 0) + 1));
       return (
         sum + wrapped(runsText(line.runs), room, pt) * lineCm + PARA_GAP_CM
       );
@@ -133,12 +143,14 @@ function textHeight(
 export interface TableLayout {
   readonly widths: readonly number[];
   readonly heights: readonly number[];
+  readonly images?: readonly PlacedImage[];
 }
 
 function tableLayout(
   table: DeckTable,
   widthCm: number,
   pt: number,
+  sizes: ImageSizes,
 ): TableLayout {
   const widths = shareWidths(
     columnWidths(table.rows, table.header, widthCm, tableMetrics(pt)),
@@ -146,25 +158,50 @@ function tableLayout(
     widthCm * (table.share ?? 0),
   );
   const lineCm = pt * PT_CM * LINE;
-  const heights = table.rows.map((row, r) =>
-    Math.max(
-      table.rowCm && !(table.header && r === 0) ? table.rowCm : 0,
-      Math.max(
-        1,
-        ...row.map((cell, i) =>
-          wrapped(
-            runsText(cell),
-            (widths[i] ?? widthCm) - 2 * CELL_PAD_X_CM,
-            pt,
-            (table.header && r === 0) || cell.some((run) => run.bold),
-          ),
-        ),
-      ) *
-        lineCm +
-        2 * CELL_PAD_Y_CM,
-    ),
-  );
-  return { widths, heights };
+  const images: PlacedImage[] = [];
+  let y = 0;
+  const heights = table.rows.map((row, r) => {
+    let x = 0;
+    const cells = row.map((cell, c) => {
+      const width = widths[c] ?? widthCm;
+      const room = Math.max(0.1, width - 2 * CELL_PAD_X_CM);
+      const text = runsText(cell);
+      const figures = imageRow(
+        runImages(cell),
+        room,
+        (4 * pt) / TABLE_PT,
+        sizes,
+      );
+      const textH =
+        text || !figures.length
+          ? wrapped(
+              text,
+              room,
+              pt,
+              (table.header && r === 0) || cell.some((run) => run.bold),
+            ) * lineCm
+          : 0;
+      let left = x + CELL_PAD_X_CM;
+      for (const figure of figures) {
+        images.push({ ...figure, x: left, y: y + CELL_PAD_Y_CM + textH });
+        left += figure.w + IMAGE_GAP_CM;
+      }
+      x += width;
+      return (
+        textH +
+        Math.max(0, ...figures.map((figure) => figure.h)) +
+        2 * CELL_PAD_Y_CM
+      );
+    });
+    const height = Math.max(
+      ...cells,
+      lineCm + 2 * CELL_PAD_Y_CM,
+      table.header && r === 0 ? 0 : (table.rowCm ?? 0),
+    );
+    y += height;
+    return height;
+  });
+  return { widths, heights, ...(images.length ? { images } : {}) };
 }
 
 export type PlacedPart =
@@ -193,6 +230,7 @@ function measure(
   widthCm: number,
   scale: number,
   rows: readonly (SizedImage[] | null)[],
+  sizes: ImageSizes,
 ): { heights: number[]; tables: (TableLayout | null)[] } {
   const heights: number[] = [];
   const tables: (TableLayout | null)[] = [];
@@ -204,7 +242,7 @@ function measure(
       heights.push(scale * Math.max(0, ...rows[i]!.map((item) => item.h)));
       tables.push(null);
     } else {
-      const layout = tableLayout(part.table, widthCm, TABLE_PT * scale);
+      const layout = tableLayout(part.table, widthCm, TABLE_PT * scale, sizes);
       heights.push(layout.heights.reduce((sum, h) => sum + h, 0));
       tables.push(layout);
     }
@@ -229,12 +267,12 @@ export function layoutSlide(
   const rows = sized.filter((row) => row === null || row.length);
   const gaps = PART_GAP_CM * Math.max(0, parts.length - 1);
   let scale = 1;
-  let measured = measure(parts, widthCm, scale, rows);
+  let measured = measure(parts, widthCm, scale, rows, sizes);
   for (let step = 0; step < 8; step += 1) {
     const total = measured.heights.reduce((sum, h) => sum + h, 0) + gaps;
     if (total <= heightCm) break;
     scale = Math.max(0.4, scale * Math.sqrt(heightCm / total));
-    measured = measure(parts, widthCm, scale, rows);
+    measured = measure(parts, widthCm, scale, rows, sizes);
   }
   const placed: PlacedPart[] = [];
   let y = top;
@@ -265,13 +303,23 @@ export function layoutSlide(
     } else {
       const layout = measured.tables[i]!;
       const w = layout.widths.reduce((sum, width) => sum + width, 0);
+      const x = left + Math.max(0, (widthCm - w) / 2);
       placed.push({
         kind: "table",
         table: part.table,
-        x: left + Math.max(0, (widthCm - w) / 2),
+        x,
         y,
         layout,
       });
+      if (layout.images?.length)
+        placed.push({
+          kind: "image",
+          items: layout.images.map((image) => ({
+            ...image,
+            x: x + image.x,
+            y: y + image.y,
+          })),
+        });
     }
     y += h + PART_GAP_CM;
   });

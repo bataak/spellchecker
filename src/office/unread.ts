@@ -1,3 +1,4 @@
+import { decodeXml } from "./xmlencoding.ts";
 import { scanXml } from "./docx/xml.ts";
 import type { DocxPart } from "./docx/parse.ts";
 import { PARAGRAPHS, SKIPPED_ELEMENTS } from "./odf/parse.ts";
@@ -28,8 +29,6 @@ const ODF_HEADERS = new Set([
 const EMBEDDED_PART =
   /^(?:ppt|word)\/(?:charts\/chart|diagrams\/data)\d+\.xml$/;
 
-const decoder = new TextDecoder("utf-8");
-
 function collectWords(xml: string, visit: (path: Path) => void): void {
   const path: string[] = [];
   scanXml(
@@ -54,7 +53,7 @@ function hasEmbeddedText(
   let found = false;
   for (const name of Object.keys(entries)) {
     if (found || !EMBEDDED_PART.test(name)) continue;
-    collectWords(decoder.decode(entries[name]), (path) => {
+    collectWords(decodeXml(entries[name]!), (path) => {
       const leaf = path.at(-1);
       if (leaf === "a:t" || (leaf === "c:v" && path.includes("c:strCache")))
         found = true;
@@ -94,12 +93,12 @@ export function odfUnread(pkg: OdfPackage): UnreadKind[] {
   const content = pkg.entries["content.xml"];
   const styles = pkg.entries["styles.xml"];
   if (content !== undefined)
-    collectWords(decoder.decode(content), (path) => {
+    collectWords(decodeXml(content), (path) => {
       const kind = odfContentKind(path);
       if (kind !== null) found.add(kind);
     });
   if (styles !== undefined)
-    collectWords(decoder.decode(styles), (path) => {
+    collectWords(decodeXml(styles), (path) => {
       if (path.some((name) => ODF_HEADERS.has(name))) found.add("headers");
     });
   return ordered(found);

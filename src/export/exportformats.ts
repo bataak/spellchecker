@@ -1,4 +1,11 @@
-import { imageBlob, imageFiles, isRemoteImage } from "../files/images.ts";
+import { TexSource } from "../tex/texsource.ts";
+import {
+  currentImages,
+  type ImageStore,
+  imageBlob,
+  imageFiles,
+  isRemoteImage,
+} from "../files/images.ts";
 import { blockImages, parse, withoutDivs } from "../markdown.ts";
 import { docImages, imageKey } from "../office/docir.ts";
 import { findTemplate, type Frame } from "../doc/templates.ts";
@@ -98,9 +105,13 @@ async function pdfImages(
   text: string,
   source: string,
   texImagePath: (src: string) => string,
+  store: ImageStore,
 ): Promise<{ tex: string; files: Record<string, Uint8Array> }> {
   const sources = [...new Set(blockImages(parse(text)).map((n) => n.src))];
-  const ready = await imageFiles(sources.map((src) => ({ src })));
+  const ready = await imageFiles(
+    sources.map((src) => ({ src })),
+    store,
+  );
   const names = new Map<string, string>();
   const files: Record<string, Uint8Array> = {};
   for (const src of sources) {
@@ -113,9 +124,9 @@ async function pdfImages(
     names.set(texImagePath(src), name);
     files[name] = file.bytes;
   }
-  const tex = source.replace(
+  const tex = TexSource.of(source).replace(
     /\\includegraphics\[([^\]]*)\]\{([^}]*)\}/g,
-    (_, opts: string, path: string) => {
+    (_, opts = "", path = "") => {
       const name = names.get(path);
       return name ? "\\includegraphics[" + opts + "]{" + name + "}" : "";
     },
@@ -131,6 +142,7 @@ export const FORMATS: readonly ExportFormat[] = [
     ext: "odt",
     mime: "application/vnd.oasis.opendocument.text",
     build: async (text, templateId, options) => {
+      const store = currentImages();
       const [{ applyTemplate }, { buildOdt }] = await Promise.all([
         import("../office/apply.ts"),
         import("../office/odt/create.ts"),
@@ -139,7 +151,7 @@ export const FORMATS: readonly ExportFormat[] = [
       const doc = applyTemplate(parse(text), template);
       return buildOdt(doc, {
         toc: tocFor(options, templateId, text),
-        images: await imageFiles(docImages(doc)),
+        images: await imageFiles(docImages(doc), store),
       });
     },
   },
@@ -151,6 +163,7 @@ export const FORMATS: readonly ExportFormat[] = [
     ext: "docx",
     mime: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
     build: async (text, templateId, options) => {
+      const store = currentImages();
       const [{ applyTemplate }, { buildDocx }] = await Promise.all([
         import("../office/apply.ts"),
         import("../office/docx/create.ts"),
@@ -159,7 +172,7 @@ export const FORMATS: readonly ExportFormat[] = [
       const doc = applyTemplate(parse(text), template);
       return buildDocx(doc, {
         toc: tocFor(options, templateId, text),
-        images: await imageFiles(docImages(doc)),
+        images: await imageFiles(docImages(doc), store),
       });
     },
   },
@@ -171,12 +184,13 @@ export const FORMATS: readonly ExportFormat[] = [
     mime: "application/pdf",
     slow: true,
     build: async (text, templateId, options) => {
+      const store = currentImages();
       const [source, { compilePdf }, { texImagePath }] = await Promise.all([
         latexFor(text, templateId, options),
         import("../tex/texpdf.ts"),
         import("../tex/latexinline.ts"),
       ]);
-      const { tex, files } = await pdfImages(text, source, texImagePath);
+      const { tex, files } = await pdfImages(text, source, texImagePath, store);
       return compilePdf(tex, files);
     },
   },
@@ -187,12 +201,15 @@ export const FORMATS: readonly ExportFormat[] = [
     ext: "odp",
     mime: "application/vnd.oasis.opendocument.presentation",
     build: async (text) => {
+      const store = currentImages();
       const [{ deckDoc, deckImages }, { buildOdp }] = await Promise.all([
         import("../office/deck.ts"),
         import("../office/odp/create.ts"),
       ]);
       const deck = deckDoc(splitSlides(parse(text)));
-      return buildOdp(deck, { images: await imageFiles(deckImages(deck)) });
+      return buildOdp(deck, {
+        images: await imageFiles(deckImages(deck), store),
+      });
     },
   },
   {
@@ -203,12 +220,15 @@ export const FORMATS: readonly ExportFormat[] = [
     ext: "pptx",
     mime: "application/vnd.openxmlformats-officedocument.presentationml.presentation",
     build: async (text) => {
+      const store = currentImages();
       const [{ deckDoc, deckImages }, { buildPptx }] = await Promise.all([
         import("../office/deck.ts"),
         import("../office/pptx/create.ts"),
       ]);
       const deck = deckDoc(splitSlides(parse(text)));
-      return buildPptx(deck, { images: await imageFiles(deckImages(deck)) });
+      return buildPptx(deck, {
+        images: await imageFiles(deckImages(deck), store),
+      });
     },
   },
   {
@@ -274,7 +294,15 @@ export function stripExt(name: string): string {
 }
 
 export function withExt(name: string, ext: string): string {
-  return KNOWN_EXT.test(name) ? name : name + "." + ext;
+  const existing = KNOWN_EXT.exec(name)?.[0].slice(1).toLowerCase();
+  const aliases: Readonly<Record<string, readonly string[]>> = {
+    md: ["markdown", "mdown"],
+    txt: ["text"],
+    tex: ["ltx"],
+  };
+  if (existing === ext || (existing && aliases[ext]?.includes(existing)))
+    return name;
+  return stripExt(name) + "." + ext;
 }
 
 export function savedName(

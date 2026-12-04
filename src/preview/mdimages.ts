@@ -4,7 +4,7 @@ import {
   isBlockedRemote,
   pickImage,
   prepareImage,
-  putImage,
+  currentImages,
 } from "../files/images.ts";
 
 function displayPath(src: string): string {
@@ -83,7 +83,8 @@ export function handleImageClick(body: HTMLElement, target: Element): void {
   const missing = target.closest<HTMLElement>(".md-image-missing");
   if (!missing) return;
   const src = missing.dataset.src ?? "";
+  const store = currentImages();
   void pickImage().then((file) => {
-    if (file) putImage(src, file);
+    if (file) store.put(src, file);
   });
 }

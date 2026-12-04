@@ -1,3 +1,4 @@
+import { setImageSize } from "../src/mdbar/mdinsert.ts";
 import { trustedHtml } from "../src/core/htmlutil.ts";
 import { resetStorage } from "./helpers/mock-storage.ts";
 import test from "node:test";
@@ -221,4 +222,27 @@ test("offline: боломжгүй орчинд шууд үндсэн төлөв�
     setActive: () => shown.push("active"),
   });
   assert.deepEqual(shown, ["Бэлэн"]);
+});
+
+test("blocked remote placeholder counts when rotating the next image", () => {
+  const { area, img, edit, frame } = imageSetup(
+    "![cover](https://example.org/cover.png)\n\n![a](a.png)",
+  );
+  const cover = document.createElement("button");
+  cover.className = "md-image-remote";
+  img.before(cover);
+  img.click();
+  frame.querySelector<HTMLButtonElement>(".image-rotate")!.click();
+  assert.equal(
+    area.value,
+    "![cover](https://example.org/cover.png)\n\n![a](a.png){rotate=90}",
+  );
+  edit.destroy();
+});
+
+test("rotating an image retains parentheses in its source", () => {
+  assert.equal(
+    setImageSize("![](figure(1).png)", 0, { rotate: 90 }, 0)?.text,
+    "![](figure(1).png){rotate=90}",
+  );
 });

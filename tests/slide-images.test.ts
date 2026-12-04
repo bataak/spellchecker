@@ -147,3 +147,56 @@ test("buildPptx ба buildOdp: холимог догол дахь зургийг
   const odp = unzipSync(buildOdp(deck, { images }));
   assert.match(strFromU8(odp["content.xml"]!), /<draw:image /);
 });
+
+for (const content of [
+  "- Figure ![](logo.png)",
+  "| Diagram |\n| --- |\n| ![](logo.png) |",
+]) {
+  test("slide exports retain the image in " + content, () => {
+    const deck = deckDoc(splitSlides(parse("## Slide\n\n" + content)));
+    const images = new Map([
+      [
+        imageKey({ src: "logo.png" }),
+        { ext: "png" as const, bytes: PNG, widthPx: 2, heightPx: 1 },
+      ],
+    ]);
+    assert.deepEqual(
+      deckImages(deck).map((i) => i.src),
+      ["logo.png"],
+    );
+    const pptx = unzipSync(buildPptx(deck, { images }));
+    assert.match(strFromU8(pptx["ppt/slides/slide1.xml"]!), /<p:pic>/);
+    assert.deepEqual(pptx["ppt/media/image1.png"], PNG);
+    const odp = unzipSync(buildOdp(deck, { images }));
+    assert.match(strFromU8(odp["content.xml"]!), /<draw:image /);
+    assert.deepEqual(odp["Pictures/image1.png"], PNG);
+    assert.match(
+      deckPrintHtml(
+        deck,
+        new Map([
+          [
+            imageKey({ src: "logo.png" }),
+            { url: "blob:logo", blob: null, widthPx: 2, heightPx: 1 },
+          ],
+        ]),
+      ),
+      /<img[^>]*src="blob:logo"/,
+    );
+  });
+}
+
+test("numbered slide substeps retain numbering and nesting in each output", () => {
+  const deck = deckDoc(
+    splitSlides(
+      parse("## Steps\n\n- Set up\n    1. Align\n    2. Tighten\n- Finish"),
+    ),
+  );
+  const ppt = strFromU8(unzipSync(buildPptx(deck))["ppt/slides/slide1.xml"]!);
+  assert.equal(ppt.match(/<a:buAutoNum /g)?.length, 2);
+  assert.equal(ppt.match(/lvl="1"/g)?.length, 2);
+  const odp = strFromU8(unzipSync(buildOdp(deck))["content.xml"]!);
+  assert.match(odp, /Set up<\/text:p><text:list text:style-name="L_number">/);
+  const html = deckPrintHtml(deck);
+  assert.match(html, />1\.<\/span>Align/);
+  assert.match(html, />2\.<\/span>Tighten/);
+});

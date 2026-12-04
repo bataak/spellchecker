@@ -4,7 +4,7 @@ import { escapeAttr, setHtml, trustedHtml } from "../core/htmlutil.ts";
 import type { ExportFormat } from "./exportformats.ts";
 
 export interface ExportParts {
-  readonly overlay: HTMLElement;
+  readonly overlay: HTMLDialogElement;
   readonly nameInput: HTMLInputElement;
   readonly tocField: HTMLElement;
   readonly tocInput: HTMLInputElement;
@@ -50,14 +50,14 @@ export function missingItems(missing: readonly string[]): Html {
 export function buildExportDialog(
   formats: readonly ExportFormat[],
 ): ExportParts {
-  const overlay = document.createElement("div");
+  const overlay = document.createElement("dialog");
+  overlay.setAttribute("aria-label", "Файл болгож хадгалах");
   overlay.className = "export-backdrop";
   overlay.hidden = true;
   setHtml(
     overlay,
     trustedHtml(
-      '<div class="export-panel" role="dialog" aria-modal="true" ' +
-        'aria-label="Файл болгож хадгалах">' +
+      '<div class="export-panel">' +
         '<h2 class="export-title">Файл болгож хадгалах</h2>' +
         '<label class="export-field">Нэр' +
         '<input class="export-name" type="text" autocomplete="off" ' +

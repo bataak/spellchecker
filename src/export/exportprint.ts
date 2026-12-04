@@ -1,4 +1,4 @@
-import { prepareImages } from "../files/images.ts";
+import { currentImages, prepareImages } from "../files/images.ts";
 import { parse } from "../markdown.ts";
 import { splitSlides } from "../doc/slides.ts";
 import { docImages } from "../office/docir.ts";
@@ -46,6 +46,8 @@ export function createPrinter(deps: PrintDeps): Printer {
   async function print(): Promise<void> {
     if (deps.isTex?.()) return printTex();
     const template = findTemplate(deps.template())!;
+    const store = currentImages();
+    const text = deps.editor.value;
     if (template.frame === "slides") {
       const [{ deckDoc, deckImages }, { deckPrintHtml }, fonts, frame] =
         await Promise.all([
@@ -54,8 +56,8 @@ export function createPrinter(deps: PrintDeps): Printer {
           import("../office/printfonts.ts"),
           import("./printframe.ts"),
         ]);
-      const deck = deckDoc(splitSlides(parse(deps.editor.value)));
-      const images = await prepareImages(deckImages(deck));
+      const deck = deckDoc(splitSlides(parse(text)));
+      const images = await prepareImages(deckImages(deck), store);
       await frame.printPage(deckPrintHtml(deck, images, fonts.printFontBase()));
       return;
     }
@@ -65,8 +67,8 @@ export function createPrinter(deps: PrintDeps): Printer {
       import("../office/printfonts.ts"),
       import("./printframe.ts"),
     ]);
-    const doc = applyTemplate(parse(deps.editor.value), template);
-    const images = await prepareImages(docImages(doc));
+    const doc = applyTemplate(parse(text), template);
+    const images = await prepareImages(docImages(doc), store);
     await frame.printPage(office.printHtml(doc, fonts.printFontBase(), images));
   }
 

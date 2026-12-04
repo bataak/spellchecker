@@ -1,3 +1,4 @@
+import { currentImages, type ImageStore } from "../files/images.ts";
 import { applyDataStyles, setHtml, trustedHtml } from "../core/htmlutil.ts";
 import { fitBlanks, parse, toHtml, type Block } from "../markdown.ts";
 import { resolveImages } from "./mdimages.ts";
@@ -10,6 +11,7 @@ export interface MarkdownView {
 
 export function createMarkdownView(body: HTMLElement): MarkdownView {
   let shownHtml: string | null = null;
+  let shownStore: ImageStore | null = null;
   let mathView: typeof import("./mathview.ts") | null = null;
 
   const renderMath = (next: HTMLElement): void => {
@@ -28,7 +30,9 @@ export function createMarkdownView(body: HTMLElement): MarkdownView {
     render(text, refresh) {
       const blocks = text.trim() ? parse(text) : [];
       const html = blocks.length ? toHtml(fitBlanks(blocks)) : "";
-      if (html !== shownHtml) {
+      const store = currentImages();
+      if (html !== shownHtml || store !== shownStore) {
+        shownStore = store;
         shownHtml = html;
         const next = document.createElement("div");
         setHtml(next, trustedHtml(html));

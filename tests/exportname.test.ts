@@ -29,3 +29,11 @@ test("savedName: нэрийн хэсэг хоосон бол анхны нэри
   assert.equal(savedName(" . txt", "тайлан", "txt"), " . txt".trim() + ".txt");
   assert.equal(savedName(" захидал ", "тайлан", "pdf"), "захидал.pdf");
 });
+
+test("export replaces a recognized extension from a different format", () => {
+  assert.equal(
+    savedName("audit-report.pdf", "untitled", "docx"),
+    "audit-report.docx",
+  );
+  assert.equal(savedName("v1.2", "untitled", "docx"), "v1.2.docx");
+});
