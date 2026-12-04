@@ -1,5 +1,16 @@
 # Changelog
 
+## [1.134.3](https://github.com/bataak/spellchecker/compare/v1.134.2...v1.134.3) (2026-12-04)
+
+
+### Bug Fixes
+
+* **collab:** keep surrogate pairs whole in minimal diffs ([5227029](https://github.com/bataak/spellchecker/commit/522702924a2fdceb248482842d95bcbd36fcf720))
+* **git:** strip .git only from the repository name ([6db0bc9](https://github.com/bataak/spellchecker/commit/6db0bc93ebd6a2ea33449bed7eb6fc26e5c16b5b))
+* **spell:** keep the stopped-checker notice after a worker crash ([9b07448](https://github.com/bataak/spellchecker/commit/9b074484da7dbd5664f216bd2d148e64633faea0))
+* **text:** lineStartAt returns 0 at the start of the text ([2f227f3](https://github.com/bataak/spellchecker/commit/2f227f3fa5c959557762a33fbada0290722b6c02))
+* **wipe:** delete the project database on reset ([27d1161](https://github.com/bataak/spellchecker/commit/27d116101bb8c492134c54fa559496301c67138a))
+
 ## [1.134.2](https://github.com/bataak/spellchecker/compare/v1.134.1...v1.134.2) (2026-12-04)
 
 
