@@ -2,7 +2,7 @@ import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { createServer } from "node:net";
 import { fileURLToPath } from "node:url";
-import { Miniflare } from "miniflare";
+import { Miniflare, supportedCompatibilityDate } from "miniflare";
 import ts from "typescript";
 
 export interface CollabServer {
@@ -61,13 +61,22 @@ export interface CollabOptions {
   readonly daily?: number;
 }
 
+const DEPLOYED_DATE = /^compatibility_date\s*=\s*"([\d-]+)"/m.exec(
+  readFileSync(join(WORKER, "collab", "wrangler.toml"), "utf8"),
+)![1]!;
+
+export const COMPAT_DATE =
+  DEPLOYED_DATE < supportedCompatibilityDate
+    ? DEPLOYED_DATE
+    : supportedCompatibilityDate;
+
 function options(port: number, origins: string, extra: CollabOptions) {
   const turn = extra.turn
     ? { TURN_KEY_ID: "key", TURN_KEY_TOKEN: "token" }
     : {};
   return {
     modules: MODULES,
-    compatibilityDate: "2026-08-01",
+    compatibilityDate: COMPAT_DATE,
     host: "127.0.0.1",
     port,
     durableObjects: {

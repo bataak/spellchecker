@@ -260,13 +260,31 @@ function clickAction(
   return target?.closest(".export-confirm") ? "run" : null;
 }
 
+const FOCUSABLE =
+  "button:not([disabled]), input:not([disabled]), select, textarea, a[href]";
+
+function wrapTab(overlay: HTMLElement, event: KeyboardEvent): void {
+  const items = [...overlay.querySelectorAll<HTMLElement>(FOCUSABLE)].filter(
+    (el) => el.getClientRects().length > 0,
+  );
+  const first = items[0];
+  const last = items.at(-1);
+  if (!first || !last) return event.preventDefault();
+  const edge = event.shiftKey ? first : last;
+  const inside = overlay.contains(document.activeElement);
+  if (inside && document.activeElement !== edge) return;
+  event.preventDefault();
+  (event.shiftKey ? last : first).focus();
+}
+
 function bindDialogKeys(
   parts: ExportParts,
   close: () => void,
   run: () => void,
 ): void {
   parts.overlay.addEventListener("keydown", (event) => {
-    if (event.key === "Escape") {
+    if (event.key === "Tab") wrapTab(parts.overlay, event);
+    else if (event.key === "Escape") {
       event.preventDefault();
       close();
     } else if (event.key === "Enter" && event.target === parts.nameInput) {
