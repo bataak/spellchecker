@@ -2,12 +2,7 @@ import stardictList from "virtual:stardict-index";
 import type { DictListEntry } from "./dictindex.ts";
 import { hasLatinHeadwords, type StarDict } from "./stardictformat.ts";
 import { loadStarDicts } from "./stardictload.ts";
-import {
-  idxDigest,
-  loadDictOrder,
-  loadUserDicts,
-  sortByOrder,
-} from "./userdicts.ts";
+import { loadDictOrder, loadUserDicts, sortByOrder } from "./userdicts.ts";
 
 export interface LoadedDict {
   id: string;
@@ -55,15 +50,6 @@ export function isLatinDict(dict: StarDict): boolean {
   return latin;
 }
 
-async function bundledEntry(dict: StarDict): Promise<LoadedDict> {
-  return {
-    id: "bundled:" + dict.info.bookname,
-    user: false,
-    digest: await idxDigest(dict.index.bytes),
-    dict,
-  };
-}
-
 async function loadUser(): Promise<UserResult> {
   try {
     const { loaded, failed } = await loadUserDicts();
@@ -88,12 +74,15 @@ async function loadBundled(
 ): Promise<BundledResult> {
   try {
     const { loaded, failed } = await loadStarDicts(dir(), list);
-    const entries = await Promise.all(
-      loaded.map(
-        async ({ entry, dict }) =>
-          [entry.base, await bundledEntry(dict)] as [string, LoadedDict],
-      ),
-    );
+    const entries = loaded.map(({ entry, dict }): [string, LoadedDict] => [
+      entry.base,
+      {
+        id: "bundled:" + dict.info.bookname,
+        user: false,
+        digest: "",
+        dict,
+      },
+    ]);
     return { loaded: entries, failed };
   } catch (err) {
     console.warn("StarDict ачаалагдсангүй:", err);

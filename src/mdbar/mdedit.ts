@@ -3,6 +3,9 @@ import { minimalDiff } from "../core/textdiff.ts";
 import { lineEndAt, lineStartAt } from "../core/text.ts";
 import { inRanges } from "../spell/codeskip.ts";
 import {
+  cutsInlineCode,
+  pairedInside,
+  stripMarkers,
   DIVIDER,
   PAGE_BREAK,
   blockRanges,
@@ -183,16 +186,6 @@ function trimSpan(text: string, start: number, end: number): [number, number] {
   return [s, e];
 }
 
-function markerPattern(marker: string): RegExp {
-  if (marker === "*") return /(?<!\*)\*(?!\*)/g;
-  return new RegExp(marker.replace(/[*`]/g, "\\$&"), "g");
-}
-
-function pairedInside(content: string, marker: string): boolean {
-  const n = content.match(markerPattern(marker))?.length ?? 0;
-  return n > 0 && n % 2 === 0;
-}
-
 function spanWrapped(
   text: string,
   s: number,
@@ -295,6 +288,7 @@ export function toggleWrap(
   )
     return toggleWrapLines(text, s, e, marker);
 
+  if (marker !== "`" && cutsInlineCode(text, s, e)) return { text, start, end };
   if (s === e) {
     const run = Math.min(runBefore(text, start, ch), runAfter(text, start, ch));
     if (wrapped(run, marker)) {
@@ -341,7 +335,7 @@ export function toggleWrap(
   }
 
   if (paired) {
-    const plain = inside.replace(markerPattern(marker), "");
+    const plain = stripMarkers(inside, marker);
     if (wrapped(outer, marker))
       return {
         text: text.slice(0, s) + plain + text.slice(e),

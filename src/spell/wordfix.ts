@@ -21,22 +21,28 @@ export function replaceAllWord(
   primaryPattern: CasePattern,
   onlyAt?: number | null,
   skip: SkipRange[] = [],
+  targets: Iterable<{ word: string; index: number }> = tokenize(text),
+  selected?: Token,
 ): { text: string; caret: number } {
   baseRepl = baseRepl.replace(/\s+$/, "");
   const targetLower = originalLower.replace(/\s+$/, "");
   let result = "";
   let cursor = 0;
   let caret = caretOffset;
-  for (const { word, index } of tokenize(text)) {
+  for (const { word, index } of targets) {
     const trail = (word.match(/\s+$/) || [""])[0];
     const core = trail ? word.slice(0, word.length - trail.length) : word;
     if (
+      text.slice(index, index + word.length) === word &&
       core.toLowerCase() === targetLower &&
       (onlyAt == null || index === onlyAt) &&
       !inRanges(skip, index)
     ) {
       result += text.slice(cursor, index);
-      const rep = fitCase(core, baseRepl, primaryPattern || "lower");
+      const rep =
+        selected?.word === word
+          ? baseRepl
+          : fitCase(core, baseRepl, primaryPattern);
       if (caretOffset != null && index + word.length <= caretOffset) {
         caret += rep.length - core.length;
       }

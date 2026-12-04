@@ -38,8 +38,26 @@ export interface SpellSession {
   plainFences(text: string, word: string): SkipRange[];
 }
 
+function uncheckedWords(
+  text: string,
+  tokens: Iterable<Tokenized>,
+  cache: ReadonlyMap<string, boolean>,
+): Set<string> {
+  const need = new Set<string>();
+  let prev: Tokenized | null = null;
+  for (const token of tokens) {
+    const { word, joined } = token;
+    const probe = joined ?? word;
+    if (checkable(word) && !cache.has(probe)) need.add(probe);
+    const compound = prev && dashCompound(text, prev, token);
+    if (compound && !cache.has(compound.word)) need.add(compound.word);
+    prev = token;
+  }
+  return need;
+}
+
 export function createSpellSession(deps: SpellSessionDeps): SpellSession {
-  const cache = new Map<string, boolean>();
+  let cache = new Map<string, boolean>();
   const isCorrect = (word: string): boolean => cache.get(word) ?? true;
 
   const skipFor = (text: string): SkipRange[] => {
@@ -51,20 +69,25 @@ export function createSpellSession(deps: SpellSessionDeps): SpellSession {
     });
   };
 
+  async function correctNow(word: string): Promise<boolean> {
+    const target = cache;
+    const known = target.get(word);
+    if (known !== undefined) return known;
+    const checkResults = await deps.checker.checkWords([word]);
+    const correct = checkResults[word] === true;
+    if (cache !== target) return correctNow(word);
+    if (word in checkResults) target.set(word, correct);
+    return correct;
+  }
+
   return {
-    clear: () => cache.clear(),
+    clear() {
+      cache = new Map();
+    },
 
     async ensureChecked(text, tokens = tokenize(text)) {
-      const need = new Set<string>();
-      let prev: Tokenized | null = null;
-      for (const token of tokens) {
-        const { word, joined } = token;
-        const probe = joined ?? word;
-        if (checkable(word) && !cache.has(probe)) need.add(probe);
-        const compound = prev && dashCompound(text, prev, token);
-        if (compound && !cache.has(compound.word)) need.add(compound.word);
-        prev = token;
-      }
+      const target = cache;
+      const need = uncheckedWords(text, tokens, cache);
       if (!need.size) return;
       const words = [...need];
       const notify = words.length > CHECK_NOTICE_MIN;
@@ -74,22 +97,15 @@ export function createSpellSession(deps: SpellSessionDeps): SpellSession {
         words,
         CHECK_BATCH,
         async (done, total) => {
-          if (!notify) return;
+          if (!notify || cache !== target) return;
           const pct = Math.floor((done / total) * 100);
           await deps.progress("Алдааг шалгаж байна… " + pct + "%", false);
         },
       );
-      for (const [word, correct] of results) cache.set(word, correct);
+      for (const [word, correct] of results) target.set(word, correct);
     },
 
-    async correctNow(word) {
-      const known = cache.get(word);
-      if (known !== undefined) return known;
-      const checkResults = await deps.checker.checkWords([word]);
-      const correct = checkResults[word] === true;
-      cache.set(word, correct);
-      return correct;
-    },
+    correctNow,
 
     computeBad(text, tokens = tokenize(text)) {
       const bad: Token[] = [];

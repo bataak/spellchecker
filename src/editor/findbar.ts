@@ -7,7 +7,6 @@ import {
   matchAt,
   matchBefore,
   matchesIn,
-  MATCH_LIMIT,
   replaceEdits,
   shiftOffset,
   type Edit,
@@ -225,8 +224,7 @@ function paintCount(
   readOnly: boolean,
 ): void {
   const { query, count } = parts;
-  const total =
-    matches.length >= MATCH_LIMIT ? MATCH_LIMIT + "+" : matches.length;
+  const total = matches.length;
   count.textContent = query.value
     ? (current >= 0 ? current + 1 : 0) + "/" + total
     : "";
@@ -420,7 +418,13 @@ function createFindCore(deps: FindBarDeps, parts: Parts) {
   const search = (from: number, reveal = true): void => {
     searched = editor.value;
     const { word, exact } = parts;
-    matches = findAll(searched, query.value, pressed(word), pressed(exact));
+    matches = findAll(
+      searched,
+      query.value,
+      pressed(word),
+      pressed(exact),
+      Infinity,
+    );
     current = matchAfter(matches, from);
     paint(reveal);
   };
@@ -447,9 +451,8 @@ function createFindCore(deps: FindBarDeps, parts: Parts) {
       fresh();
       if (!matches.length) return;
       if (!realign(forward))
-        current = forward
-          ? matchAfter(matches, anchor() + 1)
-          : matchBefore(matches, anchor());
+        current =
+          (current + (forward ? 1 : matches.length - 1)) % matches.length;
       paint(true);
     },
     replaceOne(): void {
@@ -472,14 +475,7 @@ function createFindCore(deps: FindBarDeps, parts: Parts) {
       fresh();
       if (!matches.length) return;
       const at = editor.selectionStart;
-      const every = findAll(
-        editor.value,
-        query.value,
-        pressed(parts.word),
-        pressed(parts.exact),
-        Infinity,
-      );
-      const edits = swap(deps, parts, every, (all) => shiftOffset(at, all));
+      const edits = swap(deps, parts, matches, (all) => shiftOffset(at, all));
       origin = shiftOrigin(origin, edits);
       search(home());
     },

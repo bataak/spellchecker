@@ -1,6 +1,7 @@
-import { lineAt, lineStartAt, lineEndAt } from "../core/text.ts";
+import { isDivider, splitCells } from "../markdown/blocks.ts";
+import { escapedAt, lineStartAt, lineEndAt } from "../core/text.ts";
 import { inRanges, fencedCode } from "../spell/codeskip.ts";
-import { codeRanges, mergeRanges } from "../spell/skipranges.ts";
+import { inlineRanges, codeRanges, mergeRanges } from "../spell/skipranges.ts";
 import type { SkipRange } from "../spell/skipranges.ts";
 
 export const DIVIDER = /^[\s|:-]*-[\s|:-]*$/;
@@ -13,21 +14,40 @@ export function unquote(line: string): string {
   return line.replace(QUOTED, "");
 }
 
+let lastTableText = "";
+let tableLines = new Set<number>();
+
+function tableLineStarts(text: string): Set<number> {
+  if (text === lastTableText) return tableLines;
+  const rows = new Set<number>();
+  const lines = text.split("\n").map(unquote);
+  let inside = false;
+  let offset = 0;
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i]!;
+    const next = lines[i + 1];
+    inside =
+      line.includes("|") &&
+      (inside ||
+        (next !== undefined &&
+          isDivider(next) &&
+          splitCells(next).length === splitCells(line).length));
+    if (inside) rows.add(offset);
+    offset = lineEndAt(text, offset) + 1;
+  }
+  lastTableText = text;
+  tableLines = rows;
+  return rows;
+}
+
 export function inTable(
   text: string,
   from: number,
-  to: number,
+  _to: number,
   line: string,
 ): boolean {
-  const bare = unquote(line);
-  if (!bare.includes("|")) return false;
-  if (/^\s*\|/.test(bare)) return true;
-  const prev = from > 0 ? unquote(lineAt(text, from - 1)) : "";
-  const next = to < text.length ? unquote(lineAt(text, to + 1)) : "";
-  return (
-    (prev.includes("|") && DIVIDER.test(prev)) ||
-    (next.includes("|") && DIVIDER.test(next))
-  );
+  if (!line.includes("|")) return false;
+  return /^\s*\|/.test(unquote(line)) || tableLineStarts(text).has(from);
 }
 
 export function caretInTable(text: string, caret: number): boolean {
@@ -109,4 +129,48 @@ export function blockRanges(text: string): SkipRange[] {
   const math = text.includes("$$") || text.includes("\\[");
   if (!math) return code;
   return mergeRanges([...code, ...displayMath(plain, code)]);
+}
+
+function markerPattern(marker: string): RegExp {
+  if (marker === "*") return /(?<!\*)\*(?!\*)/g;
+  return new RegExp(marker.replace(/[*`]/g, "\\$&"), "g");
+}
+
+function visibleMarkers(content: string, marker: string): number[] {
+  const code =
+    marker !== "`" && content.includes("`") ? inlineRanges(content, []) : [];
+  return [...content.matchAll(markerPattern(marker))]
+    .map((match) => match.index)
+    .filter(
+      (at) =>
+        !inRanges(code, at) &&
+        !escapedAt(content, at) &&
+        (!/\s/.test(content[at - 1] ?? " ") ||
+          !/\s/.test(content[at + marker.length] ?? " ")),
+    );
+}
+
+export function pairedInside(content: string, marker: string): boolean {
+  const n = visibleMarkers(content, marker).length;
+  return n > 0 && n % 2 === 0;
+}
+
+export function stripMarkers(inside: string, marker: string): string {
+  const positions = new Set(visibleMarkers(inside, marker));
+  return inside.replace(markerPattern(marker), (match: string, at: number) =>
+    positions.has(at) ? "" : match,
+  );
+}
+export function cutsInlineCode(
+  text: string,
+  start: number,
+  end: number,
+): boolean {
+  return (
+    text.includes("`") &&
+    inlineRanges(text, []).some(
+      ({ start: a, end: b }) =>
+        (start > a && start < b) || (end > a && end < b),
+    )
+  );
 }

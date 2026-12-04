@@ -1,3 +1,4 @@
+import { divEnd } from "../markdown/divs.ts";
 import { lineAt, lineEndAt, lineStartAt } from "../core/text.ts";
 import type { Edit } from "./mdedit.ts";
 
@@ -26,26 +27,15 @@ function rowAt(text: string, pos: number): number {
   return row;
 }
 
-function closeOf(lines: readonly string[], open: number): number {
-  let depth = 0;
-  for (let i = open + 1; i < lines.length; i += 1) {
-    const line = lines[i]!;
-    if (FENCE_OPEN.test(line)) depth += 1;
-    else if (FENCE_CLOSE.test(line)) {
-      if (depth === 0) return i;
-      depth -= 1;
-    }
-  }
-  return -1;
-}
-
 function enclosingAlign(
   lines: readonly string[],
   first: number,
   last: number,
 ): AlignDiv | null {
+  const code = codeBlocks(lines);
   let depth = 0;
   for (let i = first; i >= 0; i -= 1) {
+    if (code.some(([a, b]) => i >= a && i <= b)) continue;
     const line = lines[i]!;
     if (FENCE_CLOSE.test(line)) {
       if (i !== first) depth += 1;
@@ -56,7 +46,7 @@ function enclosingAlign(
       depth -= 1;
       continue;
     }
-    const close = closeOf(lines, i);
+    const close = divEnd(lines, i);
     if (close < 0) return null;
     const match = ALIGN_OPEN.exec(line);
     if (match !== null && close >= last)
@@ -214,7 +204,7 @@ export function toggleAlign(
     top > 0 &&
     /^\s*\|/.test(lines[top]!) &&
     FENCE_OPEN.test(lines[top - 1]!) &&
-    closeOf(lines, top - 1) === bottom + 1
+    divEnd(lines, top - 1) === bottom + 1
   ) {
     top -= 1;
     bottom += 1;

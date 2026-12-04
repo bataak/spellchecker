@@ -1,3 +1,4 @@
+import "fake-indexeddb/auto";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { dictPartOf, groupDictFiles } from "../src/dict/userdicts.ts";
@@ -94,4 +95,67 @@ test("дутуу файлуудыг тодорхойлно", async () => {
   assert.deepEqual(missingParts({ ifo: 1, idx: 1, dict: 1 }), []);
   assert.deepEqual(missingParts({ syn: 1 }), ["ifo", "idx", "dict"]);
   assert.equal("Toli" + PART_LABELS.dict, "Toli.dict.dz");
+});
+
+const encoder = new TextEncoder();
+
+function glossary(
+  name: string,
+  definition: string,
+  declared = definition.length,
+) {
+  const idx = new Uint8Array(13);
+  idx.set(encoder.encode("rock"));
+  new DataView(idx.buffer).setUint32(9, declared);
+  return {
+    "lex.ifo": encoder.encode(
+      "StarDict's dict ifo file\nversion=2.4.2\nsametypesequence=m\nwordcount=1\nbookname=" +
+        name,
+    ),
+    "lex.idx": idx,
+    "lex.dict": encoder.encode(definition),
+  };
+}
+async function installGlossary(
+  name: string,
+  definition: string,
+  declared?: number,
+) {
+  const { importDictFiles } = await import("../src/dict/userdicts.ts");
+  return importDictFiles(
+    Object.entries(glossary(name, definition, declared)).map(
+      ([file, bytes]) => new File([bytes], file),
+    ),
+  );
+}
+test("truncated definition update preserves the installed glossary", async () => {
+  const { getUserDict } = await import("../src/dict/userdicts.ts");
+  assert.deepEqual((await installGlossary("Geology", "stone")).added, [
+    "Geology",
+  ]);
+  assert.deepEqual((await installGlossary("Geology", "cut", 6)).failed, [
+    "lex",
+  ]);
+  assert.equal(await (await getUserDict("Geology"))?.dict.text(), "stone");
+});
+test("equal-length definition updates replace the old bytes", async () => {
+  const { getUserDict } = await import("../src/dict/userdicts.ts");
+  await installGlossary("Volcano", "lava");
+  assert.deepEqual((await installGlossary("Volcano", "tuff")).updated, [
+    "Volcano",
+  ]);
+  assert.equal(await (await getUserDict("Volcano"))?.dict.text(), "tuff");
+  assert.deepEqual((await installGlossary("Volcano", "tuff")).skipped, [
+    "Volcano",
+  ]);
+});
+test("each archive directory can contain a glossary with the same basename", async () => {
+  const { importDictFiles } = await import("../src/dict/userdicts.ts");
+  const { zipSync } = await import("fflate");
+  const zip = zipSync({
+    math: glossary("Math", "one"),
+    music: glossary("Music", "two"),
+  });
+  const result = await importDictFiles([new File([zip.slice()], "group.zip")]);
+  assert.deepEqual(result.added.sort(), ["Math", "Music"]);
 });

@@ -1,13 +1,9 @@
+import { tokenize } from "./spellchecker.ts";
 import { casePattern, type CasePattern } from "./caseform.ts";
 import { inRanges } from "./codeskip.ts";
 import { mergeRanges, type SkipRange } from "./skipranges.ts";
-import { dashNormalizeApply, isDashSuffix, type Token } from "./textcheck.ts";
-import {
-  periodSplitDots,
-  replaceAllWord,
-  splitEveryOccurrence,
-  wordAtCaret,
-} from "./wordfix.ts";
+import { isDashSuffix, type Token } from "./textcheck.ts";
+import { replaceAllWord, wordAtCaret } from "./wordfix.ts";
 
 export interface Replaced {
   readonly text: string;
@@ -27,26 +23,20 @@ export function planSuggestion(
   replacement: string,
   base: SkipRange[],
   fences: SkipRange[],
+  marked?: readonly Token[],
 ): Replaced | null {
   const skip = mergeRanges([...base, ...fences]);
 
-  const dashFix = dashNormalizeApply(text, token, replacement, skip);
-  if (dashFix) return dashFix;
-
-  const dots = periodSplitDots(token.word, replacement);
-  if (dots.length > 0) {
-    const split = splitEveryOccurrence(
-      text,
-      token.word,
-      dots,
-      token.start,
-      skip,
-    );
-    if (split) return split;
-  }
-
+  if (text.slice(token.start, token.end) !== token.word) return null;
   const inFence = inRanges(fences, token.start);
   const onlyAt = inFence || isDashSuffix(text, token) ? token.start : null;
+  const targets =
+    marked?.map(({ word, start }) => ({ word, index: start })) ??
+    [...tokenize(text)].filter((hit) => hit.word === token.word);
+  if (!marked && !targets.some((hit) => hit.index === token.start)) {
+    targets.push({ word: token.word, index: token.start });
+    targets.sort((a, b) => a.index - b.index);
+  }
   const next = replaceAllWord(
     text,
     token.word.toLowerCase(),
@@ -55,6 +45,8 @@ export function planSuggestion(
     casePattern(token.word),
     onlyAt,
     inFence ? base : skip,
+    targets,
+    token,
   );
   return next.text === text ? null : next;
 }
@@ -101,6 +93,7 @@ export function propagateFix(
   fix: PendingFix,
   word: string,
   skip: SkipRange[],
+  marked?: readonly Token[],
 ): Replaced | null {
   const next = replaceAllWord(
     text,
@@ -110,6 +103,7 @@ export function propagateFix(
     fix.originalPattern || "lower",
     null,
     skip,
+    marked?.map(({ word, start }) => ({ word, index: start })),
   );
   return next.text === text ? null : next;
 }

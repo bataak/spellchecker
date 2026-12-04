@@ -32,3 +32,7 @@ test("charCount: эможи, нийлмэл эможиг нэг тэмдэгт �
   assert.equal(charCount("ном дэвтэр"), 10);
   assert.equal(charCount(""), 0);
 });
+
+test("the first empty line starts at offset zero", () => {
+  assert.equal(lineStartAt("\nBody", 0), 0);
+});

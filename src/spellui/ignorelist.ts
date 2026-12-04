@@ -19,22 +19,17 @@ function doExport(): void {
   downloadBlob(blob, "algasah-ugs.txt");
 }
 
-const APOS = /['\u2019]/g;
-const HAS_LATIN = /[A-Za-z\u00C0-\u024F]/;
-const LATIN_WORD_RE =
-  /^[A-Za-z\u00C0-\u024F][A-Za-z\u00C0-\u024F'\u2019-]{1,49}$/;
-const CYR_WORD_RE =
-  /^[\u0400-\u04FF](?:[\u0400-\u04FF-]|\.(?=[\u0400-\u04FF])){1,49}$/u;
+const IMPORT_WORD =
+  /^[\p{L}\p{N}][\p{L}\p{N}\p{M}]*(?:['’‐‑–—.-][\p{L}\p{N}\p{M}]+)*$/u;
 
 export function normalizeImport(raw: string): string | null {
-  const trimmedWord = raw.trim().normalize("NFC");
-  if (!trimmedWord) return null;
-  if (HAS_LATIN.test(trimmedWord)) {
-    const stem = ignoreStem(trimmedWord);
-    return LATIN_WORD_RE.test(stem) ? stem : null;
+  const word = raw.trim().normalize("NFC");
+  if ([...word].length < 2 || !IMPORT_WORD.test(word)) return null;
+  if (/\p{Script=Latin}/u.test(word) && /\p{Script=Cyrillic}/u.test(word)) {
+    const stem = ignoreStem(word);
+    return /\p{Script=Cyrillic}/u.test(stem) ? null : stem;
   }
-  const stripped = trimmedWord.replace(APOS, "");
-  return CYR_WORD_RE.test(stripped) ? stripped : null;
+  return word;
 }
 
 export function syncIgnoreVisibility(): void {

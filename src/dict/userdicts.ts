@@ -3,9 +3,8 @@ import { noteError } from "../core/errorlog.ts";
 import { databaseOpener, requestResult } from "../core/idb.ts";
 import { gunzipped } from "../archive/fflate.ts";
 import { IFO_MAGIC, parseIfo, type StarDict } from "./stardictformat.ts";
-import { buildStarDict } from "./stardictload.ts";
+import { buildStarDict, checkCoverage } from "./stardictload.ts";
 import {
-  baseName,
   extractArchive,
   isArchiveName,
   isJunkEntry,
@@ -87,8 +86,36 @@ export function classifyImport(
   return stored ? "update" : "add";
 }
 
+export async function dictionaryDigest(dict: StarDict): Promise<string> {
+  const { sametypesequence, idxoffsetbits, posTagged } = dict.info;
+  const parts = [
+    sametypesequence,
+    idxoffsetbits,
+    posTagged,
+    await idxDigest(dict.index.bytes),
+    dict.syn ? await idxDigest(dict.syn.bytes) : null,
+  ];
+  const chunkSize = 1024 * 1024;
+  for (let start = 0; start < dict.dict.size; start += chunkSize) {
+    const bytes = await dict.dict.read(
+      start,
+      Math.min(chunkSize, dict.dict.size - start),
+    );
+    parts.push(await idxDigest(bytes));
+  }
+  return (
+    "v2:" + (await idxDigest(new TextEncoder().encode(JSON.stringify(parts))))
+  );
+}
+
 async function digestOf(record: UserDict): Promise<string> {
-  return record.digest ?? (await idxDigest(new Uint8Array(record.idx)));
+  if (record.digest?.startsWith("v2:")) return record.digest;
+  try {
+    return await dictionaryDigest(await openUserDict(record));
+  } catch (error) {
+    noteError(error);
+    return "";
+  }
 }
 
 const PARTS: [RegExp, DictPart][] = [
@@ -249,6 +276,9 @@ async function openUserDict(record: UserDict): Promise<StarDict> {
     record.syn ? new Uint8Array(record.syn) : null,
     record.dict,
   );
+  checkCoverage(dict);
+  if (dict.info.synwordcount && !dict.syn)
+    throw new Error(record.name + ": .syn файл алга");
   if (record.label) dict.info.bookname = record.label;
   return dict;
 }
@@ -263,10 +293,11 @@ export async function loadUserDicts(): Promise<UserLoad> {
   if (typeof indexedDB === "undefined") return result;
   for (const record of await listUserDicts()) {
     try {
+      const dict = await openUserDict(record);
       result.loaded.push({
         name: record.name,
-        digest: await digestOf(record),
-        dict: await openUserDict(record),
+        digest: record.digest?.startsWith("v2:") ? record.digest : "",
+        dict,
       });
     } catch (err) {
       console.warn("Хэрэглэгчийн толь ачаалагдсангүй:", record.name, err);
@@ -296,16 +327,16 @@ async function importGroup(
   const syn = group.syn ? await readBytes(group.syn) : null;
   const dict: UserDict = {
     name: info.bookname || base,
-    digest: await idxDigest(idx),
     ifo,
     idx: idx.slice().buffer,
     syn: syn ? syn.slice().buffer : null,
     dict: group.dict,
     saved: Date.now(),
   };
-  const existing = await getUserDict(dict.name).catch(() => undefined);
+  dict.digest = await dictionaryDigest(await openUserDict(dict));
+  const existing = await getUserDict(dict.name);
   const action = classifyImport(
-    { name: dict.name, digest: dict.digest! },
+    { name: dict.name, digest: dict.digest },
     known,
     existing ? { name: existing.name, digest: await digestOf(existing) } : null,
   );
@@ -314,7 +345,6 @@ async function importGroup(
     result.skipped.push(label);
     return;
   }
-  await openUserDict(dict);
   if (existing?.label) dict.label = existing.label;
   await saveUserDict(dict);
   (action === "update" ? result.updated : result.added).push(label);
@@ -327,8 +357,8 @@ export async function expandArchive(file: File): Promise<File[]> {
   );
   return entries
     .filter((entry) => !isJunkEntry(entry.name))
-    .filter((entry) => dictPartOf(baseName(entry.name)))
-    .map((entry) => new File([entry.data.slice()], baseName(entry.name)));
+    .filter((entry) => dictPartOf(entry.name))
+    .map((entry) => new File([entry.data.slice()], entry.name));
 }
 
 export async function importDictFiles(
@@ -342,6 +372,16 @@ export async function importDictFiles(
     incomplete: [],
     failed: [],
   };
+  async function importFiles(parts: File[]): Promise<void> {
+    for (const [base, group] of groupDictFiles(parts)) {
+      try {
+        await importGroup(base, group, known, result);
+      } catch (error) {
+        noteError(error);
+        result.failed.push(base);
+      }
+    }
+  }
   const plain: File[] = [];
   for (const file of files) {
     if (!isArchiveName(file.name)) {
@@ -349,19 +389,12 @@ export async function importDictFiles(
       continue;
     }
     try {
-      plain.push(...(await expandArchive(file)));
+      await importFiles(await expandArchive(file));
     } catch (error) {
       noteError(error);
       result.failed.push(file.name);
     }
   }
-  for (const [base, group] of groupDictFiles(plain)) {
-    try {
-      await importGroup(base, group, known, result);
-    } catch (error) {
-      noteError(error);
-      result.failed.push(base);
-    }
-  }
+  await importFiles(plain);
   return result;
 }

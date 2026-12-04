@@ -76,13 +76,18 @@ function closingRun(src: string, from: number, width: number): number {
   return -1;
 }
 
-function mask(src: string, held: string[]): string {
+interface HeldText {
+  value: string;
+  escaped: boolean;
+}
+
+function mask(src: string, held: HeldText[]): string {
   let out = "";
   let i = 0;
   while (i < src.length) {
     const ch = src[i]!;
     if (ch === "\\" && ESCAPABLE.includes(src[i + 1] ?? "\n")) {
-      held.push(src[i + 1]!);
+      held.push({ value: src[i + 1]!, escaped: true });
       out += HOLD + (held.length - 1) + HOLD;
       i += 2;
       continue;
@@ -95,9 +100,15 @@ function mask(src: string, held: string[]): string {
     let open = i;
     while (src[open] === "`") open++;
     const close = closingRun(src, open, open - i);
-    const end = close < 0 ? open : close + open - i;
-    out += src.slice(i, end);
-    i = end;
+    const ticks = src.slice(i, open);
+    if (close < 0) {
+      out += ticks;
+      i = open;
+    } else {
+      held.push({ value: src.slice(open, close), escaped: false });
+      out += ticks + HOLD + (held.length - 1) + HOLD + ticks;
+      i = close + ticks.length;
+    }
   }
   return out;
 }
@@ -122,10 +133,13 @@ function maskBrackets(src: string): string {
   return parts.reverse().join(BRACKET);
 }
 
-function unmask(src: string, held: string[], raw = false): string {
+function unmask(src: string, held: HeldText[], raw = false): string {
   return src
     .replace(new RegExp(HOLD + "(\\d+)" + HOLD, "g"), (_, i: string) =>
-      held[Number(i)] === undefined ? "" : (raw ? "\\" : "") + held[Number(i)],
+      held[Number(i)] === undefined
+        ? ""
+        : (raw && held[Number(i)]!.escaped ? "\\" : "") +
+          held[Number(i)]!.value,
     )
     .replaceAll(BRACKET, "[");
 }
@@ -230,7 +244,11 @@ const tokenPattern = (link: string, image: string, live: number): RegExp =>
     [
       "(`+)([\\s\\S]*?)\\1",
       ...SPANS.map((each, i) => (live & (1 << i) ? each.pattern : DEAD_SPAN)),
-      emphasis("\\*", 1, "(?:[^*]|\\*\\*(?![\\s*])[^*]+?(?<!\\s)\\*\\*)+?"),
+      emphasis(
+        "\\*",
+        1,
+        "(?:[^*]|(?<=\\s)\\*(?=\\s)|\\*\\*(?![\\s*])[^*]+?(?<!\\s)\\*\\*)+?",
+      ),
       wordBound(emphasis("_", 1, "[^_]+?")),
       link,
       "<((?:[a-z][a-z0-9+.-]*:|[^\\s<>@]+@)[^\\s<>]+)>",
@@ -325,7 +343,7 @@ export function imageAttrs(node: {
   return parts.length ? "{" + parts.join(" ") + "}" : "";
 }
 
-function appendText(out: Inline[], s: string, held: string[]): void {
+function appendText(out: Inline[], s: string, held: HeldText[]): void {
   if (!s) return;
   const parts = unmask(s, held).split("\n");
   parts.forEach((part, index) => {
@@ -361,14 +379,14 @@ function emphasisNode(
 
 function tokenNode(
   m: RegExpExecArray,
-  held: string[],
+  held: HeldText[],
   lifted: readonly Inline[],
 ): Inline | null {
   const inner = (src: string): Inline[] => parseInlineMasked(src, held, lifted);
   if (m[2] !== undefined)
     return {
       type: "code",
-      value: unmask(m[2].replace(/\n/g, " ").trim(), held, true),
+      value: unmask(m[2], held, true).replace(/\n/g, " ").trim(),
     };
   const emphasis = emphasisNode(m, inner);
   if (emphasis) return emphasis;
@@ -397,7 +415,7 @@ function tokenNode(
 
 function parseInlineMasked(
   src: string,
-  held: string[],
+  held: HeldText[],
   lifted: readonly Inline[],
 ): Inline[] {
   const out: Inline[] = [];
@@ -472,7 +490,7 @@ function hardBreaks(masked: string): string {
 }
 
 export function inlineOf(src: string, breaks: boolean): Inline[] {
-  const held: string[] = [];
+  const held: HeldText[] = [];
   const lifted: Inline[] = [];
   const clean = src.replace(/[\u0001\u0002\u0004]/g, "");
   const masked = mask(liftSpans(clean, lifted), held);

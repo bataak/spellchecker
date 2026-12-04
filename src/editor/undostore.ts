@@ -1,7 +1,7 @@
 import { type History } from "./undomodel.ts";
 import { noteError } from "../core/errorlog.ts";
 import { isFileSlot, PROJECT_SLOT } from "../core/fileslots.ts";
-import { databaseOpener } from "../core/idb.ts";
+import { databaseOpener, transactionDone } from "../core/idb.ts";
 
 export function checksum(text: string): string {
   let hash = 0x811c9dc5;
@@ -67,6 +67,7 @@ export const HISTORY_MAX_AGE_MS = 90 * 24 * 60 * 60 * 1000;
 export interface HistoryScope {
   readonly files: ReadonlySet<string>;
   readonly project: {
+    readonly uid?: string;
     readonly pending: boolean;
     readonly files: readonly string[];
   } | null;
@@ -79,11 +80,15 @@ export function keepHistory(
   scope: HistoryScope,
 ): boolean {
   if (scope.now - savedAt > HISTORY_MAX_AGE_MS) return false;
-  const [base = "", path] = slot.split("\u0000");
+  const [base = "", identity, path] = slot.split("\u0000");
   if (isFileSlot(base)) return scope.files.has(base);
-  if (base !== PROJECT_SLOT || path === undefined) return true;
+  if (base !== PROJECT_SLOT || identity === undefined) return true;
   if (!scope.project) return false;
-  return scope.project.pending || scope.project.files.includes(path);
+  if (scope.project.uid !== undefined && scope.project.uid !== identity)
+    return false;
+  return (
+    scope.project.pending || scope.project.files.includes(path ?? identity)
+  );
 }
 
 export function pruneUndo(
@@ -127,13 +132,15 @@ export async function dropStored(slot: string): Promise<void> {
   }
 }
 
-export async function saveStored(entry: Stored): Promise<void> {
+export async function saveStored(entry: Stored): Promise<boolean> {
   try {
     const db = await openDb();
-    await done(
-      db.transaction(STORE, "readwrite").objectStore(STORE).put(entry),
-    );
+    const tx = db.transaction(STORE, "readwrite");
+    tx.objectStore(STORE).put(entry);
+    await transactionDone(tx);
+    return true;
   } catch (error) {
     noteError(error);
+    return false;
   }
 }

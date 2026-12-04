@@ -77,3 +77,32 @@ test("plainFences: markup горимд эсвэл латин биш үгэнд �
   assert.deepEqual(session([], true).spell.plainFences(text, "code"), []);
   assert.ok(session([]).spell.plainFences(text, "code").length > 0);
 });
+
+test("clearing the session discards in-flight dictionary results", async () => {
+  let complete!: (values: Record<string, boolean>) => void;
+  let first = true;
+  const spell = createSpellSession({
+    checker: {
+      checkWords: async () => {
+        if (!first) return { colour: false };
+        first = false;
+        return new Promise<Record<string, boolean>>((resolve) => {
+          complete = resolve;
+        });
+      },
+    },
+    markup: () => false,
+    isLatex: () => false,
+    progress: async () => {},
+  });
+  const previous = spell.ensureChecked("colour");
+  await new Promise<void>((resolve) => setImmediate(resolve));
+  spell.clear();
+  await spell.ensureChecked("colour");
+  complete({ colour: true });
+  await previous;
+  assert.deepEqual(
+    spell.computeBad("colour").bad.map((t) => t.word),
+    ["colour"],
+  );
+});

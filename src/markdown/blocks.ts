@@ -13,7 +13,7 @@ const ORDERED_RE = /^(\s*)(\d+)[.)]\s+(.*)$/;
 const QUOTE_RE = /^\s*>\s?(.*)$/s;
 const HEADING_ATTRS = /^([\s\S]*?)\s+(\{\s*(?:[.#-]|[\w-]+=)[^{}]*\})\s*$/;
 
-function splitCells(line: string): string[] {
+export function splitCells(line: string): string[] {
   const cells = splitPipes(line.trim());
   if (cells[0]?.trim() === "") cells.shift();
   if (cells.at(-1)?.trim() === "") cells.pop();
@@ -47,7 +47,7 @@ function headingContinues(line: string | undefined): boolean {
   );
 }
 
-function isDivider(line: string | undefined): boolean {
+export function isDivider(line: string | undefined): boolean {
   if (line === undefined || !line.includes("-")) return false;
   const cells = splitCells(line);
   return (

@@ -34,9 +34,9 @@ const TEX_TWO_ARGS = new RegExp(
 
 const TEX_BREAK = /\\\\\*?\[[^\]\n]*\]/g;
 
-const TEX_BEGIN_DOC = /\\begin\{document\}/;
+const TEX_BEGIN_DOC = /\\begin\{document\}/g;
 
-const TEX_END_DOC = /\\end\{document\}/;
+const TEX_END_DOC = /\\end\{document\}/g;
 
 const TEX_SECTION =
   /^[ \t]*\\(?:part|chapter|(?:sub){0,2}section|(?:sub)?paragraph)\*?\s*[[{]/m;
@@ -52,7 +52,6 @@ export function hasTexSyntax(text: string): boolean {
 }
 
 export function looksLatex(text: string): boolean {
-  if (/\\documentclass\b|\\begin\{document\}/.test(text)) return true;
   if (text.indexOf("\\") < 0) return false;
   let prose = "";
   let at = 0;
@@ -65,7 +64,11 @@ export function looksLatex(text: string): boolean {
     at = end;
   }
   prose += text.slice(at);
-  if (TEX_SECTION.test(prose)) return true;
+  if (
+    /\\documentclass\b|\\begin\{document\}/.test(prose) ||
+    TEX_SECTION.test(prose)
+  )
+    return true;
   return (prose.match(TEX_MARKUP)?.length ?? 0) >= 2;
 }
 
@@ -74,18 +77,25 @@ export function latexRanges(text: string): SkipRange[] {
     return [];
 
   const ranges: SkipRange[] = [];
-  const begin = TEX_BEGIN_DOC.exec(text);
-  if (begin !== null)
-    ranges.push({ start: 0, end: begin.index + begin[0].length });
-  const end = TEX_END_DOC.exec(text);
-  if (end !== null) ranges.push({ start: end.index, end: text.length });
+  const literals = mergeRanges([
+    ...collect(text, TEX_COMMENT),
+    ...collect(text, TEX_VERBATIM),
+    ...collect(text, TEX_VERB),
+  ]);
+  const marker = (pattern: RegExp) =>
+    [...text.matchAll(pattern)].find(
+      (match) =>
+        !literals.some((r) => r.start <= match.index && match.index < r.end),
+    );
+  const begin = marker(TEX_BEGIN_DOC);
+  if (begin) ranges.push({ start: 0, end: begin.index + begin[0].length });
+  const end = marker(TEX_END_DOC);
+  if (end) ranges.push({ start: end.index, end: text.length });
 
   return mergeRanges([
     ...ranges,
     ...codeRanges(text, true),
-    ...collect(text, TEX_COMMENT),
-    ...collect(text, TEX_VERBATIM),
-    ...collect(text, TEX_VERB),
+    ...literals,
     ...collect(text, TEX_KEY_ARG),
     ...collect(text, TEX_TWO_ARGS),
     ...collect(text, TEX_BREAK),

@@ -1,3 +1,4 @@
+import { at, KEYS, readJson, writeJson, remove } from "../core/store.ts";
 import { remoteChanges, swapOrigin } from "./editortext.ts";
 import {
   emptyHistory,
@@ -52,23 +53,57 @@ function historyInput(event: InputEvent): "undo" | "redo" | null {
 function createSaver() {
   const memory = new Map<string, Stored>();
   const timers = new Map<string, number>();
+  const pending = new Map<string, Stored>();
+  const backupKey = (slot: string) => at(KEYS.undoPending, slot);
+  function flush(slot: string): void {
+    window.clearTimeout(timers.get(slot));
+    timers.delete(slot);
+    const entry = memory.get(slot);
+    if (entry)
+      void saveStored(entry).then((saved) => {
+        if (!saved || pending.get(slot) !== entry) return;
+        pending.delete(slot);
+        remove(backupKey(slot));
+      });
+  }
+  const flushAll = (): void => {
+    for (const [slot, entry] of pending) writeJson(backupKey(slot), entry);
+    for (const slot of timers.keys()) flush(slot);
+  };
+  window.addEventListener("pagehide", flushAll);
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "hidden") flushAll();
+  });
   return {
-    memory,
+    cached(slot: string, expected: string): Stored | null {
+      const current = memory.get(slot);
+      if (current) return current;
+      const entry = readJson(backupKey(slot)) as Stored | null;
+      if (
+        entry?.slot !== slot ||
+        entry.sum !== expected ||
+        !Array.isArray(entry.history?.undo) ||
+        !Array.isArray(entry.history.redo)
+      )
+        return null;
+      this.save(entry);
+      return entry;
+    },
     save(entry: Stored): void {
       memory.set(entry.slot, entry);
-      clearTimeout(timers.get(entry.slot));
+      pending.set(entry.slot, entry);
+      window.clearTimeout(timers.get(entry.slot));
       timers.set(
         entry.slot,
-        window.setTimeout(() => {
-          timers.delete(entry.slot);
-          void saveStored(entry);
-        }, SAVE_DELAY_MS),
+        window.setTimeout(() => flush(entry.slot), SAVE_DELAY_MS),
       );
     },
     forget(slot: string): Promise<void> {
-      clearTimeout(timers.get(slot));
+      window.clearTimeout(timers.get(slot));
       timers.delete(slot);
       memory.delete(slot);
+      pending.delete(slot);
+      remove(backupKey(slot));
       return dropStored(slot);
     },
   };
@@ -104,21 +139,12 @@ export function initUndoHistory(deps: UndoDeps): UndoControl {
   let slot = deps.slot();
   let value = editor.value;
   let selection = selectionOf(editor);
+  let composing = false;
   const saver = createSaver();
   let loadSeq = 0;
 
   const persist = (): void => {
-    const sum = checksum(value);
-    saver.save({ slot, history, sum, savedAt: Date.now() });
-  };
-
-  const adopt = (
-    stored: Stored | null | undefined,
-    expected: string,
-  ): boolean => {
-    if (!stored || stored.sum !== expected) return false;
-    history = stored.history;
-    return true;
+    saver.save({ slot, history, sum: checksum(value), savedAt: Date.now() });
   };
 
   const restart = (): void => {
@@ -132,19 +158,21 @@ export function initUndoHistory(deps: UndoDeps): UndoControl {
     restart();
     const seq = ++loadSeq;
     const expected = checksum(value);
-    if (saver.memory.has(slot)) {
-      adopt(saver.memory.get(slot), expected);
+    const current = saver.cached(slot, expected);
+    if (current) {
+      if (current.sum === expected) history = current.history;
       return;
     }
     void loadStored(slot).then((stored) => {
-      if (seq !== loadSeq) return;
+      if (seq !== loadSeq || stored?.sum !== expected) return;
       if (history.undo.length || history.redo.length) return;
-      adopt(stored, expected);
+      history = stored.history;
     });
   };
 
   const trackSelection = (): void => {
-    if (document.activeElement === editor) selection = selectionOf(editor);
+    if (!composing && document.activeElement === editor)
+      selection = selectionOf(editor);
   };
 
   const apply = (result: Applied | null): void => {
@@ -191,10 +219,17 @@ export function initUndoHistory(deps: UndoDeps): UndoControl {
       baseline();
       return;
     }
-    if (!input.isComposing) recordEdit();
+    if (!input.isComposing && !composing) recordEdit();
   });
 
-  editor.addEventListener("compositionend", recordEdit);
+  editor.addEventListener("compositionstart", () => {
+    selection = selectionOf(editor);
+    composing = true;
+  });
+  editor.addEventListener("compositionend", () => {
+    composing = false;
+    recordEdit();
+  });
 
   const reset = (): void => {
     loadSeq++;

@@ -127,3 +127,19 @@ test("findAll: хязгааргүй үед 10 000-аас олон олдоцыг
   assert.equal(every.length, MATCH_LIMIT + 5);
   assert.equal(replaceAll(text, every, "ном", "дэвтэр").includes("ном"), false);
 });
+
+test("canonical matches select and replace the original UTF-16 range", () => {
+  const decomposed = "Сайн".normalize("NFD");
+  const text = decomposed + " Сайн";
+  const matches = findAll(text, "Сайн", true, true);
+  assert.deepEqual(matches, [
+    { from: 0, to: decomposed.length },
+    { from: decomposed.length + 1, to: text.length },
+  ]);
+  assert.deepEqual(matches, findAll(text, decomposed, true, true));
+  assert.equal(
+    replaceEdits(text, matches, "Сайн", "Баяртай", true).text,
+    "Баяртай Баяртай",
+  );
+  assert.deepEqual(findAll("и\u0306\u0301", "й"), [{ from: 0, to: 2 }]);
+});

@@ -303,3 +303,22 @@ test("бусад үсэг, латин үг, холимог нэрийг хөнд
   assert.equal(typeAtEnd("YouTube-ийн ", "insertText", " ").handled, false);
   assert.equal(typeAtEnd("\u0275 ", "insertText", " ").handled, false);
 });
+
+test("normalizing a collapsed drop preserves the caret and neighboring source", () => {
+  const dropped = "Ёстой".normalize("NFD");
+  const prior = "Сайн".normalize("NFD");
+  const editor = fakeEditor(prior + " " + dropped + " tail");
+  const caret = prior.length + 1 + dropped.length;
+  editor.setSelectionRange(caret, caret);
+  withExecCommand(nativeEdit(editor), () => {
+    assert.equal(
+      composeDropped(asArea(editor), typed("insertFromDrop", dropped)),
+      true,
+    );
+  });
+  assert.equal(editor.value, prior + " Ёстой tail");
+  assert.deepEqual(
+    [editor.selectionStart, editor.selectionEnd],
+    [caret - 2, caret - 2],
+  );
+});

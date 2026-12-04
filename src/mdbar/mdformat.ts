@@ -1,7 +1,7 @@
 import { applyEdit, enterInsert } from "./mdedit.ts";
 import { insertImage } from "./mdinsert.ts";
 import { replaceRange } from "../editor/editortext.ts";
-import { freeImagePath, pickImage, putImage } from "../files/images.ts";
+import { currentImages, pickImage } from "../files/images.ts";
 import { formatEdit, type Role } from "./mdbuttons.ts";
 import type { ButtonState } from "./mdbuttonstate.ts";
 import { closestTarget } from "../ui/dom.ts";
@@ -18,18 +18,19 @@ export function bindFormatting(d: FormatDeps): () => void {
 
   function run(role: Role): void {
     const start = editor.selectionStart;
-    if (role === "image")
+    if (role === "image") {
+      const store = currentImages();
       void pickImage().then((file) => {
-        if (!file) return;
-        const src = freeImagePath(file.name, file);
-        putImage(src, file);
+        if (!file || store !== currentImages()) return;
+        const src = store.freePath(file.name, file);
+        store.put(src, file);
         applyEdit(
           editor,
           insertImage(editor.value, Math.min(start, editor.value.length), src),
         );
         buttons.sync();
       });
-    else
+    } else
       applyEdit(
         editor,
         formatEdit(role, editor.value, start, editor.selectionEnd, new Date()),

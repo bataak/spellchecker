@@ -36,28 +36,7 @@ const DOMAIN = new RegExp(
   "gi",
 );
 
-const MD_LABEL = new RegExp(String.raw`\[([^\]\n]+)\](?=\(|\[|:)`, "g");
-
 const EMAIL = /\b[\w.+-]+@[\w-]+(?:\.[\w-]+)+\b/g;
-
-function urlLikeLabels(text: string): SkipRange[] {
-  const ranges: SkipRange[] = [];
-  MD_LABEL.lastIndex = 0;
-
-  for (;;) {
-    const match = MD_LABEL.exec(text);
-    if (match === null) break;
-
-    const label = match[1]!;
-    DOMAIN.lastIndex = 0;
-    if (!DOMAIN.test(label) && !/^(?:https?|ftp):/i.test(label)) continue;
-
-    const start = match.index + match[0].indexOf(label);
-    ranges.push({ start, end: start + label.length });
-  }
-
-  return ranges;
-}
 
 export function linkRanges(text: string): SkipRange[] {
   return mergeRanges([
@@ -65,7 +44,6 @@ export function linkRanges(text: string): SkipRange[] {
     ...collect(text, MD_ATTRS, 1),
     ...collect(text, DIV_ATTRS, 1),
     ...collect(text, DOMAIN),
-    ...urlLikeLabels(text),
     ...collect(text, MD_DEFINITION, 1),
     ...collect(text, AUTOLINK),
     ...collect(text, BARE_URL),

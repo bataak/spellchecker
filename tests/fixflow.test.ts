@@ -11,6 +11,14 @@ const setup = (known = true) => {
   const flow = createFixFlow({
     editor: editor as unknown as HTMLTextAreaElement,
     spell: {
+      computeBad: (text) => ({
+        total: 2,
+        bad: [...text.matchAll(/байнаа/gi)].map((m) => ({
+          word: m[0],
+          start: m.index,
+          end: m.index + m[0].length,
+        })),
+      }),
       correctNow: async () => known,
       skipFor: () => [],
       plainFences: () => [],

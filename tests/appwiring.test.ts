@@ -192,22 +192,23 @@ test("openPolicy: ижил нэртэй, өөр агуулгатай файлы�
   };
   globals.document = { querySelector: () => null };
   const hold = (): void => assert.fail("hold");
+  const handle = {} as FileSystemFileHandle;
   const policy = (bar: OpenSlots) =>
-    createOpenPolicy({ slots: () => bar, hold, ask });
+    createOpenPolicy({ slots: () => bar, hold, ask, handleOf: () => handle });
 
   const clean = slots({ found: null, named: "file-3" });
-  assert.equal(await policy(clean)("a.txt", "new", "ШИНЭ"), "reload");
+  assert.equal(await policy(clean)("a.txt", "new", "ШИНЭ", handle), "reload");
   assert.deepEqual(clean.shown, ["file-3"]);
   assert.equal(asked.length, 0);
 
   const dirty = slots({ found: null, named: "file-3", dirty: true });
-  assert.equal(await policy(dirty)("a.txt", "new", "ШИНЭ"), "keep");
+  assert.equal(await policy(dirty)("a.txt", "new", "ШИНЭ", handle), "keep");
   assert.match(
     asked[0]!,
     /^«a\.txt» файл дискэн дээр өөрчлөгджээ\. Файлыг дахин дуудах уу\? Таны өөрчлөлт устаж болзошгүй\.$/,
   );
   answer = true;
-  assert.equal(await policy(dirty)("a.txt", "new", "ШИНЭ"), "reload");
+  assert.equal(await policy(dirty)("a.txt", "new", "ШИНЭ", handle), "reload");
 
   const office = slots({ found: null, named: "file-4" });
   assert.equal(await policy(office)("a.docx", "new", null), "new");
@@ -238,7 +239,7 @@ test("openPolicy: өөр хавтасны ижил нэртэй файлыг ш�
     await policy(same)("a.txt", "h", "t", entry("/a/a.txt")),
     "reload",
   );
-  assert.equal(await policy(same)("a.txt", "h", "t", null), "reload");
+  assert.equal(await policy(same)("a.txt", "h", "t", null), "new");
 });
 
 test("openPolicy: хязгаарт хүрвэл мэдэгдэж false буцаана", async () => {

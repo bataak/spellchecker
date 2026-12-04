@@ -123,3 +123,48 @@ test("tokenize: салгасан токенуудын байрлал эх бич
     assert.equal(text.slice(index, index + word.length), word);
   }
 });
+
+test("a fatal worker settles pending requests and makes checking unavailable", async (t) => {
+  const { MultiSpellChecker } = await import("../src/spell/spellchecker.ts");
+  const previous = globalThis.Worker;
+  globalThis.Worker = class {
+    postMessage() {}
+  } as unknown as typeof Worker;
+  t.after(() => {
+    globalThis.Worker = previous;
+  });
+  const checker = new MultiSpellChecker();
+  const init = checker.init("/");
+  checker._onMessage({
+    type: "ready",
+    loaded: ["mn_MN"],
+    failed: [],
+    pending: ["en_US"],
+    mnVersion: null,
+    source: null,
+    fallbackReason: null,
+  });
+  await init;
+  const pending = checker.checkWords(["teh"]);
+  checker._fatal("worker unavailable");
+  assert.equal(checker.ready, false);
+  assert.deepEqual(await pending, {});
+  assert.deepEqual(await checker.checkWords(["teh"]), {});
+  assert.deepEqual(
+    (await checker.whenComplete()).failed.map((f) => f.id),
+    ["en_US"],
+  );
+});
+
+test("overlapping token iterators retain their own cursor", () => {
+  const words = tokenize("one two three");
+  assert.equal(words.next().value?.word, "one");
+  assert.deepEqual(
+    [...tokenize("new text")].map((t) => t.word),
+    ["new", "text"],
+  );
+  assert.deepEqual(
+    [...words].map((t) => t.word),
+    ["two", "three"],
+  );
+});

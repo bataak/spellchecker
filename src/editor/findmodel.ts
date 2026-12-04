@@ -17,6 +17,26 @@ export interface Edit {
   readonly size: number;
 }
 
+function sourceOffsets(text: string, normalized: string): Int32Array {
+  const offsets = new Int32Array(normalized.length + 1).fill(-1);
+  offsets[0] = 0;
+  let source = 0;
+  let target = 0;
+  let sourceLength = 0;
+  let targetLength = 0;
+  for (const ch of normalized) {
+    target += ch.length;
+    targetLength += ch.normalize("NFD").length;
+    while (sourceLength < targetLength && source < text.length) {
+      const original = String.fromCodePoint(text.codePointAt(source)!);
+      source += original.length;
+      sourceLength += original.normalize("NFD").length;
+    }
+    if (sourceLength === targetLength) offsets[target] = source;
+  }
+  return offsets;
+}
+
 export function findAll(
   text: string,
   query: string,
@@ -25,12 +45,22 @@ export function findAll(
   limit = MATCH_LIMIT,
 ): Match[] {
   if (!query) return [];
-  const body = query.replace(SPECIAL, "\\$&");
+  const normalized = text.normalize("NFC");
+  const offsets = normalized === text ? null : sourceOffsets(text, normalized);
+  const body = query.normalize("NFC").replace(SPECIAL, "\\$&");
   const source = whole ? "(?<!" + EDGE + ")" + body + "(?!" + EDGE + ")" : body;
   const pattern = new RegExp(source, exact ? "gu" : "giu");
   const out: Match[] = [];
-  for (const match of text.matchAll(pattern)) {
-    out.push({ from: match.index, to: match.index + match[0].length });
+  for (const match of normalized.matchAll(pattern)) {
+    const end = match.index + match[0].length;
+    const from = offsets?.[match.index] ?? match.index;
+    const to = offsets?.[end] ?? end;
+    if (
+      offsets &&
+      (from < 0 || to < 0 || text.slice(from, to).normalize("NFC") !== match[0])
+    )
+      continue;
+    out.push({ from, to });
     if (out.length >= limit) break;
   }
   return out;

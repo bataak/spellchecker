@@ -1,3 +1,4 @@
+import { dictionaryDigest } from "../dict/userdicts.ts";
 import type { WorkerRequest, WorkerResponse, DictFailure } from "./messages.ts";
 import { createDictLookup } from "./dictlookup.ts";
 import { createStarDictStore, isLatinDict } from "../dict/stardictstore.ts";
@@ -120,14 +121,21 @@ self.onmessage = async (e: MessageEvent<WorkerRequest>) => {
     post({
       type: "listDicts",
       id: msg.id,
-      dicts: store.loaded().map(({ id, user, digest, dict }) => ({
-        id,
-        digest,
-        name: dict.info.bookname,
-        words: dict.info.wordcount,
-        user,
-        latin: isLatinDict(dict),
-      })),
+      dicts: await Promise.all(
+        store.loaded().map(async (entry) => {
+          const { id, user, dict } = entry;
+          if (!msg.peek && !entry.digest)
+            entry.digest = await attemptAsync(() => dictionaryDigest(dict), "");
+          return {
+            id,
+            digest: entry.digest,
+            name: dict.info.bookname,
+            words: dict.info.wordcount,
+            user,
+            latin: isLatinDict(dict),
+          };
+        }),
+      ),
     });
     return;
   }

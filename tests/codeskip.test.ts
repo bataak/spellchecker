@@ -549,3 +549,25 @@ test("inline code spans consecutive lines of one block quote", () => {
   assert.ok(inRanges(ranges, text.indexOf("үргэлжлэл")));
   assert.ok(!inRanges(ranges, text.indexOf("дахин")));
 });
+
+test("TeX examples and comments leave subsequent prose checkable", async () => {
+  const { looksLatex } = await import("../src/spell/texskip.ts");
+  assert.equal(
+    looksLatex(
+      "A heading\n~~~tex\n\\documentclass{article}\n\\begin{document}\n~~~\nTypoo",
+    ),
+    false,
+  );
+  const tex = "\\begin{document}\n% \\end{document}\nTypoo\n\\end{document}";
+  assert.equal(
+    inRanges(skipRanges(tex, { latex: true }), tex.indexOf("Typoo")),
+    false,
+  );
+});
+test("a domain in a link label only skips the address", () => {
+  const source = "[teh example.com news](/guide)";
+  const skip = skipRanges(source);
+  assert.equal(inRanges(skip, source.indexOf("teh")), false);
+  assert.equal(inRanges(skip, source.indexOf("example")), true);
+  assert.equal(inRanges(skip, source.indexOf("news")), false);
+});

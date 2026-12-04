@@ -64,6 +64,7 @@ export function createDictLife(deps: DictLifeDeps): DictLife {
   };
 
   const reportFatal = async (reason: string): Promise<void> => {
+    docStatus.markReady(false);
     if (await appUpdate.recoverStale()) return;
     status.set(
       html`Алдаа шалгагч зогслоо: ${escapeHtml(String(reason))} — хуудсыг дахин
@@ -83,6 +84,7 @@ export function createDictLife(deps: DictLifeDeps): DictLife {
         checker.setActive(dicts.active());
         appUpdate.setDictVersion(mnVersion);
         await deps.recheckAll();
+        if (checker.dead) return;
         if (loaded.length) {
           dicts.loaded(loaded, failed, fallbackReason);
           indicateOffline();
@@ -99,6 +101,7 @@ export function createDictLife(deps: DictLifeDeps): DictLife {
         });
         watchRefresh();
         void checker.whenComplete().then((done) => {
+          if (checker.dead) return;
           dicts.completed(
             checker.loadedIds,
             [...(failed || []), ...done.failed],

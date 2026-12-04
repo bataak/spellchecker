@@ -12,10 +12,20 @@ const text = "Сайн байнаа уу. Байнаа гэж бичлээ.";
 const token = { word: "байнаа", start: 5, end: 11 };
 
 test("planSuggestion бүх давталтыг үсгийн хэлбэрийг хадгалж солино", () => {
-  assert.deepEqual(planSuggestion(text, token, "байна", [], []), {
-    text: "Сайн байна уу. Байна гэж бичлээ.",
-    caret: 10,
-  });
+  assert.deepEqual(
+    planSuggestion(
+      text,
+      token,
+      "байна",
+      [],
+      [],
+      [token, { word: "Байнаа", start: 16, end: 22 }],
+    ),
+    {
+      text: "Сайн байна уу. Байна гэж бичлээ.",
+      caret: 10,
+    },
+  );
 });
 
 test("planSuggestion өөрчлөлтгүй бол null буцаана", () => {
@@ -37,6 +47,10 @@ test("planSuggestion цэгийн дараах зайг бүх давталта�
       "үг. Нэг",
       [],
       [],
+      [
+        { word: "үг.Нэг", start: 0, end: 6 },
+        { word: "үг.Нэг", start: 7, end: 13 },
+      ],
     ),
     { text: "үг. Нэг үг. Нэг", caret: 7 },
   );
@@ -78,4 +92,24 @@ test("propagateFix засварыг бусад давталтад тараана
     { text: "Сайн байна уу. Байна гэж бичлээ.", caret: 10 },
   );
   assert.equal(propagateFix("Сайн байна уу.", 10, fix, "байна", []), null);
+});
+
+test("only marked occurrences change, and the selected spelling is inserted literally", () => {
+  const source = "Brian saw a brian scan.";
+  const typo = { word: "brian", start: 12, end: 17 };
+  assert.equal(
+    planSuggestion(source, typo, "brain", [], [], [typo])?.text,
+    "Brian saw a brain scan.",
+  );
+  assert.equal(
+    planSuggestion("tHE", { word: "tHE", start: 0, end: 3 }, "the", [], [])
+      ?.text,
+    "the",
+  );
+  const word = "МУИС–ых";
+  assert.equal(
+    planSuggestion(word, { word, start: 0, end: word.length }, "МУИС", [], [])
+      ?.text,
+    "МУИС",
+  );
 });

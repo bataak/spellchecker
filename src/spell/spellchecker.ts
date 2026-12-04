@@ -100,7 +100,6 @@ type RpcPayload =
 interface PendingEntry {
   resolve: (msg: RpcResponse) => void;
   type: RpcType;
-  payload: RpcPayload;
 }
 
 export class MultiSpellChecker implements SpellChecker {
@@ -115,6 +114,7 @@ export class MultiSpellChecker implements SpellChecker {
   private readonly _fatalEvent = createEmitter<string>();
   private readonly _dictUpdated = createEmitter<DictUpdate>();
   private readonly _dictScripts = createEmitter<boolean>();
+  private loading: string[] = [];
   private _seq: number;
   private _pending: Map<number, PendingEntry>;
   private _initHandler: ((msg: InitProgressMessage) => void) | null;
@@ -158,13 +158,8 @@ export class MultiSpellChecker implements SpellChecker {
     return this._dictScripts.on(listener);
   }
 
-  _deadResult(type: RpcType, payload: RpcPayload): RpcResponse {
-    if (type === "check") {
-      const results: Record<string, boolean> = {};
-      const words = "words" in payload ? payload.words : [];
-      for (const word of words) results[word] = true;
-      return { type: "check", id: 0, results };
-    }
+  _deadResult(type: RpcType): RpcResponse {
+    if (type === "check") return { type: "check", id: 0, results: {} };
     if (type === "lookup") return { type: "lookup", id: 0, found: null };
     if (type === "define")
       return { type: "define", id: 0, source: "", entries: [], dicts: -1 };
@@ -174,12 +169,18 @@ export class MultiSpellChecker implements SpellChecker {
 
   _fatal(reason: unknown): void {
     if (this.dead) return;
+    const wasReady = this.ready;
     this.dead = true;
+    this.ready = false;
+    this._restResolve?.({
+      loaded: [],
+      failed: this.loading.map((id) => ({ id, error: String(reason) })),
+    });
     const pendingList = [...this._pending.values()];
     this._pending.clear();
     for (const pending of pendingList)
-      pending.resolve(this._deadResult(pending.type, pending.payload));
-    if (!this.ready && this._initHandler) {
+      pending.resolve(this._deadResult(pending.type));
+    if (!wasReady && this._initHandler) {
       this._initHandler({ type: "error", error: String(reason) });
     } else {
       this._fatalEvent.emit(String(reason));
@@ -187,6 +188,8 @@ export class MultiSpellChecker implements SpellChecker {
   }
 
   _onMessage(msg: WorkerResponse): void {
+    if (this.dead) return;
+    if (msg.type === "error") return this._fatal(msg.error);
     if (msg.type === "dictUpdated") {
       if (msg.id === "mn_MN") this.mnVersion = msg.version;
       this._dictUpdated.emit({ id: msg.id, version: msg.version });
@@ -214,10 +217,12 @@ export class MultiSpellChecker implements SpellChecker {
   }
 
   init(base: string): Promise<InitResult> {
+    if (this.dead) return Promise.reject(new Error("worker unavailable"));
     return new Promise((resolve, reject) => {
       this._initHandler = (msg: InitProgressMessage) => {
         if (msg.type === "ready") {
           this.ready = true;
+          this.loading = msg.pending;
           this.loadedIds = msg.loaded.slice();
           this.mnVersion = msg.mnVersion;
           this.source = msg.source;
@@ -231,14 +236,11 @@ export class MultiSpellChecker implements SpellChecker {
             fallbackReason: msg.fallbackReason,
           });
         } else if (msg.type === "complete") {
+          this.loading = [];
           this.loadedIds = this.loadedIds.concat(msg.loaded);
           this._restResolve!({ loaded: msg.loaded, failed: msg.failed });
         } else if (msg.type === "error") {
-          if (this.ready) {
-            this._fatalEvent.emit(String(msg.error));
-          } else {
-            reject(new Error(msg.error));
-          }
+          reject(new Error(msg.error));
         }
       };
       this.worker.postMessage({ type: "init", base });
@@ -250,20 +252,16 @@ export class MultiSpellChecker implements SpellChecker {
   }
 
   _rpc(type: RpcType, payload: RpcPayload): Promise<RpcResponse> {
-    if (this.dead) return Promise.resolve(this._deadResult(type, payload));
+    if (this.dead) return Promise.resolve(this._deadResult(type));
     const id = ++this._seq;
     return new Promise((resolve) => {
-      this._pending.set(id, { resolve, type, payload });
+      this._pending.set(id, { resolve, type });
       this.worker.postMessage({ type, id, ...payload });
     });
   }
 
   async checkWords(words: string[]): Promise<Record<string, boolean>> {
-    if (!this.ready || this.dead || !words.length) {
-      const allCorrectResults: Record<string, boolean> = {};
-      for (const word of words) allCorrectResults[word] = true;
-      return allCorrectResults;
-    }
+    if (!this.ready || this.dead || !words.length) return {};
     const msg = await this._rpc("check", { words });
     return msg.type === "check" ? msg.results : {};
   }
@@ -346,10 +344,8 @@ function* splitMixed(word: string, index: number): Generator<RawToken> {
 }
 
 export function* tokenize(text: string): Generator<RawToken> {
-  WORD_RE.lastIndex = 0;
-  let match;
   let prev: RawToken | null = null;
-  while ((match = WORD_RE.exec(text)) !== null) {
+  for (const match of text.matchAll(WORD_RE)) {
     for (const token of splitMixed(match[0], match.index)) {
       if (prev) {
         const gap = text.slice(prev.index + prev.word.length, token.index);

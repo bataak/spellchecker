@@ -201,3 +201,34 @@ test("execCommand ажиллахгүй үед цэвэрлэсэн бичвэр�
   key(editor, "z");
   assert.equal(editor.value, "бичвэр\nнэмсэн үгс");
 });
+
+test("pagehide flushes a pending edit before the debounce expires", async () => {
+  const first = editorWith("Before");
+  const control = initUndoHistory({ editor: first, slot: () => "quickreload" });
+  type(first, " after");
+  window.dispatchEvent(new Event("pagehide"));
+  await wait(30);
+  const second = editorWith("Before after");
+  initUndoHistory({ editor: second, slot: () => "quickreload" });
+  await wait(30);
+  key(second, "z");
+  assert.equal(second.value, "Before");
+  await control.forget("quickreload");
+});
+test("undo restores the selection from before the IME candidate changed", () => {
+  const editor = editorWith("ABCDE");
+  initUndoHistory({ editor, slot: () => "ime" });
+  editor.focus();
+  editor.setSelectionRange(1, 1);
+  editor.dispatchEvent(new Event("compositionstart"));
+  editor.value = "AにBCDE";
+  editor.setSelectionRange(1, 2);
+  editor.dispatchEvent(new InputEvent("beforeinput", { isComposing: true }));
+  editor.setSelectionRange(2, 2);
+  editor.dispatchEvent(new Event("compositionend"));
+  key(editor, "z");
+  assert.deepEqual(
+    [editor.value, editor.selectionStart, editor.selectionEnd],
+    ["ABCDE", 1, 1],
+  );
+});
