@@ -1,4 +1,5 @@
 import { decodeXml } from "../xmltext.ts";
+import { readAttr, scanXml } from "../docx/xml.ts";
 import { parsePart, SLIDE_VOCAB } from "../docx/parse.ts";
 import { applyEdits, buildIndex } from "../textdoc.ts";
 import type { SaveResult, TextEdit, TextIndex } from "../textdoc.ts";
@@ -12,54 +13,94 @@ export interface PptxDoc extends TextIndex {
 
 export const SLIDE_PARTS = /^ppt\/(slides|notesSlides)\/[a-zA-Z]+\d+\.xml$/;
 
-function deckOrder(entries: Record<string, Uint8Array>): string[] {
-  const deck = entries["ppt/presentation.xml"];
-  const rels = entries["ppt/_rels/presentation.xml.rels"];
-  if (!deck || !rels) return [];
-  const targets = new Map<string, string>();
-  for (const rel of decodeXml(rels).matchAll(/<Relationship\b[^>]*>/g)) {
-    const id = /\bId="([^"]+)"/.exec(rel[0])?.[1];
-    const target = /\bTarget="([^"]+)"/.exec(rel[0])?.[1];
-    if (id && target)
-      targets.set(id, "ppt/" + target.replace(/^\/?(?:ppt\/)?/, ""));
+const PACKAGE = "https://package.invalid";
+
+function partPath(target: string, source: string): string | null {
+  try {
+    const url = new URL(target, PACKAGE + "/" + source);
+    return url.origin === PACKAGE
+      ? decodeURIComponent(url.pathname.slice(1))
+      : null;
+  } catch {
+    return null;
   }
-  const order: string[] = [];
-  for (const slide of decodeXml(deck).matchAll(/<p:sldId\b[^>]*>/g)) {
-    const id = /\br:id="([^"]+)"/.exec(slide[0])?.[1];
-    const target = id && targets.get(id);
-    if (target) order.push(target);
-  }
-  return order;
 }
 
-function slideOrder(
-  names: string[],
-  entries: Record<string, Uint8Array>,
-): string[] {
-  const listed = deckOrder(entries);
-  const rank = (name: string): number => {
-    if (!name.startsWith("ppt/slides/")) return listed.length + 1;
-    const at = listed.indexOf(name);
-    return at < 0 ? listed.length : at;
-  };
-  const num = (name: string): number => {
-    const match = /(\d+)\.xml$/.exec(name);
-    return match === null ? 0 : Number.parseInt(match[1]!, 10);
-  };
+function relationships(
+  pkg: ZipPackage,
+  source: string,
+  type: string,
+): Map<string, string> {
+  const slash = source.lastIndexOf("/") + 1;
+  const dir = source.slice(0, slash);
+  const data = pkg.entries[dir + "_rels/" + source.slice(slash) + ".rels"];
+  const targets = new Map<string, string>();
+  if (!data) return targets;
+  const xml = decodeXml(data);
+  scanXml(
+    xml,
+    (tag) => {
+      if (
+        tag.kind === "close" ||
+        (tag.name !== "pkg:Relationship" && tag.name !== "Relationship")
+      )
+        return;
+      const kind = readAttr(xml, tag, "Type");
+      if (
+        (kind && !kind.endsWith("/" + type)) ||
+        readAttr(xml, tag, "TargetMode") === "External"
+      )
+        return;
+      const id = readAttr(xml, tag, "Id");
+      const target = readAttr(xml, tag, "Target");
+      if (!id || !target) return;
+      const path = partPath(target, source);
+      if (path !== null && Object.hasOwn(pkg.entries, path))
+        targets.set(id, path);
+    },
+    () => {},
+  );
+  return targets;
+}
 
-  return [...names].sort((left, right) => {
-    const byRank = rank(left) - rank(right);
-    return byRank !== 0 ? byRank : num(left) - num(right);
-  });
+function orderedParts(pkg: ZipPackage): string[] {
+  const source = "ppt/presentation.xml";
+  const data = pkg.entries[source];
+  const slides = new Set<string>();
+  if (data) {
+    const targets = relationships(pkg, source, "slide");
+    const xml = decodeXml(data);
+    scanXml(
+      xml,
+      (tag) => {
+        if (tag.kind === "close" || tag.name !== "p:sldId") return;
+        const id = readAttr(xml, tag, "r:id");
+        const slide = id && targets.get(id);
+        if (slide) slides.add(slide);
+      },
+      () => {},
+    );
+  }
+
+  const numbered = pkg.order
+    .filter((name) => SLIDE_PARTS.test(name))
+    .sort((left, right) =>
+      left.localeCompare(right, undefined, { numeric: true }),
+    );
+  for (const name of numbered)
+    if (name.startsWith("ppt/slides/")) slides.add(name);
+  const notes = new Set(
+    numbered.filter((name) => name.startsWith("ppt/notesSlides/")),
+  );
+  for (const slide of slides)
+    for (const name of relationships(pkg, slide, "notesSlide").values())
+      notes.add(name);
+  return [...slides, ...notes];
 }
 
 export function openPptx(bytes: Uint8Array): PptxDoc {
   const pkg = readZip(bytes);
-  const names = slideOrder(
-    pkg.order.filter((name) => SLIDE_PARTS.test(name)),
-    pkg.entries,
-  );
-
+  const names = orderedParts(pkg);
   if (names.length === 0) throw new Error("ppt/slides not found");
 
   const parts: DocxPart[] = [];
