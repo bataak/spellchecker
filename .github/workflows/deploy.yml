@@ -115,6 +115,9 @@ jobs:
             | xargs -r sed -i 's#https://aldaa\.bichig\.dev#https://${{ matrix.domain }}#g'
           grep -rnI 'aldaa\.bichig\.dev' site \
             --include='*.html' --include='*.xml' --include='*.txt' || true
+      - name: Add CSP meta
+        if: steps.latest.outputs.current == 'true'
+        run: sh scripts/mirror-csp.sh site
       - name: Keep old assets
         if: steps.latest.outputs.current == 'true'
         continue-on-error: true
