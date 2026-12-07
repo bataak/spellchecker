@@ -541,6 +541,10 @@ export function enterInsert(text: string, caret: number): "\n" | "\n\n" {
   if (inTable(text, from, to, line)) return "\n";
   if (inFence(text, caret)) return "\n";
   if (inMath(text, caret)) return "\n";
+  if (!text.slice(caret, to).trim() && to < text.length) {
+    const next = text.slice(to + 1, lineEndAt(text, to + 1));
+    if (next.trim()) return "\n";
+  }
 
   return "\n\n";
 }

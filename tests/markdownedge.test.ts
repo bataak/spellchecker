@@ -68,3 +68,14 @@ test("toggleWrap: `\\|` болон код доторх `|` бүхий нүдий
     t.replace("east\\|west", "*east\\|west*").replace("`x|y` z", "*`x|y` z*"),
   );
 });
+
+test("мөрийн төгсгөлд дараагийн мөр бичвэртэй бол Enter нэг мөр оруулна", () => {
+  assert.equal(enterInsert("Жишээ текст\nдараагийн мөр", 11), "\n");
+  assert.equal(enterInsert("Жишээ текст  \nдараагийн мөр", 11), "\n");
+});
+
+test("дараагийн мөр байхгүй эсвэл хоосон бол Enter хоёр мөр оруулна", () => {
+  assert.equal(enterInsert("Жишээ текст", 11), "\n\n");
+  assert.equal(enterInsert("Жишээ текст\n", 11), "\n\n");
+  assert.equal(enterInsert("Жишээ текст\n\nдараагийн догол", 11), "\n\n");
+});
