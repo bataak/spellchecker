@@ -1,5 +1,22 @@
 # Changelog
 
+## [1.135.0](https://github.com/bataak/spellchecker/compare/v1.134.5...v1.135.0) (2026-12-07)
+
+
+### Features
+
+* **md:** insert one line on Enter when the next line has text ([420867b](https://github.com/bataak/spellchecker/commit/420867b684bfbad0fe4114c4c8e1fb01943d0741))
+* open the research article first on bichig.sict.edu.mn ([ddb05fe](https://github.com/bataak/spellchecker/commit/ddb05feb789e67164e263ded8f5aff7348790cb0))
+
+
+### Bug Fixes
+
+* allow bichig.must.edu.mn and bichig.sict.edu.mn origins ([d21c209](https://github.com/bataak/spellchecker/commit/d21c2091a3c3cd8002f1ad4b4ebfe63586e4e613))
+* **ci:** follow redirects and time out when keeping old assets ([6988342](https://github.com/bataak/spellchecker/commit/69883428d02d3cb2e39fd782a8edf11b1b5ab603))
+* **print:** break pages at \newpage in Firefox ([baf01d7](https://github.com/bataak/spellchecker/commit/baf01d7d7a449dda472901ca72780fde99deb123))
+* **print:** size tables as a share of the text width ([3ee5dfd](https://github.com/bataak/spellchecker/commit/3ee5dfd040975debac3a6ac9e1861312e1881671))
+* **test:** pass extra arguments through the setTimeout wrappers ([68123a4](https://github.com/bataak/spellchecker/commit/68123a4393426c7b9b1e3d708cd1734542aba78e))
+
 ## [1.134.5](https://github.com/bataak/spellchecker/compare/v1.134.4...v1.134.5) (2026-12-04)
 
 
