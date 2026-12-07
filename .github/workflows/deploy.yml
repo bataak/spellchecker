@@ -39,6 +39,12 @@ jobs:
           VITE_COLLAB_URL: ${{ vars.COLLAB_URL }}
           VITE_GITHUB_CLIENT_ID: ${{ vars.GH_CLIENT_ID }}
           VITE_GITLAB_CLIENT_ID: ${{ vars.GITLAB_CLIENT_ID }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: site
+          path: dist
+          include-hidden-files: true
+          retention-days: 1
       - id: pages
         uses: actions/configure-pages@v5
       - run: sh scripts/keep-old-assets.sh "${{ steps.pages.outputs.base_url }}" dist 7
@@ -66,3 +72,60 @@ jobs:
       - id: deploy
         if: steps.latest.outputs.current == 'true'
         uses: actions/deploy-pages@v5
+  mirror:
+    needs: [e2e, build]
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - domain: bichig.must.edu.mn
+            repo: maaid-mn/bichig-must
+            key: BICHIG_MUST_DEPLOY_KEY
+          - domain: bichig.sict.edu.mn
+            repo: maaid-mn/bichig-sict
+            key: BICHIG_SICT_DEPLOY_KEY
+    steps:
+      - id: latest
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          head=$(gh api "repos/${{ github.repository }}/commits/main" --jq .sha)
+          if [ "$head" = "${{ github.sha }}" ]; then
+            echo "current=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "current=false" >> "$GITHUB_OUTPUT"
+            echo "::warning::${{ github.sha }} is not main HEAD ($head); skipping ${{ matrix.domain }}"
+          fi
+      - if: steps.latest.outputs.current == 'true'
+        uses: actions/checkout@v5
+        with:
+          sparse-checkout: scripts
+      - if: steps.latest.outputs.current == 'true'
+        uses: actions/download-artifact@v4
+        with:
+          name: site
+          path: site
+      - name: Rewrite domain
+        if: steps.latest.outputs.current == 'true'
+        run: |
+          grep -rlI 'https://aldaa\.bichig\.dev' site \
+            --include='*.html' --include='*.xml' --include='*.txt' \
+            --include='*.json' --include='*.webmanifest' \
+            | xargs -r sed -i 's#https://aldaa\.bichig\.dev#https://${{ matrix.domain }}#g'
+          grep -rnI 'aldaa\.bichig\.dev' site \
+            --include='*.html' --include='*.xml' --include='*.txt' || true
+      - name: Keep old assets
+        if: steps.latest.outputs.current == 'true'
+        continue-on-error: true
+        run: sh scripts/keep-old-assets.sh "https://${{ matrix.domain }}" site 7
+      - if: steps.latest.outputs.current == 'true'
+        uses: peaceiris/actions-gh-pages@v4
+        with:
+          deploy_key: ${{ secrets[matrix.key] }}
+          external_repository: ${{ matrix.repo }}
+          publish_branch: gh-pages
+          publish_dir: site
+          cname: ${{ matrix.domain }}
+          force_orphan: true
+          full_commit_message: deploy ${{ github.sha }}
