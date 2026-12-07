@@ -12,9 +12,13 @@ prev=$(mktemp)
 next=$(mktemp)
 trap 'rm -f "$prev" "$next"' EXIT
 
-if ! curl -fsS "$site/$manifest?t=$(date +%s)" -o "$prev"; then
+fetch() {
+  curl -fsSL --connect-timeout 10 --max-time 60 --retry 2 "$@"
+}
+
+if ! fetch "$site/$manifest?t=$(date +%s)" -o "$prev"; then
   echo "keep-old-assets: өмнөх жагсаалт олдсонгүй, sw.js-ээс уншина"
-  curl -fsS "$site/sw.js?t=$(date +%s)" 2>/dev/null |
+  fetch "$site/sw.js?t=$(date +%s)" 2>/dev/null |
     grep -o 'url:"assets/[^"]*"' |
     sed "s/^url:\"\(.*\)\"$/$today \1/" >"$prev" || : >"$prev"
 fi
@@ -43,7 +47,7 @@ while read -r seen path; do
     continue
   fi
   mkdir -p "$dist/$(dirname "$path")"
-  if curl -fsS "$site/$path" -o "$dist/$path"; then
+  if fetch "$site/$path" -o "$dist/$path"; then
     echo "$seen $path" >>"$next"
     kept=$((kept + 1))
   else
