@@ -33,8 +33,12 @@ const target = globalThis as Record<string, unknown>;
 for (const name of ["location", "history", "localStorage"])
   target[name] = (dom.window as unknown as Record<string, unknown>)[name];
 const nativeTimeout = globalThis.setTimeout;
-target.setTimeout = (run: () => void, ms?: number) => {
-  const timer = nativeTimeout(run, ms);
+target.setTimeout = (
+  run: (...args: unknown[]) => void,
+  ms?: number,
+  ...args: unknown[]
+) => {
+  const timer = nativeTimeout(run, ms, ...args);
   if ((ms ?? 0) >= 60_000) timer.unref();
   return timer;
 };

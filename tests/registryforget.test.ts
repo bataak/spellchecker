@@ -9,9 +9,10 @@ const dom = installDom("<textarea></textarea>");
 (globalThis as Record<string, unknown>).window = dom.window;
 const nativeTimeout = globalThis.setTimeout;
 (globalThis as Record<string, unknown>).setTimeout = (
-  run: () => void,
+  run: (...args: unknown[]) => void,
   ms?: number,
-) => nativeTimeout(run, ms).unref();
+  ...args: unknown[]
+) => nativeTimeout(run, ms, ...args).unref();
 after(async () => {
   globalThis.setTimeout = nativeTimeout;
   await dom.close();
