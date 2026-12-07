@@ -20,6 +20,7 @@ export interface DraftSwitch {
   loadingKey(): string | null;
   leave(from: string, extra: readonly (string | null)[]): void;
   enter(id: string, key: string): void;
+  fillExample(id: string, key: string): void;
 }
 
 export function createDraftSwitch(d: DraftSwitchDeps): DraftSwitch {
@@ -52,12 +53,17 @@ export function createDraftSwitch(d: DraftSwitchDeps): DraftSwitch {
         if (d.currentKey() === key) editor.scrollTop = caret.scroll;
       });
     }
+    if (stored === null) fillExample(id, key);
+  }
+
+  function fillExample(id: string, key: string): void {
     const first = chosenExample(id);
-    if (stored === null && first) void loadDefault(key, first);
+    if (first) void loadDefault(key, first);
   }
 
   return {
     loadingKey: () => loadingKey,
+    fillExample,
     leave(from, extra) {
       const parts = [editor.value, ...extra].filter(
         (part): part is string => part !== null && part.trim() !== "",

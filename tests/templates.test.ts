@@ -1,9 +1,15 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 
-import { rawGet, rawSet, resetStorage } from "./helpers/mock-storage.ts";
+import {
+  rawGet,
+  rawSet,
+  resetSession,
+  resetStorage,
+} from "./helpers/mock-storage.ts";
 import {
   createDraftStore,
+  loadTemplateId,
   migrateLegacyDrafts,
 } from "../src/slots/slotstore.ts";
 import {
@@ -11,6 +17,7 @@ import {
   TEMPLATE_GROUPS,
   TEMPLATES,
   findTemplate,
+  hostTemplate,
   isPlain,
 } from "../src/doc/templates.ts";
 
@@ -64,4 +71,33 @@ test("идэвхтэй талбарын хуучин ноорог хадгала
     "coursework",
   ]);
   assert.equal(rawGet("mdDraft:coursework"), "бие даалт");
+});
+
+test("hostTemplate: bichig.sict.edu.mn судалгааны өгүүллээр эхэлнэ", () => {
+  assert.equal(hostTemplate("bichig.sict.edu.mn"), "article");
+  assert.equal(hostTemplate("bichig.must.edu.mn"), "plain");
+  assert.equal(hostTemplate("aldaa.bichig.dev"), "plain");
+  assert.equal(hostTemplate(""), "plain");
+});
+
+test("loadTemplateId: сонголтгүй үед хаягийн загвар, сонголттой үед сонголт", (t) => {
+  Object.defineProperty(globalThis, "location", {
+    value: { hostname: "bichig.sict.edu.mn" },
+    configurable: true,
+  });
+  t.after(() => {
+    Reflect.deleteProperty(globalThis, "location");
+  });
+  resetStorage();
+  resetSession();
+  assert.equal(loadTemplateId(), "article");
+  rawSet("mdTemplate", "letter");
+  assert.equal(loadTemplateId(), "letter");
+  resetStorage();
+});
+
+test("loadTemplateId: location байхгүй үед энгийн бичвэр", () => {
+  resetStorage();
+  resetSession();
+  assert.equal(loadTemplateId(), "plain");
 });

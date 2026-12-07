@@ -69,6 +69,7 @@ export interface MdToolbar {
   leaveProject: () => void;
   markSaved: (written?: boolean, slot?: string, text?: string) => void;
   draftReady: () => boolean;
+  fillExample: () => void;
   fileDirty: (id: string) => boolean;
   addTools: (tools: BarTools) => void;
   destroy: () => void;
@@ -150,8 +151,10 @@ function isActive(options: MdToolbarOptions, state: SlotState): boolean {
 function draftWriters(
   drafts: ReturnType<typeof createDraftSwitch>,
   store: DraftStore,
+  state: SlotState,
 ) {
   return {
+    fillExample: () => drafts.fillExample(state.id, pickerValue(state.id)),
     draftReady: () => drafts.loadingKey() === null,
     writeDraft(key: string, text: string): void {
       if (key !== drafts.loadingKey()) store.save(key, text);
@@ -301,7 +304,7 @@ export function initMdToolbar(options: MdToolbarOptions): MdToolbar {
     choose: chooseTemplate,
     draft: store.read,
     caret: loadCaret,
-    ...draftWriters(drafts, store),
+    ...draftWriters(drafts, store, state),
     reset(close: boolean): void {
       store.drop(pickerValue(state.id));
       dropLegacy(state, store);

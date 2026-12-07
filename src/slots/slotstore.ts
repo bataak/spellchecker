@@ -6,6 +6,7 @@ import {
   PLAIN,
   TEMPLATES,
   findTemplate,
+  hostTemplate,
 } from "../doc/templates.ts";
 import { KEYS, at, read, readShared, remove, write } from "../core/store.ts";
 
@@ -20,7 +21,7 @@ export function loadTemplateId(): string {
 function validTemplateId(stored: string | null): string {
   try {
     const raw = stored === null ? null : (LEGACY_TEMPLATES[stored] ?? stored);
-    if (raw === null) return PLAIN;
+    if (raw === null) return hostTemplate(globalThis.location?.hostname ?? "");
     if (findTemplate(raw) !== undefined || raw === PROJECT_SLOT) return raw;
     return loadSlots().some((slot) => slot.id === raw) ? raw : PLAIN;
   } catch (error) {

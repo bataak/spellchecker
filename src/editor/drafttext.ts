@@ -26,6 +26,7 @@ export interface DraftTextDeps {
   readonly editor: HTMLTextAreaElement;
   readonly onLoaded: () => void;
   readonly onCaret: (caret: { start: number; end: number }) => void;
+  readonly onEmpty?: () => void;
   readonly store: () => SlotStore;
 }
 
@@ -109,7 +110,7 @@ export function initDraftText(deps: DraftTextDeps): DraftText {
         swapText(editor, draftText, { origin: "restore", notify: false });
         persisted = { slot, text: editor.value };
         deps.onLoaded();
-      }
+      } else if (!editor.value.trim()) deps.onEmpty?.();
       const caret = store.caret(slot);
       if (caret != null) {
         const len = editor.value.length;

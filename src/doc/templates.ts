@@ -66,6 +66,14 @@ export const TEMPLATE_GROUPS: readonly TemplateGroup[] = [
   { name: "LaTeX", ids: ["article"] },
 ];
 
+const HOST_TEMPLATES: Readonly<Record<string, string>> = {
+  "bichig.sict.edu.mn": "article",
+};
+
+export function hostTemplate(host: string): string {
+  return HOST_TEMPLATES[host] ?? PLAIN;
+}
+
 export function findTemplate(id: string): Template | undefined {
   return TEMPLATES.find((item) => item.id === id);
 }

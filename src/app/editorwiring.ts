@@ -101,6 +101,7 @@ export function createEditorWiring(deps: EditorWiringDeps): EditorWiring {
       if (editor.value) reveal(editor, "glyph-reveal");
     },
     onCaret: lastCaret.set,
+    onEmpty: () => deps.flow.mdBar().fillExample(),
     store: () => {
       const mdBar = deps.flow.mdBar();
       return {
