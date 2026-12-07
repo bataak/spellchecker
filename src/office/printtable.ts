@@ -23,6 +23,10 @@ const TABLE_MARGIN: Readonly<Record<string, string>> = {
   justify: "0 auto",
 };
 
+function percent(share: number): string {
+  return (share * 100).toFixed(3) + "%";
+}
+
 export function strokeCss(
   widths: Readonly<Record<Stroke, number>> = STROKE_PT,
 ): string {
@@ -110,14 +114,15 @@ export function tableHtml(
   const body = header
     ? "<thead>" + (first ?? "") + "</thead><tbody>" + rest.join("") + "</tbody>"
     : "<tbody>" + rows.join("") + "</tbody>";
+  const total = widths.reduce((sum, width) => sum + width, 0);
   return (
     '<table data-style="width:' +
-    cm(widths.reduce((sum, width) => sum + width, 0)) +
+    percent(total / textWidthCm(doc)) +
     ";margin:" +
     TABLE_MARGIN[block.placement ?? "center"] +
     '"><colgroup>' +
     widths
-      .map((width) => '<col data-style="width:' + cm(width) + '">')
+      .map((width) => '<col data-style="width:' + percent(width / total) + '">')
       .join("") +
     "</colgroup>" +
     body +

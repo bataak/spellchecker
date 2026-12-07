@@ -126,15 +126,13 @@ test("printHtml: width=100% хүснэгтийг бичвэрийн бүтэн �
   const table = doc.blocks.find((block) => block.kind === "table")!;
   assert.equal(table.kind === "table" && table.share, 1);
   const width = (html: string): number =>
-    Number(/<table data-style="width:([\d.]+)cm/.exec(html)![1]);
-  const page =
-    doc.page.widthCm - doc.page.marginInnerCm - doc.page.marginOuterCm;
-  assert.ok(Math.abs(width(printHtml(doc)) - page) < 0.1);
+    Number(/<table data-style="width:([\d.]+)%/.exec(html)![1]);
+  assert.ok(Math.abs(width(printHtml(doc)) - 100) < 0.1);
   const plain = applyTemplate(
     parse(FORM.split("\n").slice(1, -1).join("\n")),
     template,
   );
-  assert.ok(width(printHtml(plain)) < page - 3);
+  assert.ok(width(printHtml(plain)) < 80);
 });
 
 test("printHtml: width хашилт доторх хүснэгтийн багана зураасны харьцааг дагана", () => {
@@ -146,7 +144,7 @@ test("printHtml: width хашилт доторх хүснэгтийн баган
     ":::",
   ].join("\n");
   const html = printHtml(applyTemplate(parse(md), findTemplate("letter")!));
-  const cols = [...html.matchAll(/<col data-style="width:([\d.]+)cm/g)].map(
+  const cols = [...html.matchAll(/<col data-style="width:([\d.]+)%/g)].map(
     (m) => Number(m[1]),
   );
   assert.equal(cols.length, 2);
