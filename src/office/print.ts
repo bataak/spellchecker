@@ -177,6 +177,19 @@ export function printHtml(
     .map(([name, style]) => "." + className(name) + "{" + styleCss(style) + "}")
     .join("");
   const css = fontFaces(fontBase) + pageCss(doc) + styles;
+  const sections: IrBlock[][] = [[]];
+  for (const block of doc.blocks)
+    if (block.kind === "break") sections.push([]);
+    else sections.at(-1)!.push(block);
+  const sheets = sections.map(
+    (blocks, index) =>
+      '<table class="sheet' +
+      (index ? " page-break" : "") +
+      '"><thead><tr><td></td></tr></thead>' +
+      "<tfoot><tr><td></td></tr></tfoot><tbody><tr><td>" +
+      blocks.map((block) => blockHtml(block, doc, images)).join("") +
+      "</td></tr></tbody></table>",
+  );
   return (
     '<!doctype html><html lang="mn" translate="no"><head><meta charset="utf-8">' +
     '<meta name="google" content="notranslate">' +
@@ -185,9 +198,7 @@ export function printHtml(
     "</title><style>" +
     css +
     "</style></head><body>" +
-    '<table class="sheet"><thead><tr><td></td></tr></thead>' +
-    "<tfoot><tr><td></td></tr></tfoot><tbody><tr><td>" +
-    doc.blocks.map((block) => blockHtml(block, doc, images)).join("") +
-    "</td></tr></tbody></table></body></html>"
+    sheets.join("") +
+    "</body></html>"
   );
 }

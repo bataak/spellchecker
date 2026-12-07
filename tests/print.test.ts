@@ -51,8 +51,14 @@ test("printHtml: гарын үсгийн зураасны доор тайлба�
   );
 });
 
-test("printHtml: хуудас таслалт", () => {
-  assert.match(letter("А\n\n\\newpage\n\nБ"), /<p class="page-break"><\/p>/);
+test("printHtml: хуудас таслалтаар баримтыг тусдаа sheet болгоно", () => {
+  const html = letter("А\n\n\\newpage\n\nБ");
+  assert.equal(html.match(/<table class="sheet/g)?.length, 2);
+  assert.match(
+    html,
+    /А<\/p><\/td><\/tr><\/tbody><\/table><table class="sheet page-break">/,
+  );
+  assert.doesNotMatch(html, /<p class="page-break">/);
 });
 
 test("printHtml: бэлтгэсэн зургийг голлуулсан догол болгон гаргана", () => {
