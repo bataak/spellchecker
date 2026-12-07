@@ -3,5 +3,5 @@ main = "src/index.ts"
 compatibility_date = "2026-09-01"
 
 [vars]
-ALLOWED_ORIGINS = "https://aldaa.bichig.dev,http://localhost:5173,http://localhost:4173"
+ALLOWED_ORIGINS = "https://aldaa.bichig.dev,https://bichig.must.edu.mn,https://bichig.sict.edu.mn,http://localhost:5173,http://localhost:4173"
 GITHUB_CLIENT_ID = "Ov23liZHgGlzRoyf2W7q"

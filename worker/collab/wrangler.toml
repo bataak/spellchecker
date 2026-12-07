@@ -8,7 +8,7 @@ routes = [{ pattern = "collab.bichig.dev", custom_domain = true }]
 crons = ["*/10 * * * *"]
 
 [vars]
-ALLOWED_ORIGINS = "https://aldaa.bichig.dev,https://soril.bichig.dev,https://soril.bataak.workers.dev,https://aldaa-test.bataak.workers.dev,http://localhost:5173,http://localhost:4173"
+ALLOWED_ORIGINS = "https://aldaa.bichig.dev,https://bichig.must.edu.mn,https://bichig.sict.edu.mn,https://soril.bichig.dev,https://soril.bataak.workers.dev,https://aldaa-test.bataak.workers.dev,http://localhost:5173,http://localhost:4173"
 
 [[durable_objects.bindings]]
 name = "ROOMS"
