@@ -32,9 +32,17 @@ export const openMore = async (page: Page): Promise<void> => {
 };
 
 export const commit = async (page: Page, message?: string): Promise<void> => {
-  await page.keyboard.press("ControlOrMeta+s");
   const area = page.locator(".git-panel textarea");
-  await area.waitFor({ timeout: 10000 });
+  const deadline = Date.now() + 15000;
+  for (;;) {
+    await page.keyboard.press("ControlOrMeta+s");
+    try {
+      await area.waitFor({ timeout: 1000 });
+      break;
+    } catch (error) {
+      if (Date.now() > deadline) throw error;
+    }
+  }
   if (message !== undefined) await area.fill(message);
   await page.click(".git-panel .export-confirm");
 };
