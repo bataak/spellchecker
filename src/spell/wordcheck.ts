@@ -56,6 +56,20 @@ function spells(inst: SpellerInstance, candidate: string): boolean {
   }
 }
 
+function sentenceCapital(word: string): string | null {
+  const [first, ...rest] = word;
+  if (!first || !STARTS_UPPER.test(first)) return null;
+  const tail = rest.join("");
+  if (!/\p{Lu}/u.test(tail) || !/\p{Ll}/u.test(tail)) return null;
+  return first.toLowerCase() + tail;
+}
+
+function spellsAtSentenceStart(inst: SpellerInstance, word: string): boolean {
+  if (inst.spell(word)) return true;
+  const lowered = sentenceCapital(word);
+  return lowered !== null && spells(inst, lowered);
+}
+
 function collectiveBase(inst: SpellerInstance, word: string): string | null {
   const genitive = collectiveGenitive(word);
   return genitive && spells(inst, genitive) ? genitive : null;
@@ -135,12 +149,12 @@ export function createWordCheck(deps: WordCheckDeps): WordCheck {
         return true;
       if (cyr && !lat && !list.some((item) => item.id.startsWith("mn")))
         return true;
-      return list.some(({ inst }) => inst.spell(word));
+      return list.some(({ inst }) => spellsAtSentenceStart(inst, word));
     },
 
     suggest(word) {
       const list = forScript(deps.active(), word);
-      const seen = new Set<string>();
+      const seen = new Set<string>([word]);
       const out: string[] = [];
       for (const { inst } of list) {
         for (const suggestion of cachedSuggest(suggestCache, inst, word)) {

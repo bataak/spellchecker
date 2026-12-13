@@ -69,3 +69,25 @@ test("wordcheck англи үгийн үндсийг англи толиноос
   assert.deepEqual(words.stemsOf("books"), ["book"]);
   assert.deepEqual(words.analysesFor("books"), []);
 });
+
+test("wordcheck жижгээр эхэлсэн холимог үгийг өгүүлбэрийн эхэнд томоор зөвшөөрнө", () => {
+  const mn = speller(["ад-Дин", "ад-Динд", "ал-Дин", "Рашид"]);
+  const words = createWordCheck({
+    primary: () => mn,
+    active: () => [{ id: "mn_MN", inst: mn }],
+  });
+  assert.equal(words.isCorrect("Ад-Дин"), true);
+  assert.equal(words.isCorrect("Ад-Динд"), true);
+  assert.equal(words.isCorrect("Ал-Дин"), true);
+  assert.equal(words.isCorrect("Аб-Дин"), false);
+  assert.equal(words.isCorrect("рашид"), false);
+});
+
+test("wordcheck бичсэн үгийг өөрийг нь санал болгохгүй", () => {
+  const mn = speller([], { "Аб-Дин": ["Аб-Дин", "Ад-Дин", "Ал-Дин"] });
+  const words = createWordCheck({
+    primary: () => mn,
+    active: () => [{ id: "mn_MN", inst: mn }],
+  });
+  assert.deepEqual(words.suggest("Аб-Дин"), ["Ад-Дин", "Ал-Дин"]);
+});
