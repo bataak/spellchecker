@@ -110,6 +110,32 @@ async function loadFreq(
   return undefined;
 }
 
+type DictFiles = [Uint8Array, Uint8Array, Uint8Array | undefined];
+
+function fetchFiles(
+  entry: ManifestEntry,
+  asset: SpellersDeps["asset"],
+): Promise<DictFiles> {
+  return Promise.all([
+    fetchGzBytes(asset("dict/" + entry.aff)),
+    fetchGzBytes(asset("dict/" + entry.dic)),
+    loadFreq(entry.freq, asset),
+  ]);
+}
+
+interface Opening {
+  entries: Record<string, ManifestEntry>;
+  primaryFiles: Promise<DictFiles> | null;
+}
+
+async function openManifest(asset: SpellersDeps["asset"]): Promise<Opening> {
+  const entries = await loadManifest(asset);
+  const entry = entries[PRIMARY];
+  const primaryFiles = entry ? fetchFiles(entry, asset) : null;
+  primaryFiles?.catch(() => undefined);
+  return { entries, primaryFiles };
+}
+
 export function createSpellers(deps: SpellersDeps): Spellers {
   const { asset } = deps;
   const instances: Speller[] = [];
@@ -118,6 +144,7 @@ export function createSpellers(deps: SpellersDeps): Spellers {
   let manifest: Record<string, ManifestEntry> | null = null;
   let mnVersion: string | null = null;
   let refreshing = false;
+  let primaryFiles: Promise<DictFiles> | null = null;
 
   const put = (id: string, inst: SpellerInstance): SpellerInstance | null => {
     const index = instances.findIndex((item) => item.id === id);
@@ -134,11 +161,9 @@ export function createSpellers(deps: SpellersDeps): Spellers {
   async function load(id: string): Promise<string> {
     const entry = manifest![id];
     if (!entry) throw new Error(id + " manifest-д алга");
-    const [aff, dic, freq] = await Promise.all([
-      fetchGzBytes(asset("dict/" + entry.aff)),
-      fetchGzBytes(asset("dict/" + entry.dic)),
-      loadFreq(entry.freq, asset),
-    ]);
+    const early = id === PRIMARY ? primaryFiles : null;
+    if (early) primaryFiles = null;
+    const [aff, dic, freq] = await (early ?? fetchFiles(entry, asset));
     const inst = await backend!.build(aff, dic, id, freq);
     if (id === PRIMARY) {
       mnVersion = entry.version || affVersion(aff);
@@ -193,9 +218,14 @@ export function createSpellers(deps: SpellersDeps): Spellers {
 
   return {
     async start() {
-      backend = await (deps.backend ?? resolveBackend)();
-      manifest = await loadManifest(asset);
-      return backend;
+      const [readyBackend, opening] = await Promise.all([
+        (deps.backend ?? resolveBackend)(),
+        openManifest(asset),
+      ]);
+      backend = readyBackend;
+      manifest = opening.entries;
+      primaryFiles = opening.primaryFiles;
+      return readyBackend;
     },
     load,
     refresh,

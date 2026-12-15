@@ -127,3 +127,34 @@ test("spellers: давтамжийн файл байвал build-д дамжуу
   assert.equal(seen[PRIMARY], "мөртөө\t318\n");
   assert.equal(seen["en_US"], undefined);
 });
+
+test("spellers: backend бэлэн болохыг хүлээлгүй үндсэн толийг нэг удаа татна", async () => {
+  setup();
+  const fetched: string[] = [];
+  const inner = globalThis.fetch;
+  let primaryRequested!: () => void;
+  const requested = new Promise<void>((resolve) => {
+    primaryRequested = resolve;
+  });
+  globalThis.fetch = (async (url: string) => {
+    fetched.push(url);
+    if (url.endsWith("mn.dic")) primaryRequested();
+    return inner(url);
+  }) as typeof fetch;
+  const spellers = createSpellers({
+    asset: (path) => "/" + path,
+    netFetch: globalThis.fetch,
+    onUpdated: () => {},
+    backend: async () => {
+      await requested;
+      return {
+        label: "fake",
+        build: async () => ({ spell: () => true, suggest: () => [] }),
+      };
+    },
+  });
+  await spellers.start();
+  await spellers.load(PRIMARY);
+  assert.equal(fetched.filter((url) => url.endsWith("mn.dic")).length, 1);
+  assert.ok(spellers.primary());
+});
