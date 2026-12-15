@@ -56,7 +56,7 @@ function spells(inst: SpellerInstance, candidate: string): boolean {
   }
 }
 
-function sentenceCapital(word: string): string | null {
+function loweredFirst(word: string): string | null {
   const [first, ...rest] = word;
   if (!first || !STARTS_UPPER.test(first)) return null;
   const tail = rest.join("");
@@ -64,10 +64,10 @@ function sentenceCapital(word: string): string | null {
   return first.toLowerCase() + tail;
 }
 
-function spellsAtSentenceStart(inst: SpellerInstance, word: string): boolean {
-  if (inst.spell(word)) return true;
-  const lowered = sentenceCapital(word);
-  return lowered !== null && spells(inst, lowered);
+function dictionaryCase(inst: SpellerInstance, suggestion: string): string {
+  const lowered = loweredFirst(suggestion);
+  if (lowered === null || spells(inst, suggestion)) return suggestion;
+  return spells(inst, lowered) ? lowered : suggestion;
 }
 
 function collectiveBase(inst: SpellerInstance, word: string): string | null {
@@ -149,7 +149,7 @@ export function createWordCheck(deps: WordCheckDeps): WordCheck {
         return true;
       if (cyr && !lat && !list.some((item) => item.id.startsWith("mn")))
         return true;
-      return list.some(({ inst }) => spellsAtSentenceStart(inst, word));
+      return list.some(({ inst }) => inst.spell(word));
     },
 
     suggest(word) {
@@ -157,7 +157,8 @@ export function createWordCheck(deps: WordCheckDeps): WordCheck {
       const seen = new Set<string>([word]);
       const out: string[] = [];
       for (const { inst } of list) {
-        for (const suggestion of cachedSuggest(suggestCache, inst, word)) {
+        for (const raw of cachedSuggest(suggestCache, inst, word)) {
+          const suggestion = dictionaryCase(inst, raw);
           if (!seen.has(suggestion)) {
             seen.add(suggestion);
             out.push(suggestion);
