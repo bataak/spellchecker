@@ -79,9 +79,6 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - domain: bichig.must.edu.mn
-            repo: maaid-mn/bichig-must
-            key: BICHIG_MUST_DEPLOY_KEY
           - domain: bichig.sict.edu.mn
             repo: maaid-mn/bichig-sict
             key: BICHIG_SICT_DEPLOY_KEY
