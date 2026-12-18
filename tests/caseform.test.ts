@@ -106,3 +106,13 @@ test("fitCase: нэг том үсэгтэй олдцыг эхний том гэ�
   assert.equal(fitCase("АБ", "альфа", casePattern("АБ")), "АЛЬФА");
   assert.equal(fitCase("а", "Альфа", casePattern("а")), "Альфа");
 });
+
+test("fitCase: хашилт, хаалтын дараах эхний үсгийг томруулна (#410)", () => {
+  const primary = casePattern("монгол");
+  assert.equal(fitCase("Монгол", "«монгол»", primary), "«Монгол»");
+  assert.equal(fitCase("Монгол", "(монгол)", primary), "(Монгол)");
+  assert.equal(fitCase("монгол", "«монгол»", primary), "«монгол»");
+  assert.equal(fitCase("МОНГОЛ", "«монгол»", primary), "«МОНГОЛ»");
+  assert.equal(fitCase("Монгол", "1-р монгол", primary), "1-р монгол");
+  assert.equal(fitCase("Монгол", "«»", primary), "«»");
+});

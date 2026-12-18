@@ -5,6 +5,7 @@ import {
   looksBinary,
   looksOffice,
   restoredName,
+  savedTextName,
   saveTypes,
   sizeVerdict,
   stampName,
@@ -83,4 +84,11 @@ test("looksBinary: zip болон NUL байттай файлыг таньж, UT
   assert.equal(looksBinary(new Uint8Array([0x61, 0x00, 0x62])), true);
   assert.equal(looksBinary(new Uint8Array([0xff, 0xfe, 0x61, 0x00])), false);
   assert.equal(looksBinary(new TextEncoder().encode("Сайн байна уу")), false);
+});
+
+test("savedTextName: PDF-ийн нэрийг хадгалж -zassan.txt болгоно (#406)", () => {
+  assert.equal(savedTextName("туршилт.pdf"), "туршилт-zassan.txt");
+  assert.equal(savedTextName("туршилт-zassan.PDF"), "туршилт-zassan.txt");
+  assert.equal(savedTextName("a.b.pdf"), "a.b-zassan.txt");
+  assert.equal(savedTextName(".pdf"), "бичвэр-zassan.txt");
 });

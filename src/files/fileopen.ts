@@ -9,6 +9,7 @@ import {
   isZip,
   looksBinary,
   looksOffice,
+  savedTextName,
   TEXT_EXT,
   sizeVerdict,
   toMb,
@@ -18,6 +19,7 @@ import { flash } from "../ui/clipboard.ts";
 import type { EditorPort, StatusPort } from "../core/ports.ts";
 
 export type OpenChoice = "new" | "open" | "keep" | "reload" | false;
+import type { OfficeRead } from "../office/mode.ts";
 import type {
   CurrentFile,
   FileButtons,
@@ -102,6 +104,18 @@ async function openEach(
   return !failed;
 }
 
+function keepHandle(
+  current: CurrentFile,
+  file: File,
+  handle: FileSystemFileHandle | null,
+  office: boolean,
+): void {
+  if (!handle || office) return;
+  current.handle = handle;
+  current.name = file.name;
+  current.stamp = file.lastModified;
+}
+
 export function initFileOpen(d: FileOpenDeps): OpenEntries {
   const { current, editor, buttons } = d;
   const opened = (label: string): void => flash(buttons.open, label);
@@ -130,12 +144,14 @@ export function initFileOpen(d: FileOpenDeps): OpenEntries {
     opened("Нээлээ");
   }
 
-  async function openOffice(file: File): Promise<void> {
+  async function openOffice(file: File, read: OfficeRead): Promise<void> {
     current.handle = null;
     current.name = null;
     current.stamp = null;
     d.onFileOpened({ name: file.name, kind: "office" });
-    await d.office.open(file);
+    await d.office.open(file, read);
+    if (typeof read === "object" && "pdf" in read)
+      current.name = savedTextName(file.name);
     opened("Нээлээ");
   }
 
@@ -157,6 +173,8 @@ export function initFileOpen(d: FileOpenDeps): OpenEntries {
     const bytes = office ? null : new Uint8Array(await file.arrayBuffer());
     if (binaryText(file, bytes)) return refuse();
     const text = bytes ? decodeFileBytes(bytes) : "";
+    const read = office ? await d.office.read(file) : "unknown";
+    if (read === "failed") return refuse();
     if (!office && d.project.openExisting(file.name, text)) {
       opened("Нээлээ");
       return true;
@@ -177,16 +195,12 @@ export function initFileOpen(d: FileOpenDeps): OpenEntries {
       return true;
     }
     if (prepared === "open") {
-      if (handle && !office) {
-        current.handle = handle;
-        current.name = file.name;
-        current.stamp = file.lastModified;
-      }
+      keepHandle(current, file, handle, office);
       opened("Нээлттэй байна");
       return true;
     }
     if (!prepared) return false;
-    if (office) await openOffice(file);
+    if (office) await openOffice(file, read);
     else await loadFileContent(text, file.name, handle, file.lastModified);
     return true;
   }

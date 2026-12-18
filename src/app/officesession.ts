@@ -10,7 +10,7 @@ import {
   loadOfficeFile,
   saveOfficeFile,
 } from "../core/storage.ts";
-import type { OfficeMode } from "../office/mode.ts";
+import type { OfficeMode, OfficeRead } from "../office/mode.ts";
 import type { UnreadKind } from "../office/unread.ts";
 
 const PREPARE_HOLD_MS = 3000;
@@ -37,10 +37,12 @@ export interface OfficeSessionDeps {
 export interface OfficeSession {
   active(): OfficeMode | null;
   file(): File | null;
+  read(file: File): Promise<OfficeRead>;
   open(
     file: File,
     draftText?: string,
     cancelled?: () => boolean,
+    read?: OfficeRead,
   ): Promise<boolean>;
   restore(name: string): Promise<boolean>;
   close(): void;
@@ -136,6 +138,23 @@ async function storedOffice(slot: string, name: string): Promise<File | null> {
   return legacy;
 }
 
+async function readOfficeFile(
+  file: File,
+  status: StatusPort,
+): Promise<OfficeRead> {
+  if (isPdfFile(file)) {
+    const text = await readPdf(file, status);
+    return text === null ? "failed" : { pdf: text };
+  }
+  const opened = await loadOffice(file, status.hold);
+  return typeof opened === "string" ? opened : { mode: opened };
+}
+
+const nextPaint = (): Promise<void> =>
+  new Promise((resolve) =>
+    requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+  );
+
 export function createOfficeSession(deps: OfficeSessionDeps): OfficeSession {
   const editor = deps.editor.el;
   const { hold: holdStatus } = deps.status;
@@ -161,13 +180,9 @@ export function createOfficeSession(deps: OfficeSessionDeps): OfficeSession {
     queue(() => dropOfficeFile(slot));
   };
 
-  const openPdf = async (file: File): Promise<boolean> => {
-    const text = await readPdf(file, deps.status);
-    if (text === null) return true;
+  const showPdf = async (file: File, text: string): Promise<boolean> => {
     holdStatus(html`Бичвэрийг бэлдэж байна…`, PREPARE_HOLD_MS, false);
-    await new Promise((resolve) =>
-      requestAnimationFrame(() => requestAnimationFrame(() => resolve(null))),
-    );
+    await nextPaint();
     close();
     await deps.editor.replace(text, text.length);
     deps.showSource({ kind: "pdf", file });
@@ -178,11 +193,13 @@ export function createOfficeSession(deps: OfficeSessionDeps): OfficeSession {
     file: File,
     draftText?: string,
     cancelled?: () => boolean,
+    loaded?: OfficeRead,
   ): Promise<boolean> => {
-    if (isPdfFile(file)) return openPdf(file);
-    const opened = await loadOffice(file, holdStatus);
-    if (opened === "unknown") return false;
-    if (opened === "failed" || cancelled?.()) return true;
+    const got = loaded ?? (await readOfficeFile(file, deps.status));
+    if (got === "unknown") return false;
+    if (got === "failed" || cancelled?.()) return true;
+    if ("pdf" in got) return showPdf(file, got.pdf);
+    const opened = got.mode;
     mode = opened;
     modeFile = file;
 
@@ -214,6 +231,7 @@ export function createOfficeSession(deps: OfficeSessionDeps): OfficeSession {
   return {
     active: () => mode,
     file: () => modeFile,
+    read: (file) => readOfficeFile(file, deps.status),
     open,
     async restore(name) {
       const slot = deps.slot();

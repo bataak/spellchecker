@@ -51,7 +51,8 @@ export function createFileWiring(deps: FileWiringDeps): FileWiring {
     status,
     office: {
       active: officeActive,
-      open: office.open,
+      read: office.read,
+      open: (file, read) => office.open(file, undefined, undefined, read),
       close: office.close,
       save: office.save,
     },

@@ -2,11 +2,13 @@ import { initFileIO, type FileIOControl } from "../../src/files/fileio.ts";
 import { createSaveChain } from "../../src/ui/savechain.ts";
 import type { EditorPort, StatusPort } from "../../src/core/ports.ts";
 import type { OpenChoice } from "../../src/files/fileopen.ts";
+import type { OfficeRead } from "../../src/office/mode.ts";
 
 export interface SaveScenario {
   readonly text?: string;
   readonly officeActive?: boolean;
   readonly officeSave?: boolean | "throw";
+  readonly officeRead?: OfficeRead;
   readonly pdfApplies?: boolean;
   readonly projectLabel?: string | null | "throw";
   readonly handle?: "ok" | "fail" | null;
@@ -107,6 +109,7 @@ export async function runSave(scenario: SaveScenario): Promise<SaveOutcome> {
     status: { set: () => {}, hold: () => {} } as unknown as StatusPort,
     office: {
       active: () => scenario.officeActive ?? false,
+      read: async () => scenario.officeRead ?? "unknown",
       open: async () => true,
       close: () => {},
       save: async () => {

@@ -23,8 +23,15 @@ export function casePattern(src: string): CasePattern {
 export function applyCase(pattern: CasePattern, word: string): string {
   const lo = word.toLowerCase();
   if (pattern === "upper") return word.toUpperCase();
-  if (pattern === "capital") return lo.charAt(0).toUpperCase() + lo.slice(1);
+  if (pattern === "capital") return capitalized(lo);
   return lo;
+}
+
+function capitalized(lo: string): string {
+  const at = lo.search(/[\p{L}\p{N}]/u);
+  if (at < 0 || !/\p{L}/u.test(lo.charAt(at))) return lo;
+  const first = String.fromCodePoint(lo.codePointAt(at)!);
+  return lo.slice(0, at) + first.toUpperCase() + lo.slice(at + first.length);
 }
 
 export function irregularCase(word: string): boolean {

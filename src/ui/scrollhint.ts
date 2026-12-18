@@ -76,3 +76,16 @@ export function initScrollHint(bar: HTMLElement): ScrollHint {
     },
   };
 }
+
+export function watchScrollHint(bar: HTMLElement): ScrollHint {
+  const hint = initScrollHint(bar);
+  const changes = new MutationObserver(() => hint.sync());
+  changes.observe(bar, { childList: true, characterData: true, subtree: true });
+  return {
+    sync: hint.sync,
+    destroy() {
+      changes.disconnect();
+      hint.destroy();
+    },
+  };
+}

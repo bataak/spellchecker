@@ -72,6 +72,15 @@ export function textMime(name: string): string {
     : "text/plain;charset=utf-8";
 }
 
+export const SAVED_SUFFIX = "-zassan";
+
+export function savedTextName(original: string): string {
+  const base = original
+    .replace(/\.[^./\\]+$/, "")
+    .replace(new RegExp("(?:" + SAVED_SUFFIX + ")+$", "i"), "");
+  return (base || "бичвэр") + SAVED_SUFFIX + ".txt";
+}
+
 export function stampName(ext: string, mobile: boolean, now: Date): string {
   const pad2 = (num: number): string => String(num).padStart(2, "0");
   const ts =
