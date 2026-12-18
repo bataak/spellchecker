@@ -79,3 +79,60 @@ test("fileWiring: сонгосон текст файлыг нээж, төлөв�
     "Нээлээ",
   );
 });
+
+test("fileWiring: уншиж чадаагүй DOCX-д шинэ файл үүсгэхгүй (#407)", async () => {
+  const calls: string[] = [];
+  const { fileIO } = createFileWiring({
+    editor: {
+      el: document.querySelector<HTMLTextAreaElement>("#ed")!,
+      set: () => calls.push("editor.set"),
+      settle: async () => {},
+    } as never,
+    status: { set: () => {}, hold: () => {} } as never,
+    office: {
+      active: () => null,
+      close: () => calls.push("office.close"),
+      read: async (file: File) => {
+        calls.push("read:" + file.name);
+        return "failed";
+      },
+      open: async () => {
+        calls.push("office.open");
+        return true;
+      },
+    } as never,
+    doc: {
+      open: (name: string | null) => calls.push("doc:" + name),
+      markdownActive: () => true,
+    } as never,
+    pdf: { applies: () => false, save: async () => {} },
+    isTex: () => false,
+    project: () => ({ unbind: () => {}, openExisting: () => false }) as never,
+    mdBar: () =>
+      ({
+        slot: () => "plain",
+        findFiles: () => [],
+        findNames: () => [],
+        openFile: () => {
+          calls.push("openFile");
+          return true;
+        },
+        markSaved: () => {},
+      }) as never,
+    undo: () => ({ reset: () => {} }) as never,
+    refreshPreview: () => {},
+  });
+  void fileIO;
+  const input = document.querySelector<HTMLInputElement>("#openFile")!;
+  Object.defineProperty(input, "files", {
+    value: [new File(["эвдэрсэн"], "эвдэрсэн.docx")],
+    configurable: true,
+  });
+  input.dispatchEvent(new Event("change"));
+  for (let i = 0; i < 20; i++) await new Promise((r) => setImmediate(r));
+  assert.deepEqual(calls, ["read:эвдэрсэн.docx"]);
+  assert.equal(
+    document.querySelector<HTMLElement>("#openBtn")!.textContent,
+    "Боломжгүй",
+  );
+});

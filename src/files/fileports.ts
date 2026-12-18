@@ -1,3 +1,4 @@
+import type { OfficeRead } from "../office/mode.ts";
 export interface FileButtons {
   readonly open: HTMLElement | null;
   readonly pick: HTMLElement | null;
@@ -7,7 +8,8 @@ export interface FileButtons {
 
 export interface OfficeFiles {
   readonly active: () => boolean;
-  readonly open: (file: File) => Promise<boolean>;
+  readonly read: (file: File) => Promise<OfficeRead>;
+  readonly open: (file: File, read?: OfficeRead) => Promise<boolean>;
   readonly close: () => void;
   readonly save: () => Promise<boolean>;
 }

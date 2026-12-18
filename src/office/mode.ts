@@ -27,6 +27,12 @@ export interface SaveOutcome {
   skippedWords: SkippedWord[];
 }
 
+export type OfficeRead =
+  | { readonly mode: OfficeMode }
+  | { readonly pdf: string }
+  | "unknown"
+  | "failed";
+
 export interface OfficeMode {
   format: OfficeFormat;
   unread: readonly UnreadKind[];

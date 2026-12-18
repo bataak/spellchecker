@@ -18,6 +18,7 @@ import { flash } from "../ui/clipboard.ts";
 import type { EditorPort, StatusPort } from "../core/ports.ts";
 
 export type OpenChoice = "new" | "open" | "keep" | "reload" | false;
+import type { OfficeRead } from "../office/mode.ts";
 import type {
   CurrentFile,
   FileButtons,
@@ -130,12 +131,12 @@ export function initFileOpen(d: FileOpenDeps): OpenEntries {
     opened("Нээлээ");
   }
 
-  async function openOffice(file: File): Promise<void> {
+  async function openOffice(file: File, read: OfficeRead): Promise<void> {
     current.handle = null;
     current.name = null;
     current.stamp = null;
     d.onFileOpened({ name: file.name, kind: "office" });
-    await d.office.open(file);
+    await d.office.open(file, read);
     opened("Нээлээ");
   }
 
@@ -157,6 +158,12 @@ export function initFileOpen(d: FileOpenDeps): OpenEntries {
     const bytes = office ? null : new Uint8Array(await file.arrayBuffer());
     if (binaryText(file, bytes)) return refuse();
     const text = bytes ? decodeFileBytes(bytes) : "";
+    const read = office ? await d.office.read(file) : "unknown";
+    if (read === "failed") {
+      refused = true;
+      opened("Боломжгүй");
+      return true;
+    }
     if (!office && d.project.openExisting(file.name, text)) {
       opened("Нээлээ");
       return true;
@@ -186,7 +193,7 @@ export function initFileOpen(d: FileOpenDeps): OpenEntries {
       return true;
     }
     if (!prepared) return false;
-    if (office) await openOffice(file);
+    if (office) await openOffice(file, read);
     else await loadFileContent(text, file.name, handle, file.lastModified);
     return true;
   }
