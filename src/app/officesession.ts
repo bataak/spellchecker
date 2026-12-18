@@ -138,6 +138,23 @@ async function storedOffice(slot: string, name: string): Promise<File | null> {
   return legacy;
 }
 
+async function readOfficeFile(
+  file: File,
+  status: StatusPort,
+): Promise<OfficeRead> {
+  if (isPdfFile(file)) {
+    const text = await readPdf(file, status);
+    return text === null ? "failed" : { pdf: text };
+  }
+  const opened = await loadOffice(file, status.hold);
+  return typeof opened === "string" ? opened : { mode: opened };
+}
+
+const nextPaint = (): Promise<void> =>
+  new Promise((resolve) =>
+    requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+  );
+
 export function createOfficeSession(deps: OfficeSessionDeps): OfficeSession {
   const editor = deps.editor.el;
   const { hold: holdStatus } = deps.status;
@@ -163,20 +180,9 @@ export function createOfficeSession(deps: OfficeSessionDeps): OfficeSession {
     queue(() => dropOfficeFile(slot));
   };
 
-  const read = async (file: File): Promise<OfficeRead> => {
-    if (isPdfFile(file)) {
-      const text = await readPdf(file, deps.status);
-      return text === null ? "failed" : { pdf: text };
-    }
-    const opened = await loadOffice(file, holdStatus);
-    return typeof opened === "string" ? opened : { mode: opened };
-  };
-
   const showPdf = async (file: File, text: string): Promise<boolean> => {
     holdStatus(html`Бичвэрийг бэлдэж байна…`, PREPARE_HOLD_MS, false);
-    await new Promise((resolve) =>
-      requestAnimationFrame(() => requestAnimationFrame(() => resolve(null))),
-    );
+    await nextPaint();
     close();
     await deps.editor.replace(text, text.length);
     deps.showSource({ kind: "pdf", file });
@@ -189,7 +195,7 @@ export function createOfficeSession(deps: OfficeSessionDeps): OfficeSession {
     cancelled?: () => boolean,
     loaded?: OfficeRead,
   ): Promise<boolean> => {
-    const got = loaded ?? (await read(file));
+    const got = loaded ?? (await readOfficeFile(file, deps.status));
     if (got === "unknown") return false;
     if (got === "failed" || cancelled?.()) return true;
     if ("pdf" in got) return showPdf(file, got.pdf);
@@ -225,7 +231,7 @@ export function createOfficeSession(deps: OfficeSessionDeps): OfficeSession {
   return {
     active: () => mode,
     file: () => modeFile,
-    read,
+    read: (file) => readOfficeFile(file, deps.status),
     open,
     async restore(name) {
       const slot = deps.slot();

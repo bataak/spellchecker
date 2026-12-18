@@ -133,7 +133,7 @@ test("fileWiring: уншиж чадаагүй DOCX-д шинэ файл үүсг
   assert.deepEqual(calls, ["read:эвдэрсэн.docx"]);
   assert.equal(
     document.querySelector<HTMLElement>("#openBtn")!.textContent,
-    "Боломжгүй",
+    "Нээх боломжгүй",
   );
 });
 

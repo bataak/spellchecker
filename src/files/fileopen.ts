@@ -104,6 +104,18 @@ async function openEach(
   return !failed;
 }
 
+function keepHandle(
+  current: CurrentFile,
+  file: File,
+  handle: FileSystemFileHandle | null,
+  office: boolean,
+): void {
+  if (!handle || office) return;
+  current.handle = handle;
+  current.name = file.name;
+  current.stamp = file.lastModified;
+}
+
 export function initFileOpen(d: FileOpenDeps): OpenEntries {
   const { current, editor, buttons } = d;
   const opened = (label: string): void => flash(buttons.open, label);
@@ -162,11 +174,7 @@ export function initFileOpen(d: FileOpenDeps): OpenEntries {
     if (binaryText(file, bytes)) return refuse();
     const text = bytes ? decodeFileBytes(bytes) : "";
     const read = office ? await d.office.read(file) : "unknown";
-    if (read === "failed") {
-      refused = true;
-      opened("Боломжгүй");
-      return true;
-    }
+    if (read === "failed") return refuse();
     if (!office && d.project.openExisting(file.name, text)) {
       opened("Нээлээ");
       return true;
@@ -187,11 +195,7 @@ export function initFileOpen(d: FileOpenDeps): OpenEntries {
       return true;
     }
     if (prepared === "open") {
-      if (handle && !office) {
-        current.handle = handle;
-        current.name = file.name;
-        current.stamp = file.lastModified;
-      }
+      keepHandle(current, file, handle, office);
       opened("Нээлттэй байна");
       return true;
     }
