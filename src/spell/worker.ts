@@ -3,6 +3,7 @@ import { createDictLookup } from "./dictlookup.ts";
 import { createStarDictStore, isLatinDict } from "../dict/stardictstore.ts";
 import { createSpellers, DICTIONARIES, PRIMARY } from "./spellers.ts";
 import { createWordCheck } from "./wordcheck.ts";
+import { createSpellHealth } from "./canary.ts";
 import { standardLetters } from "../lang/letters.ts";
 import { attempt, attemptAsync } from "../core/attempt.ts";
 
@@ -50,6 +51,14 @@ const words = createWordCheck({
   primary: spellers.primary,
   active: spellers.active,
 });
+const health = createSpellHealth({
+  primary: spellers.primary,
+  rebuild: async () => {
+    await spellers.load(PRIMARY);
+    post({ type: "dictUpdated", id: PRIMARY, version: spellers.version() });
+  },
+  report: (state) => post({ type: "spellHealth", health: state }),
+});
 const store = createStarDictStore({
   dir: () => asset("dict/stardict/"),
   onScripts: (latin) => post({ type: "dictScripts", latin }),
@@ -65,6 +74,7 @@ async function init(): Promise<void> {
   try {
     await spellers.load(PRIMARY);
     loaded.push(PRIMARY);
+    await health.ensure();
   } catch (err) {
     failed.push({ id: PRIMARY, error: String(err) });
   }
@@ -149,6 +159,7 @@ self.onmessage = async (e: MessageEvent<WorkerRequest>) => {
   }
 
   if (msg.type === "check") {
+    await health.ensure();
     const out: Record<string, boolean> = {};
     for (const word of msg.words) {
       try {

@@ -1,4 +1,5 @@
 import type { DictEntry } from "../dict/stardict.ts";
+import type { SpellHealth } from "./canary.ts";
 
 export interface DictFailure {
   id: string;
@@ -86,6 +87,11 @@ export interface DictUpdatedResponse {
   version: string | null;
 }
 
+export interface SpellHealthResponse {
+  type: "spellHealth";
+  health: SpellHealth;
+}
+
 export interface DictScriptsResponse {
   type: "dictScripts";
   latin: boolean;
@@ -130,6 +136,7 @@ export type WorkerResponse =
   | ErrorResponse
   | DictUpdatedResponse
   | DictScriptsResponse
+  | SpellHealthResponse
   | RpcResponse;
 
 export type InitProgressMessage =

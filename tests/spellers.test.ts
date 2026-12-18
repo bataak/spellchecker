@@ -72,6 +72,18 @@ test("spellers: manifest-аас толь ачаалж, идэвхтэйг шүү
   await assert.rejects(spellers.load("xx"), /manifest-д алга/);
 });
 
+test("spellers: дахин ачаалахад үндсэн толийг сольж хуучныг чөлөөлнө", async () => {
+  const { spellers, built, disposed } = setup();
+  await spellers.start();
+  await spellers.load(PRIMARY);
+  const first = spellers.primary();
+  await spellers.load(PRIMARY);
+  assert.deepEqual(built, ["mn_MN", "mn_MN"]);
+  assert.notEqual(spellers.primary(), first);
+  assert.deepEqual(disposed, ["mn_MN1"]);
+  assert.equal(spellers.active().length, 1);
+});
+
 test("spellers: шинэ хувилбар гарвал үндсэн толийг сольж хуучныг чөлөөлнө", async () => {
   const fresh = {
     dicts: [{ id: "mn_MN", version: "2", aff: "mn.aff", dic: "mn.dic" }],

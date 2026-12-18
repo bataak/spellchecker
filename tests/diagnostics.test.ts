@@ -22,6 +22,9 @@ function baseState(): DiagnosticsState {
     entryUrl: "https://aldaa.bichig.dev/assets/index-Ab12Cd_9.js",
     swCachedEntry: "assets/index-Xy34Ef-0.js",
     swControlled: true,
+    spellBackend: "hunspell-wasm",
+    dictVersion: "2026.11.15",
+    spellHealth: { failed: ["12-р"], rebuilds: 1, healthy: true, minutes: 95 },
     userAgent: "Mozilla/5.0 (Macintosh) Safari/605.1.15",
     activeDicts: ["en_US", "mn_MN"],
     officeActive: false,
@@ -50,6 +53,14 @@ function markedState(): DiagnosticsState {
     entryUrl: `https://aldaa.bichig.dev/${MARK}/index-${LAT}.js`,
     swCachedEntry: `assets/index-${CYR}.js`,
     swControlled: true,
+    spellBackend: `nspell ${MARK}`,
+    dictVersion: `2026.11.15 ${MARK}`,
+    spellHealth: {
+      failed: ["12-р", CYR, LAT, MARK],
+      rebuilds: 2,
+      healthy: false,
+      minutes: 3,
+    },
     userAgent: `Mozilla/5.0 ${CYR}`,
     activeDicts: ["mn_MN", MARK, LAT, CYR],
     officeActive: false,
@@ -87,6 +98,11 @@ test("collectDiagnostics: allowlist-ийн утгууд", () => {
   assert.deepEqual(collectDiagnostics(baseState()), {
     app: { version: "1.100.0", build: "Ab12Cd_9" },
     sw: { cache: "Xy34Ef-0", controlled: true },
+    spell: {
+      backend: "hunspell-wasm",
+      dict: "2026.11.15",
+      canary: { failed: ["12-р"], rebuilds: 1, healthy: true, minutes: 95 },
+    },
     userAgent: "Mozilla/5.0 (Macintosh) Safari/605.1.15",
     languages: ["mn_MN", "en_US"],
     mode: "markdown",
@@ -111,6 +127,11 @@ test("collectDiagnostics: state-ийн string талбар дахь marker га�
   assert.equal(out.app.version, null);
   assert.equal(out.app.build, null);
   assert.equal(out.sw.cache, null);
+  assert.deepEqual(out.spell, {
+    backend: "nspell",
+    dict: null,
+    canary: { failed: ["12-р"], rebuilds: 2, healthy: false, minutes: 3 },
+  });
   assert.deepEqual(out.languages, ["mn_MN"]);
   assert.equal(out.fileExt, "other");
   assert.equal(out.layout.measure, "a");
@@ -147,6 +168,20 @@ test("collectDiagnostics: StarDict ачаалагдаагүй, layout байхг
   });
   assert.deepEqual(out.stardict, { loaded: false, bundled: 0, user: 0 });
   assert.deepEqual(out.layout, { measure: "a", panel: false, preview: false });
+});
+
+test("collectDiagnostics: шалгагчийн мэдээлэл байхгүй", () => {
+  const out = collectDiagnostics({
+    ...baseState(),
+    spellBackend: null,
+    dictVersion: null,
+    spellHealth: null,
+  });
+  assert.deepEqual(out.spell, { backend: null, dict: null, canary: null });
+  assert.equal(
+    collectDiagnostics({ ...baseState(), spellBackend: "fake" }).spell.backend,
+    "other",
+  );
 });
 
 test("collectDiagnostics: тоон утгыг хязгаарлана", () => {

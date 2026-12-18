@@ -6,6 +6,7 @@ import {
   NAME_RE,
   type SafeError,
 } from "../core/safeerror.ts";
+import { CANARY_WORDS, type SpellHealth } from "../spell/canary.ts";
 
 export const DICT_IDS = ["mn_MN", "en_GB", "en_US"] as const;
 export type DictId = (typeof DICT_IDS)[number];
@@ -30,9 +31,18 @@ export type FileExt = (typeof FILE_EXTS)[number] | "other" | "none";
 
 export type Theme = "light" | "dark";
 
+export type SpellBackendName = "hunspell-wasm" | "nspell" | "other";
+
+export interface SpellDiagnostics {
+  backend: SpellBackendName | null;
+  dict: string | null;
+  canary: SpellHealth | null;
+}
+
 export interface Diagnostics {
   app: { version: string | null; build: string | null };
   sw: { cache: string | null; controlled: boolean };
+  spell: SpellDiagnostics;
   userAgent: string;
   languages: DictId[];
   mode: Mode;
@@ -61,6 +71,9 @@ export interface DiagnosticsState {
   entryUrl: string;
   swCachedEntry: string | null;
   swControlled: boolean;
+  spellBackend: string | null;
+  dictVersion: string | null;
+  spellHealth: SpellHealth | null;
   userAgent: string;
   activeDicts: readonly string[];
   officeActive: boolean;
@@ -80,6 +93,7 @@ export interface DiagnosticsState {
 }
 
 const VERSION_RE = /^\d{1,4}\.\d{1,4}\.\d{1,6}$/;
+const DICT_VERSION_RE = /^\d{4}\.\d{2}\.\d{2}$/;
 const ENTRY_RE = /(?:^|\/)assets\/index-([A-Za-z0-9_-]{8})\.js(?:[?#]|$)/;
 export const USER_AGENT_MAX = 300;
 
@@ -117,6 +131,36 @@ function fileExtOf(name: string | null): FileExt {
     : "other";
 }
 
+function backendName(label: unknown): SpellBackendName | null {
+  if (typeof label !== "string" || label === "") return null;
+  if (label.startsWith("hunspell-wasm")) return "hunspell-wasm";
+  if (label.startsWith("nspell")) return "nspell";
+  return "other";
+}
+
+function canaryOf(health: SpellHealth | null): SpellHealth | null {
+  if (!health || typeof health !== "object") return null;
+  const failed = Array.isArray(health.failed) ? health.failed : [];
+  return {
+    failed: CANARY_WORDS.filter((word) => failed.includes(word)),
+    rebuilds: count(health.rebuilds, 99),
+    healthy: flag(health.healthy),
+    minutes: count(health.minutes, 1e6),
+  };
+}
+
+function spellOf(state: DiagnosticsState): SpellDiagnostics {
+  return {
+    backend: backendName(state.spellBackend),
+    dict:
+      typeof state.dictVersion === "string" &&
+      DICT_VERSION_RE.test(state.dictVersion)
+        ? state.dictVersion
+        : null,
+    canary: canaryOf(state.spellHealth),
+  };
+}
+
 function languagesOf(ids: readonly string[]): DictId[] {
   return DICT_IDS.filter((id) => ids.includes(id));
 }
@@ -137,6 +181,7 @@ export function collectDiagnostics(state: DiagnosticsState): Diagnostics {
       cache: entryHash(state.swCachedEntry),
       controlled: flag(state.swControlled),
     },
+    spell: spellOf(state),
     userAgent: cleanUserAgent(state.userAgent),
     languages: languagesOf(state.activeDicts),
     mode: state.officeActive
