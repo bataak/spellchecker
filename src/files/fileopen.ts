@@ -9,6 +9,7 @@ import {
   isZip,
   looksBinary,
   looksOffice,
+  savedTextName,
   TEXT_EXT,
   sizeVerdict,
   toMb,
@@ -137,6 +138,8 @@ export function initFileOpen(d: FileOpenDeps): OpenEntries {
     current.stamp = null;
     d.onFileOpened({ name: file.name, kind: "office" });
     await d.office.open(file, read);
+    if (typeof read === "object" && "pdf" in read)
+      current.name = savedTextName(file.name);
     opened("Нээлээ");
   }
 

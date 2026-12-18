@@ -136,3 +136,47 @@ test("fileWiring: уншиж чадаагүй DOCX-д шинэ файл үүсг
     "Боломжгүй",
   );
 });
+
+test("fileWiring: PDF-ийг нээхэд хадгалах нэр анхны нэрээс гарна (#406)", async () => {
+  const opened: string[] = [];
+  const { fileIO } = createFileWiring({
+    editor: {
+      el: document.querySelector<HTMLTextAreaElement>("#ed")!,
+      set: () => {},
+      settle: async () => {},
+    } as never,
+    status: { set: () => {}, hold: () => {} } as never,
+    office: {
+      active: () => null,
+      close: () => {},
+      read: async () => ({ pdf: "Сайн уу" }),
+      open: async (file: File) => {
+        opened.push(file.name);
+        return true;
+      },
+    } as never,
+    doc: { open: () => {}, markdownActive: () => false } as never,
+    pdf: { applies: () => false, save: async () => {} },
+    isTex: () => false,
+    project: () => ({ unbind: () => {}, openExisting: () => false }) as never,
+    mdBar: () =>
+      ({
+        slot: () => "plain",
+        findFiles: () => [],
+        findNames: () => [],
+        openFile: () => true,
+        markSaved: () => {},
+      }) as never,
+    undo: () => ({ reset: () => {} }) as never,
+    refreshPreview: () => {},
+  });
+  const input = document.querySelector<HTMLInputElement>("#openFile")!;
+  Object.defineProperty(input, "files", {
+    value: [new File(["%PDF"], "туршилт.pdf", { type: "application/pdf" })],
+    configurable: true,
+  });
+  input.dispatchEvent(new Event("change"));
+  for (let i = 0; i < 20; i++) await new Promise((r) => setImmediate(r));
+  assert.deepEqual(opened, ["туршилт.pdf"]);
+  assert.equal(fileIO.targetName(), "туршилт-zassan.txt");
+});

@@ -10,6 +10,7 @@ import { docxUnread, odfUnread, pptxUnread } from "./unread.ts";
 import type { UnreadKind } from "./unread.ts";
 import type { SkipReason } from "./docx/edit.ts";
 import { unpackedSize } from "../archive/archive.ts";
+import { SAVED_SUFFIX } from "../core/filetypes.ts";
 
 export type OfficeFormat = "docx" | "pptx" | "odt" | "odp";
 
@@ -96,8 +97,6 @@ export function isPlainFile(file: File): boolean {
   if (PLAIN_EXTENSIONS.some((ext) => name.endsWith(ext))) return true;
   return file.type.startsWith("text/") || file.type === "";
 }
-
-export const SAVED_SUFFIX = "-zassan";
 
 export function suggestName(original: string, format: OfficeFormat): string {
   const base = original
