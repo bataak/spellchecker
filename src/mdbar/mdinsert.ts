@@ -128,7 +128,7 @@ export function insertImage(text: string, caret: number, src: string): Edit {
 }
 
 const IMAGE_TOKEN =
-  /!\[[^\]\n]*\]\((?:[^()\s]|\([^()\s]*\))+\)(?:\{([^{}\n]*)\})?/g;
+  /!\[(?:[^\]\n]|\n(?![ \t]*\n))*\]\((?:[^()\s]|\([^()\s]*\))+\)(?:\{([^{}\n]*)\})?/g;
 
 export function imageSizeAt(text: string, index: number): ImageSize | null {
   const found = nthImage(text, index);
