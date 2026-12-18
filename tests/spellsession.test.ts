@@ -35,6 +35,20 @@ test("computeBad: шалгаагүй үгийг зөв гэж үзнэ", () => {
   assert.deepEqual(bad, []);
 });
 
+test("computeBad: холбоос, имэйл, цаг, COVID-19-ийг нэг үг гэж тоолно (#409)", () => {
+  const { spell } = session([]);
+  const count = (text: string): number => spell.computeBad(text).total;
+  assert.equal(count("https://example.com"), 1);
+  assert.equal(count("https://www.num.edu.mn/mn/news/2025"), 1);
+  assert.equal(count("bat@gmail.com"), 1);
+  assert.equal(count("www.example.com"), 1);
+  assert.equal(count("12:30"), 1);
+  assert.equal(count("COVID-19"), 1);
+  assert.equal(count("цаг 12:30-д bat@gmail.com уруу https://a.mn/b c"), 6);
+  assert.equal(count("Тэмдэглэл: 12 сар"), 3);
+  assert.equal(count("12 : 30"), 2);
+});
+
 test("computeBad: шалгасны дараа буруу үгийг байрлалтай нь буцаана", async () => {
   const { spell } = session(["алдаа"]);
   const text = "сайн алдаа үг";

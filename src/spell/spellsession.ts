@@ -7,6 +7,7 @@ import { fencedCode, inRanges, skipRanges } from "./codeskip.ts";
 import { type SkipRange } from "./skipranges.ts";
 import { isIgnored } from "./ignore.ts";
 import { checkable, dashCompound, dashSpan, type Token } from "./textcheck.ts";
+import { createWordCounter } from "./wordcount.ts";
 
 const CHECK_NOTICE_MIN = 2000;
 const CHECK_BATCH = 8000;
@@ -106,13 +107,13 @@ export function createSpellSession(deps: SpellSessionDeps): SpellSession {
     computeBad(text, tokens = tokenize(text)) {
       const bad: Token[] = [];
       const skip = skipFor(text);
-      let total = 0;
+      const words = createWordCounter(text, skip);
       let prev: Tokenized | null = null;
       for (const token of tokens) {
         const { word, index, joined } = token;
         const left = prev;
         prev = token;
-        total++;
+        words.add(word, index);
         if (skip.length && inRanges(skip, index)) continue;
         const compound =
           left &&
@@ -134,7 +135,7 @@ export function createSpellSession(deps: SpellSessionDeps): SpellSession {
         if (span && markSpan(bad, span)) continue;
         bad.push({ word, start: index, end: index + word.length, joined });
       }
-      return { bad, total };
+      return { bad, total: words.total };
     },
 
     skipFor,
