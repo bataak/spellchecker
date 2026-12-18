@@ -18,6 +18,9 @@ export type ReportInput = Pick<
   | "text"
   | "errorWords"
   | "personalDict"
+  | "spellBackend"
+  | "dictVersion"
+  | "spellHealth"
 > & {
   listDicts(): Promise<readonly StardictState[]>;
 };
@@ -67,6 +70,9 @@ export async function reportUrl(input: ReportInput): Promise<string> {
     entryUrl: input.entryUrl,
     swCachedEntry,
     swControlled: !!navigator.serviceWorker?.controller,
+    spellBackend: input.spellBackend,
+    dictVersion: input.dictVersion,
+    spellHealth: input.spellHealth,
     userAgent: navigator.userAgent,
     activeDicts: input.activeDicts,
     officeActive: input.officeActive,

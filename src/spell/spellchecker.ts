@@ -1,5 +1,6 @@
 import { createEmitter } from "../core/emitter.ts";
 import { isAbbrev } from "./textcheck.ts";
+import type { SpellHealth } from "./canary.ts";
 import type {
   DefineResponse,
   DictInfo,
@@ -60,6 +61,7 @@ export interface SpellChecker extends WordChecker, WordDefiner, DictLibrary {
   readonly mnVersion: string | null;
   readonly source: string | null;
   readonly fallbackReason: string | null;
+  readonly health: SpellHealth | null;
   onFatal(listener: (reason: string) => void): () => void;
   onDictUpdated(
     listener: (id: string, version: string | null) => void,
@@ -110,6 +112,7 @@ export class MultiSpellChecker implements SpellChecker {
   mnVersion: string | null;
   source: string | null;
   fallbackReason: string | null;
+  health: SpellHealth | null;
   restReady: Promise<CompleteResult>;
   dead: boolean;
   private readonly _fatalEvent = createEmitter<string>();
@@ -129,6 +132,7 @@ export class MultiSpellChecker implements SpellChecker {
     this.mnVersion = null;
     this.source = null;
     this.fallbackReason = null;
+    this.health = null;
     this._seq = 0;
     this._pending = new Map();
     this._initHandler = null;
@@ -190,6 +194,10 @@ export class MultiSpellChecker implements SpellChecker {
     if (msg.type === "dictUpdated") {
       if (msg.id === "mn_MN") this.mnVersion = msg.version;
       this._dictUpdated.emit({ id: msg.id, version: msg.version });
+      return;
+    }
+    if (msg.type === "spellHealth") {
+      this.health = msg.health;
       return;
     }
     if (msg.type === "dictScripts") {

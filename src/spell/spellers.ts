@@ -136,6 +136,10 @@ async function openManifest(asset: SpellersDeps["asset"]): Promise<Opening> {
   return { entries, primaryFiles };
 }
 
+function release(inst: SpellerInstance | null): void {
+  if (inst && inst.dispose) attempt(inst.dispose.bind(inst), undefined);
+}
+
 export function createSpellers(deps: SpellersDeps): Spellers {
   const { asset } = deps;
   const instances: Speller[] = [];
@@ -168,7 +172,7 @@ export function createSpellers(deps: SpellersDeps): Spellers {
     if (id === PRIMARY) {
       mnVersion = entry.version || affVersion(aff);
     }
-    put(id, inst);
+    release(put(id, inst));
     return id;
   }
 
@@ -205,10 +209,7 @@ export function createSpellers(deps: SpellersDeps): Spellers {
       manifest[PRIMARY] = entry;
       mnVersion = entry.version;
       deps.onUpdated(PRIMARY, entry.version);
-      if (previous && previous.dispose) {
-        const dispose = previous.dispose.bind(previous);
-        attempt(dispose, undefined);
-      }
+      release(previous);
     } catch (error) {
       noteError(error);
     } finally {
