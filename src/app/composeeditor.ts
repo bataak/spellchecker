@@ -23,6 +23,7 @@ import { warmTex } from "./texwarm.ts";
 import { createMarkLayer } from "../editor/marklayer.ts";
 import { texSpans } from "../tex/texhighlight.ts";
 import { createPreviewMode } from "../ui/previewmode.ts";
+import { watchScrollHint } from "../ui/scrollhint.ts";
 
 type EditorReads =
   | "doc"
@@ -101,6 +102,7 @@ export function composeEditor(app: Scope<EditorReads, EditorGives>): void {
     },
   });
   const status = initStatus(els.status, () => app.docStatus.restore());
+  watchScrollHint(els.status);
   const editor = createEditorPort({
     el: els.editor,
     set: (text, caret) => void app.editorText.set(text, caret),
