@@ -58,6 +58,46 @@ const TABLES: Record<CyrVariant, string[]> = {
   t2a: buildTable("t2a"),
 };
 
+const UTF16_CONTROL_SHARE = 0.2;
+
+function isControlByte(byte: number): boolean {
+  return byte < 0x20 && byte !== 0x09 && byte !== 0x0a && byte !== 0x0d;
+}
+
+function plainShare(text: string): number {
+  if (!text) return 0;
+  let plain = 0;
+  for (const ch of text) {
+    const code = ch.codePointAt(0)!;
+    if (code < 0x20 && code !== 0x09 && code !== 0x0a && code !== 0x0d)
+      return -1;
+    if (code < 0x250 || (code >= 0x400 && code <= 0x4ff)) plain++;
+  }
+  return plain / text.length;
+}
+
+function bomlessUtf16(bytes: Uint8Array): string | null {
+  if (bytes.length < 2 || bytes.length % 2) return null;
+  let control = 0;
+  for (const byte of bytes) if (isControlByte(byte)) control++;
+  if (control / bytes.length < UTF16_CONTROL_SHARE) return null;
+  let best: string | null = null;
+  let bestShare = 0;
+  for (const label of ["utf-16le", "utf-16be"]) {
+    const text = attempt(
+      () => new TextDecoder(label, { fatal: true }).decode(bytes),
+      null,
+    );
+    if (text === null) continue;
+    const share = plainShare(text);
+    if (share > bestShare) {
+      best = text;
+      bestShare = share;
+    }
+  }
+  return bestShare >= 0.9 ? best : null;
+}
+
 export function decodeFileBytes(bytes: Uint8Array): string {
   if (bytes[0] === 0xef && bytes[1] === 0xbb && bytes[2] === 0xbf)
     return new TextDecoder("utf-8").decode(bytes.subarray(3));
@@ -65,6 +105,8 @@ export function decodeFileBytes(bytes: Uint8Array): string {
     return declareUtf8(new TextDecoder("utf-16le").decode(bytes.subarray(2)));
   if (bytes[0] === 0xfe && bytes[1] === 0xff)
     return declareUtf8(new TextDecoder("utf-16be").decode(bytes.subarray(2)));
+  const utf16 = bomlessUtf16(bytes);
+  if (utf16 !== null) return declareUtf8(utf16);
   const utf8 = attempt(
     () => new TextDecoder("utf-8", { fatal: true }).decode(bytes),
     null,
@@ -127,6 +169,7 @@ for (let byte = 0x80; byte <= 0xff; byte++) {
 const MIN_MOJIBAKE_RUN = 3;
 
 export function hasMojibake(text: string): boolean {
+  if (hasUtf8Mojibake(text)) return true;
   let run = 0;
   for (let index = 0; index < text.length; index++) {
     const code = text.charCodeAt(index);
@@ -209,7 +252,7 @@ export function fixSlotsInWords(text: string): string {
 
 export interface RepairResult {
   text: string;
-  applied: "none" | "slots" | CyrVariant;
+  applied: "none" | "slots" | "utf8" | CyrVariant;
   words: number;
 }
 
@@ -280,11 +323,68 @@ function repairWord(
   return { text: out, changed: touched };
 }
 
+function utf8RunPattern(): RegExp {
+  let continuation = "";
+  for (let byte = 0x80; byte <= 0xbf; byte++) {
+    continuation += "\\u" + byte.toString(16).padStart(4, "0");
+    const high = byte < 0xa0 ? CP1252_HIGH[byte - 0x80]! : "\uFFFF";
+    if (high !== "\uFFFF")
+      continuation += "\\u" + high.charCodeAt(0).toString(16).padStart(4, "0");
+  }
+  return new RegExp("(?:[\\u00C2-\\u00DF][" + continuation + "])+", "gu");
+}
+
+const UTF8_RUN_RE = utf8RunPattern();
+const MIN_UTF8_PAIRS = 2;
+
+function decodeUtf8Run(run: string): string | null {
+  const bytes: number[] = [];
+  for (const ch of run) {
+    const byte = charToByte(ch);
+    if (byte === null) return null;
+    bytes.push(byte);
+  }
+  return attempt(
+    () =>
+      new TextDecoder("utf-8", { fatal: true }).decode(new Uint8Array(bytes)),
+    null,
+  );
+}
+
+export function hasUtf8Mojibake(text: string): boolean {
+  for (const match of text.matchAll(UTF8_RUN_RE))
+    if (match[0].length >= MIN_UTF8_PAIRS * 2 && decodeUtf8Run(match[0]))
+      return true;
+  return false;
+}
+
+function repairUtf8(text: string): { text: string; words: number } {
+  let words = 0;
+  let lastEnd = -1;
+  const out = text.replace(UTF8_RUN_RE, (run, offset: number) => {
+    const decoded = decodeUtf8Run(run);
+    if (decoded === null) return run;
+    if (offset !== lastEnd) words++;
+    lastEnd = offset + run.length;
+    return decoded;
+  });
+  return { text: out, words };
+}
+
 export function repairCyrillicDetailed(
   text: string,
   forcedVariant?: CyrVariant,
 ): RepairResult {
   if (!text) return { text, applied: "none", words: 0 };
+  if (hasUtf8Mojibake(text)) {
+    const utf8 = repairUtf8(text);
+    if (utf8.words > 0)
+      return {
+        text: fixSlotsInWords(utf8.text),
+        applied: "utf8",
+        words: utf8.words,
+      };
+  }
   const variant = forcedVariant ?? detectVariant(text);
   let changedWords = 0;
   let sawCyrillic = false;

@@ -49,6 +49,18 @@ test("computeBad: холбоос, имэйл, цаг, COVID-19-ийг нэг ү�
   assert.equal(count("12 : 30"), 2);
 });
 
+test("computeBad: таслал, налуу зураастай тоог нэг үг гэж тоолно (#413)", () => {
+  const { spell } = session([]);
+  const count = (text: string): number => spell.computeBad(text).total;
+  assert.equal(count("1,000,000 төгрөг"), 2);
+  assert.equal(count("1,5 кг"), 2);
+  assert.equal(count("1/2"), 1);
+  assert.equal(count("1.000.000"), 1);
+  assert.equal(count("1, 2, 3"), 3);
+  assert.equal(count("ном,дэвтэр"), 2);
+  assert.equal(count("ба/эсвэл"), 2);
+});
+
 test("computeBad: шалгасны дараа буруу үгийг байрлалтай нь буцаана", async () => {
   const { spell } = session(["алдаа"]);
   const text = "сайн алдаа үг";

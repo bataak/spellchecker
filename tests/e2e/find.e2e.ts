@@ -386,3 +386,19 @@ test("нэг фреймд олон удаа шилжихэд идэвхтэй о
   assert.equal(seen.inside, true);
   await page.close();
 });
+
+test("нарийн цонхонд хайх, солих талбар бүтэн мөрийг эзэлнэ (#412)", async () => {
+  const context = await app.browser.newContext({
+    viewport: { width: 320, height: 700 },
+  });
+  const page = await context.newPage();
+  await page.goto(app.url, { waitUntil: "domcontentloaded" });
+  await ready(page);
+  await page.locator("#editor").fill("Сайн байна уу гэж хэлэв.");
+  await page.click("#findBtn");
+  const query = page.getByPlaceholder("Хайх");
+  await query.waitFor({ state: "visible" });
+  const width = (await query.boundingBox())!.width;
+  await context.close();
+  assert.ok(width > 240, String(width));
+});
