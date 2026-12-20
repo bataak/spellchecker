@@ -20,6 +20,7 @@ function rangeAt(ranges: SkipRange[], offset: number): SkipRange | null {
 
 const ENDS_DIGIT = /\p{N}$/u;
 const STARTS_DIGIT = /^\p{N}/u;
+const NUMBER_JOINERS = new Set([":", ",", "/"]);
 
 export function createWordCounter(
   text: string,
@@ -44,7 +45,11 @@ export function createWordCounter(
     if (prevEnd < 0) return false;
     const gap = text.slice(prevEnd, index);
     if (gap === "-") return true;
-    return gap === ":" && ENDS_DIGIT.test(prevWord) && STARTS_DIGIT.test(word);
+    return (
+      NUMBER_JOINERS.has(gap) &&
+      ENDS_DIGIT.test(prevWord) &&
+      STARTS_DIGIT.test(word)
+    );
   };
 
   return {
