@@ -271,6 +271,26 @@ test("UTF-8 болон BOM-той файл өөрчлөгдөхгүй", () => {
   assert.equal(decodeFileBytes(le), "Юг");
 });
 
+test("BOM-гүй UTF-16 файлыг таньж тайлна (#414)", () => {
+  const utf16 = (text: string, bigEndian: boolean): Uint8Array => {
+    const bytes = new Uint8Array(text.length * 2);
+    for (let i = 0; i < text.length; i++) {
+      const code = text.charCodeAt(i);
+      bytes[i * 2 + (bigEndian ? 1 : 0)] = code & 0xff;
+      bytes[i * 2 + (bigEndian ? 0 : 1)] = code >> 8;
+    }
+    return bytes;
+  };
+  for (const text of ["Сайн байна уу.\n", "Hello world", "Өглөө, Hi 12"]) {
+    assert.equal(decodeFileBytes(utf16(text, false)), text);
+    assert.equal(decodeFileBytes(utf16(text, true)), text);
+  }
+  assert.equal(
+    decodeFileBytes(new TextEncoder().encode("ab\u0001cd")),
+    "ab\u0001cd",
+  );
+});
+
 test("м², м³ зэрэг нэгжийн зэрэг хэвээр үлдэнэ", () => {
   const text = "Байрны талбай 45 м², эзэлхүүн 120 м³, 3 см² ба 9,8 м/с² байна.";
   assert.equal(repairCyrillic(text), text);

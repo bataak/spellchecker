@@ -58,6 +58,46 @@ const TABLES: Record<CyrVariant, string[]> = {
   t2a: buildTable("t2a"),
 };
 
+const UTF16_CONTROL_SHARE = 0.2;
+
+function isControlByte(byte: number): boolean {
+  return byte < 0x20 && byte !== 0x09 && byte !== 0x0a && byte !== 0x0d;
+}
+
+function plainShare(text: string): number {
+  if (!text) return 0;
+  let plain = 0;
+  for (const ch of text) {
+    const code = ch.codePointAt(0)!;
+    if (code < 0x20 && code !== 0x09 && code !== 0x0a && code !== 0x0d)
+      return -1;
+    if (code < 0x250 || (code >= 0x400 && code <= 0x4ff)) plain++;
+  }
+  return plain / text.length;
+}
+
+function bomlessUtf16(bytes: Uint8Array): string | null {
+  if (bytes.length < 2 || bytes.length % 2) return null;
+  let control = 0;
+  for (const byte of bytes) if (isControlByte(byte)) control++;
+  if (control / bytes.length < UTF16_CONTROL_SHARE) return null;
+  let best: string | null = null;
+  let bestShare = 0;
+  for (const label of ["utf-16le", "utf-16be"]) {
+    const text = attempt(
+      () => new TextDecoder(label, { fatal: true }).decode(bytes),
+      null,
+    );
+    if (text === null) continue;
+    const share = plainShare(text);
+    if (share > bestShare) {
+      best = text;
+      bestShare = share;
+    }
+  }
+  return bestShare >= 0.9 ? best : null;
+}
+
 export function decodeFileBytes(bytes: Uint8Array): string {
   if (bytes[0] === 0xef && bytes[1] === 0xbb && bytes[2] === 0xbf)
     return new TextDecoder("utf-8").decode(bytes.subarray(3));
@@ -65,6 +105,8 @@ export function decodeFileBytes(bytes: Uint8Array): string {
     return declareUtf8(new TextDecoder("utf-16le").decode(bytes.subarray(2)));
   if (bytes[0] === 0xfe && bytes[1] === 0xff)
     return declareUtf8(new TextDecoder("utf-16be").decode(bytes.subarray(2)));
+  const utf16 = bomlessUtf16(bytes);
+  if (utf16 !== null) return declareUtf8(utf16);
   const utf8 = attempt(
     () => new TextDecoder("utf-8", { fatal: true }).decode(bytes),
     null,
