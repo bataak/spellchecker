@@ -891,7 +891,7 @@ a.tbtn {
   }
 }
 
-@media (pointer: coarse) and (max-width: 560px) {
+@media (max-width: 560px) {
   .find-bar {
     width: calc(100vw - 16px);
     max-width: none;
