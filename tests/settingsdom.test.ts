@@ -143,7 +143,18 @@ test("settings: сонголтуудыг харуулж, өөрчлөлтийг 
   settings.sync();
   assert.equal(radio("Шүүмж", "Идэвхтэй").checked, true);
   dialog.querySelector<HTMLElement>('[aria-label="Үсэг томруулах"]')!.click();
-  assert.equal(dialog.querySelector(".settings-value")!.textContent, "110%");
+  const value = dialog.querySelector<HTMLElement>(".settings-value")!;
+  assert.equal(value.textContent, "110%");
+  assert.equal(
+    dialog.querySelector('[aria-label="Үсгийн хэмжээг анхны болгох"]'),
+    null,
+  );
+  value.click();
+  assert.equal(value.textContent, "100%");
+  assert.equal(
+    value.getAttribute("aria-label"),
+    "100%, Үсгийн хэмжээг анхны болгох",
+  );
   assert.equal(
     dialog.querySelector<HTMLElement>(".settings-chips")!.hidden,
     true,

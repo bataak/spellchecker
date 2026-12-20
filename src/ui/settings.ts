@@ -107,24 +107,27 @@ function choiceField(choice: Choice): Synced {
 
 function fontField(deps: SettingsDeps): Synced {
   const size = element("div", "settings-size");
-  const value = element("span", "settings-value");
+  const reset = "Үсгийн хэмжээг анхны болгох";
+  const value = element("button", "settings-value");
+  value.type = "button";
+  value.title = reset;
   const show = (): void => {
-    value.textContent = Math.round(deps.fontScale() * 100) + "%";
+    const percent = Math.round(deps.fontScale() * 100) + "%";
+    value.textContent = percent;
+    value.setAttribute("aria-label", percent + ", " + reset);
   };
-  const steps: [FontStep, string, string][] = [
-    ["dec", "−", "Үсэг жижгэрүүлэх"],
-    ["inc", "+", "Үсэг томруулах"],
-    ["reset", "Анхны", "Үсгийн хэмжээг анхны болгох"],
+  const steps: [FontStep, HTMLButtonElement][] = [
+    ["dec", smallButton("−", "Үсэг жижгэрүүлэх")],
+    ["reset", value],
+    ["inc", smallButton("+", "Үсэг томруулах")],
   ];
-  const buttons = steps.map(([step, label, aria]) => {
-    const btn = smallButton(label, aria);
+  for (const [step, btn] of steps) {
     btn.addEventListener("click", () => {
       deps.font(step);
       show();
     });
-    return btn;
-  });
-  size.append(buttons[0]!, value, buttons[1]!, buttons[2]!);
+    size.append(btn);
+  }
   return [field("Үсгийн хэмжээ", size), show];
 }
 
