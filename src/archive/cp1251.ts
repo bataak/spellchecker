@@ -169,6 +169,7 @@ for (let byte = 0x80; byte <= 0xff; byte++) {
 const MIN_MOJIBAKE_RUN = 3;
 
 export function hasMojibake(text: string): boolean {
+  if (hasUtf8Mojibake(text)) return true;
   let run = 0;
   for (let index = 0; index < text.length; index++) {
     const code = text.charCodeAt(index);
@@ -251,7 +252,7 @@ export function fixSlotsInWords(text: string): string {
 
 export interface RepairResult {
   text: string;
-  applied: "none" | "slots" | CyrVariant;
+  applied: "none" | "slots" | "utf8" | CyrVariant;
   words: number;
 }
 
@@ -322,11 +323,68 @@ function repairWord(
   return { text: out, changed: touched };
 }
 
+function utf8RunPattern(): RegExp {
+  let continuation = "";
+  for (let byte = 0x80; byte <= 0xbf; byte++) {
+    continuation += "\\u" + byte.toString(16).padStart(4, "0");
+    const high = byte < 0xa0 ? CP1252_HIGH[byte - 0x80]! : "\uFFFF";
+    if (high !== "\uFFFF")
+      continuation += "\\u" + high.charCodeAt(0).toString(16).padStart(4, "0");
+  }
+  return new RegExp("(?:[\\u00C2-\\u00DF][" + continuation + "])+", "gu");
+}
+
+const UTF8_RUN_RE = utf8RunPattern();
+const MIN_UTF8_PAIRS = 2;
+
+function decodeUtf8Run(run: string): string | null {
+  const bytes: number[] = [];
+  for (const ch of run) {
+    const byte = charToByte(ch);
+    if (byte === null) return null;
+    bytes.push(byte);
+  }
+  return attempt(
+    () =>
+      new TextDecoder("utf-8", { fatal: true }).decode(new Uint8Array(bytes)),
+    null,
+  );
+}
+
+export function hasUtf8Mojibake(text: string): boolean {
+  for (const match of text.matchAll(UTF8_RUN_RE))
+    if (match[0].length >= MIN_UTF8_PAIRS * 2 && decodeUtf8Run(match[0]))
+      return true;
+  return false;
+}
+
+function repairUtf8(text: string): { text: string; words: number } {
+  let words = 0;
+  let lastEnd = -1;
+  const out = text.replace(UTF8_RUN_RE, (run, offset: number) => {
+    const decoded = decodeUtf8Run(run);
+    if (decoded === null) return run;
+    if (offset !== lastEnd) words++;
+    lastEnd = offset + run.length;
+    return decoded;
+  });
+  return { text: out, words };
+}
+
 export function repairCyrillicDetailed(
   text: string,
   forcedVariant?: CyrVariant,
 ): RepairResult {
   if (!text) return { text, applied: "none", words: 0 };
+  if (hasUtf8Mojibake(text)) {
+    const utf8 = repairUtf8(text);
+    if (utf8.words > 0)
+      return {
+        text: fixSlotsInWords(utf8.text),
+        applied: "utf8",
+        words: utf8.words,
+      };
+  }
   const variant = forcedVariant ?? detectVariant(text);
   let changedWords = 0;
   let sawCyrillic = false;
