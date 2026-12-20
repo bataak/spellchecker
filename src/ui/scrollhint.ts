@@ -35,7 +35,8 @@ export function initScrollHint(bar: HTMLElement): ScrollHint {
     const style = getComputedStyle(bar);
     const padEnd = Number.parseFloat(style.paddingRight) || 0;
     const padStart = Number.parseFloat(style.paddingLeft) || 0;
-    const room = !bar.hidden && max > SLACK;
+    const scrolls = style.overflowX === "auto" || style.overflowX === "scroll";
+    const room = !bar.hidden && scrolls && max > SLACK;
     const before = room && bar.scrollLeft > padStart + SLACK;
     const after = room && bar.scrollLeft < max - padEnd - SLACK;
     bar.classList.toggle("scroll-fade-start", before);

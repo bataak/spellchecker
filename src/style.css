@@ -3207,8 +3207,22 @@ body:not(.preview-mode) .empty-state {
 }
 .settings-value {
   min-width: 3.2em;
+  padding: 4px 6px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: inherit;
+  font: inherit;
   text-align: center;
   font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+.settings-value:hover {
+  background: color-mix(in srgb, var(--muted) 12%, transparent);
+}
+.settings-value:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
 }
 .settings-measure {
   display: grid;

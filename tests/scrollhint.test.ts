@@ -3,7 +3,9 @@ import assert from "node:assert/strict";
 
 import { installDom } from "./helpers/dom.ts";
 
-const dom = installDom('<div id="host"><div id="bar"></div></div>');
+const dom = installDom(
+  '<div id="host"><div id="bar" style="overflow-x: auto"></div></div>',
+);
 const globals = globalThis as Record<string, unknown>;
 globals.ResizeObserver = dom.window.ResizeObserver;
 globals.WheelEvent = dom.window.WheelEvent;
@@ -68,5 +70,17 @@ test("scrollHint: босоо дугуйг хэвтээ гүйлгэлт болг
   const idle = new WheelEvent("wheel", { deltaY: 120, cancelable: true });
   bar.dispatchEvent(idle);
   assert.equal(idle.defaultPrevented, false);
+  hint.destroy();
+});
+
+test("scrollHint: гүйлгэдэггүй мөр илүүдэлтэй ч сум гаргахгүй", () => {
+  const hint = initScrollHint(bar);
+  bar.style.overflowX = "visible";
+  content = 304;
+  bar.scrollLeft = 0;
+  hint.sync();
+  assert.deepEqual(shown(), []);
+  assert.equal(bar.className, "");
+  bar.style.overflowX = "auto";
   hint.destroy();
 });
