@@ -1,5 +1,45 @@
 # Changelog
 
+## [1.135.0](https://github.com/bataak/spellchecker/compare/v1.134.5...v1.135.0) (2026-12-21)
+
+
+### Features
+
+* **md:** insert one line on Enter when the next line has text ([420867b](https://github.com/bataak/spellchecker/commit/420867b684bfbad0fe4114c4c8e1fb01943d0741))
+* open the research article first on bichig.sict.edu.mn ([ddb05fe](https://github.com/bataak/spellchecker/commit/ddb05feb789e67164e263ded8f5aff7348790cb0))
+
+
+### Bug Fixes
+
+* allow bichig.must.edu.mn and bichig.sict.edu.mn origins ([d21c209](https://github.com/bataak/spellchecker/commit/d21c2091a3c3cd8002f1ad4b4ebfe63586e4e613))
+* **ci:** follow redirects and time out when keeping old assets ([6988342](https://github.com/bataak/spellchecker/commit/69883428d02d3cb2e39fd782a8edf11b1b5ab603))
+* **decode:** restore UTF-8 text that was read as Windows-1252 ([#411](https://github.com/bataak/spellchecker/issues/411)) ([0e6584b](https://github.com/bataak/spellchecker/commit/0e6584bbf1dc0dca2c4ea547f35aa4e421590b52))
+* **export:** drop trailing dots from the typed file name ([#415](https://github.com/bataak/spellchecker/issues/415)) ([975a803](https://github.com/bataak/spellchecker/commit/975a8034a793466a47f97295c49e997ef553011d))
+* **find:** capitalise the first letter after a quote when replacing ([545d0ba](https://github.com/bataak/spellchecker/commit/545d0ba3d0ec1f0751ab88379722f90ed0f2717e)), closes [#410](https://github.com/bataak/spellchecker/issues/410)
+* **find:** stack the find bar on any window narrower than 560px ([#412](https://github.com/bataak/spellchecker/issues/412)) ([6701d7a](https://github.com/bataak/spellchecker/commit/6701d7ac50664fa5330f38a74d5b42830a5d994d))
+* **md:** find an image whose alt text spans lines when resizing or rotating ([478f72c](https://github.com/bataak/spellchecker/commit/478f72c847b61db52201336ca7a9dcb6e127eb9b)), closes [#408](https://github.com/bataak/spellchecker/issues/408)
+* **open:** read a UTF-16 text file that has no BOM ([#414](https://github.com/bataak/spellchecker/issues/414)) ([3fc8674](https://github.com/bataak/spellchecker/commit/3fc8674a10ae6eccf1270ef215c8bc110cddb7d9))
+* **open:** read an office or PDF file before giving it a file slot ([dd272cb](https://github.com/bataak/spellchecker/commit/dd272cba654b05390aabb9f75026ee11d510aa14)), closes [#407](https://github.com/bataak/spellchecker/issues/407)
+* **print:** break pages at \newpage in Firefox ([baf01d7](https://github.com/bataak/spellchecker/commit/baf01d7d7a449dda472901ca72780fde99deb123))
+* **print:** size tables as a share of the text width ([3ee5dfd](https://github.com/bataak/spellchecker/commit/3ee5dfd040975debac3a6ac9e1861312e1881671))
+* **save:** keep a PDF's name when saving its text ([a5a8c1f](https://github.com/bataak/spellchecker/commit/a5a8c1f7857aea724a161d5b745b9e46b8564e36)), closes [#406](https://github.com/bataak/spellchecker/issues/406)
+* **settings:** reset the font size by clicking its percentage; keep the status line whole ([60009d0](https://github.com/bataak/spellchecker/commit/60009d0045dd28729126e1869fd27d68d25bf0a9))
+* **spell:** accept a capitalised first letter on mixed-case dictionary words ([1bbd66b](https://github.com/bataak/spellchecker/commit/1bbd66b5d3496960c695fbdc3b320de32cff149e))
+* **spell:** flag a capitalised ад-Дин again and suggest the dictionary case ([57e6e4a](https://github.com/bataak/spellchecker/commit/57e6e4a30c328ad6b6390e6291b89f4e9c2df808))
+* **spell:** rebuild the Mongolian speller when known words check wrong ([94950f6](https://github.com/bataak/spellchecker/commit/94950f6a97354cec581ff5fdce52d934268e06a3))
+* **spell:** stop flagging 12-р after the tab has been open 36 minutes ([2c4e4d1](https://github.com/bataak/spellchecker/commit/2c4e4d170ac4fc10213bafbefb44231fdf9b9405))
+* **status:** count 1,000,000, 1,5 and 1/2 as one word ([#413](https://github.com/bataak/spellchecker/issues/413)) ([b330e3f](https://github.com/bataak/spellchecker/commit/b330e3f6490cca64e20082a7b2f0292c6bdc6d60))
+* **status:** count a link, an email, a clock time and COVID-19 as one word ([15d2797](https://github.com/bataak/spellchecker/commit/15d27977717850c09fb7b112b30f95eec4a6ea7b)), closes [#409](https://github.com/bataak/spellchecker/issues/409)
+* **status:** fade the status line edge when it scrolls on a phone ([019a6c5](https://github.com/bataak/spellchecker/commit/019a6c50622602230f6a88594f8abf785d90bf15)), closes [#404](https://github.com/bataak/spellchecker/issues/404)
+* **suggest:** keep common words when proper nouns would fill the list ([eda6be5](https://github.com/bataak/spellchecker/commit/eda6be5c6a1df38477486c6710fa7c816de892e0))
+* **suggest:** suggest proper nouns for a lowercase misspelling ([a4de6d2](https://github.com/bataak/spellchecker/commit/a4de6d22e5cdfc05c209c006f699b80fbb9cee7b))
+* **test:** pass extra arguments through the setTimeout wrappers ([68123a4](https://github.com/bataak/spellchecker/commit/68123a4393426c7b9b1e3d708cd1734542aba78e))
+
+
+### Performance Improvements
+
+* **spell:** fetch the primary dictionary while the wasm backend loads ([a2aed79](https://github.com/bataak/spellchecker/commit/a2aed79fb55790fdc6cabacd6d10468073305686))
+
 ## [1.134.5](https://github.com/bataak/spellchecker/compare/v1.134.4...v1.134.5) (2026-12-04)
 
 
