@@ -31,3 +31,22 @@ test("savedName: нэрийн хэсэг хоосон бол анхны нэри
   assert.equal(savedName("audit-report.pdf", "т", "docx"), "audit-report.docx");
   assert.equal(savedName("notes.mdown", "т", "md"), "notes.mdown");
 });
+
+test("savedName: нэрийн төгсгөлийн илүү цэгийг арилгана", () => {
+  const stamp = "2026-12-21-1030";
+  assert.equal(savedName("тайлан.", stamp, "txt"), "тайлан.txt");
+  assert.equal(savedName("тайлан. ", stamp, "txt"), "тайлан.txt");
+  assert.equal(savedName("тайлан.txt.", stamp, "txt"), "тайлан.txt");
+  assert.equal(savedName("тайлан..docx", stamp, "docx"), "тайлан.docx");
+  assert.equal(savedName("тайлан..docx", stamp, "pdf"), "тайлан.pdf");
+  assert.equal(savedName("тайлан 12.10", stamp, "txt"), "тайлан 12.10.txt");
+  assert.equal(savedName("report.final.txt", stamp, "txt"), "report.final.txt");
+});
+
+test("savedName: зөвхөн цэгээс тогтсон нэрийг хоосонд тооцно", () => {
+  for (const typed of [".", "..", "..txt", ". ."])
+    assert.equal(
+      savedName(typed, "2026-12-21-1030", "txt"),
+      "2026-12-21-1030.txt",
+    );
+});

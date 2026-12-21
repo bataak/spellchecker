@@ -295,13 +295,18 @@ const SAME_EXT: Readonly<Record<string, RegExp>> = {
   tex: /\.(?:tex|ltx)$/i,
 };
 
+function trimEnd(name: string): string {
+  return name.replace(/[.\s]+$/, "");
+}
+
 export function savedName(
   typed: string,
   fallback: string,
   ext: string,
 ): string {
-  const name = typed.trim();
-  const base = stripExt(name).trim() ? name : fallback;
+  const name = trimEnd(typed.trim());
+  const stem = trimEnd(stripExt(name));
+  const base = stem ? stem + name.slice(stripExt(name).length) : fallback;
   const own = SAME_EXT[ext] ?? new RegExp("\\." + ext + "$", "i");
   return own.test(base) ? base : stripExt(base) + "." + ext;
 }
